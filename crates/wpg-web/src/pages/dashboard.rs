@@ -229,6 +229,10 @@ fn GetStarted(#[prop(into)] example: Signal<Option<String>>) -> impl IntoView {
                             }
                         })
                 }}
+                <a href="/test" class=format!("{BTN} max-md:hidden")>
+                    <Icon name=IconName::Test class="h-4 w-4" />
+                    {tr("ui-nav-test")}
+                </a>
                 <a href="/builder" class=format!("{BTN} max-md:hidden")>
                     <Icon name=IconName::Builder class="h-4 w-4" />
                     {tr("ui-dash-build-packet")}
@@ -318,13 +322,11 @@ pub(crate) fn IfaceTable(list: Vec<Iface>) -> impl IntoView {
                     {list
                         .into_iter()
                         .map(|i| {
-                            let state_key = if !i.up {
-                                "ui-iface-down"
-                            } else if i.running {
-                                "ui-iface-up"
-                            } else {
-                                "ui-iface-no-carrier"
-                            };
+                            let state_key = i.state_key();
+                            // The OS name first; the name the backends use (a GUID on
+                            // Windows) below it when the two differ.
+                            let label = i.label().to_owned();
+                            let device = (label != i.name).then(|| i.name.clone());
                             let dot = if i.up && i.running { "bg-emerald-500" } else if i.up { "bg-amber-400" } else { "bg-slate-400" };
                             let addrs = i.ipv4.iter().chain(i.ipv6.iter()).cloned().collect::<Vec<_>>().join(", ");
                             let speed = i.speed_mbps.map(|s| fmt::si(s as f64 * 1e6, "bps")).unwrap_or_else(|| "–".to_owned());
@@ -332,8 +334,9 @@ pub(crate) fn IfaceTable(list: Vec<Iface>) -> impl IntoView {
                             view! {
                                 <tr>
                                     <td class=TD>
-                                        <span class="font-mono">{i.name.clone()}</span>
+                                        <span class=if device.is_some() { "" } else { "font-mono" }>{label}</span>
                                         {i.loopback.then(|| view! { <span class="ml-1 text-xs text-slate-400">"(lo)"</span> })}
+                                        {device.map(|d| view! { <span class="block font-mono text-xs text-slate-400">{d}</span> })}
                                         {i.driver.clone().map(|d| view! { <span class="block text-xs text-slate-400">{d}</span> })}
                                     </td>
                                     <td class=TD>

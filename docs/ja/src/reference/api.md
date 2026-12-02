@@ -1908,6 +1908,7 @@ What to send, where and how (all fields but `streams` are optional).
 | `backend` | `string` \| `null` |   | Backend: `null`, `pcapfile`, `afpacket`, `pcap`, ... (default: `tx.default_backend`). |
 | `batch` | `integer` \| `null` |   | Frames per `send_batch` call. |
 | `burst` | `integer` \| `null` |   | Frames per rate-control grant. |
+| `continuous` | `boolean` |   | Repeat the streams until `count` or `duration` of this request is reached, or until the job is stopped when it has neither. The template's own `tx.count` / `tx.duration` are not used as limits. |
 | `count` | `integer` \| `null` |   | Total packets (default: the template's `tx.count` for a single stream). |
 | `dry_run` | `string` \| `null` |   | Dry run: write a pcapng file of this name under `<data_dir>/captures` instead of sending (forces the `pcapfile` backend). |
 | `duration` | `string` \| `null` |   | Duration limit, e.g. `10s`, `2m`. |

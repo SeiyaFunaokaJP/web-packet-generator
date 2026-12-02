@@ -38,6 +38,7 @@ pub(crate) const TD_NUM: &str = "px-3 py-2 text-right text-sm tabular-nums align
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum IconName {
     Dashboard,
+    Test,
     Builder,
     Jobs,
     Templates,
@@ -73,6 +74,7 @@ impl IconName {
     const fn path(self) -> &'static str {
         match self {
             IconName::Dashboard => "M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z",
+            IconName::Test => "M4 8h13M13.5 4.5 17 8l-3.5 3.5M20 16H7M10.5 12.5 7 16l3.5 3.5",
             IconName::Builder => "M12 3 3 7.5l9 4.5 9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5",
             IconName::Jobs => "M13 2 4 14h7l-1 8 9-12h-7l1-8z",
             IconName::Templates => "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",

@@ -700,6 +700,64 @@ async fn job_lifecycle_null_backend() {
         .expect_error(StatusCode::NOT_FOUND, "not_found");
 }
 
+/// `continuous` repeats a template that would send one packet until the
+/// request's own limit, and runs until stopped without one.
+#[tokio::test]
+async fn continuous_job_ignores_template_limits() {
+    let app = TestApp::new();
+    let create = |body: Value| app.post("/api/jobs", body);
+    // The template's `tx.count: 1` applies to an ordinary job.
+    let r = create(json!({
+        "streams": [{ "template_id": "protocols-l4-udp" }],
+        "backend": "null",
+        "rate": "unlimited",
+    }))
+    .await;
+    r.expect(StatusCode::CREATED);
+    let done = wait_terminal(&app, r.json()["id"].as_str().unwrap()).await;
+    assert_eq!(done["report"]["stats"]["packets"], 1);
+
+    let r = create(json!({
+        "streams": [{ "template_id": "protocols-l4-udp" }],
+        "backend": "null",
+        "rate": "unlimited",
+        "count": 500,
+        "continuous": true,
+    }))
+    .await;
+    r.expect(StatusCode::CREATED);
+    assert_eq!(r.json()["spec"]["continuous"], true);
+    let done = wait_terminal(&app, r.json()["id"].as_str().unwrap()).await;
+    assert_eq!(
+        done["status"],
+        json!({"state": "finished", "detail": "count_reached"})
+    );
+    assert_eq!(done["report"]["stats"]["packets"], 500);
+
+    // No limit at all: it keeps sending until it is stopped.
+    let r = create(json!({
+        "streams": [{ "template_id": "protocols-l4-udp" }],
+        "backend": "null",
+        "rate": "1000pps",
+        "continuous": true,
+    }))
+    .await;
+    r.expect(StatusCode::CREATED);
+    let id = r.json()["id"].as_str().unwrap().to_owned();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let running = app.get(&format!("/api/jobs/{id}")).await.json();
+    assert_eq!(running["status"]["state"], "running");
+    app.post(&format!("/api/jobs/{id}/stop"), json!(null))
+        .await
+        .expect(StatusCode::OK);
+    let done = wait_terminal(&app, &id).await;
+    assert_eq!(
+        done["status"],
+        json!({"state": "finished", "detail": "stopped"})
+    );
+    assert!(done["report"]["stats"]["packets"].as_u64().unwrap() > 1);
+}
+
 #[tokio::test]
 async fn job_created_then_started_paused_resumed_stopped() {
     let app = TestApp::new();

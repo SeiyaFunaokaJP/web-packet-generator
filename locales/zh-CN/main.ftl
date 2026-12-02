@@ -2167,3 +2167,25 @@ ui-dhcp-activity-note = 备注
 docgen-config-dhcp = DHCP 服务器工具 (在一个接口上提供 DHCPv4 / DHCPv6；地址池和选项在 DHCP 页面编辑)。
 docgen-config-dhcp-enabled = 启用 DHCP 页面和 `/api/dhcp` 端点。
 docgen-config-dhcp-iface = DHCP 服务器应答的接口，例如 `eth1` (`deploy.sh --dhcp-iface`)。留空：在页面上从 `tx.allowed_ifaces` 中选择。
+
+## 流量测试 (M13)
+ui-nav-test = 流量测试
+ui-nav-group-traffic = 流量
+ui-nav-group-tools = 工具
+ui-shortcut-test = 转到流量测试
+ui-test-ports = 端口
+ui-test-tx-port = 发送端口
+ui-test-rx-port = 接收端口
+ui-test-rx-none = 无 (仅发送)
+ui-test-share = 比例
+ui-test-open-builder = 在构建器中打开
+ui-test-start = 开始测试
+ui-test-results = 结果
+ui-test-sent = 已发送
+ui-test-tx-rate = 发送速率
+ui-test-rx-rate = 接收速率
+ui-test-latency = 平均时延
+ui-test-cannot-send = 此服务器无法通过网络接口发送，帧将被丢弃。
+ui-test-unsigned = 有 { $count } 个帧过短，无法跟踪，接收端口未将其计入。
+ui-test-empty = 开始测试后，此处将显示发送、接收和丢失的帧数以及时延。
+ui-test-backend-auto = 自动 ({ $backend })

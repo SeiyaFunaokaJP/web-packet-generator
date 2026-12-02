@@ -990,6 +990,11 @@
               "null"
             ]
           },
+          "continuous": {
+            "default": false,
+            "description": "Repeat the streams until `count` or `duration` of this request is reached,\nor until the job is stopped when it has neither. The template's own\n`tx.count` / `tx.duration` are not used as limits.",
+            "type": "boolean"
+          },
           "count": {
             "default": null,
             "description": "Total packets (default: the template's `tx.count` for a single stream).",

@@ -180,6 +180,14 @@ Everything below is the initial development towards 1.0. No version has been tag
   `template show`.
 - Typed template variables (`type`, `choices`, `min` / `max`, `required`) checked by lint, the CLI, the
   API and typed inputs in the job form.
+- Traffic test page (`/test`, `g x`): transmit and receive ports, streams with shares, rate, duration and
+  packet count on one screen; "Start test" creates a signed job and a verifying capture on the receive
+  port and shows sent, received, lost, reordered and duplicate frames, latency and jitter per stream while
+  the test runs. The setup and the last result are remembered in the browser.
+- Jobs take `"continuous": true`: the streams repeat until the request's `count` or `duration`, or until
+  the job is stopped, and the template's own `tx.count` / `tx.duration` are not used as limits.
+- Interfaces are listed by their OS name on the dashboard and in the job, capture and test forms (adapter
+  names instead of GUIDs on Windows); the sidebar is grouped into "Traffic" and "Tools".
 - Configurable limits: `[tx] prerender_max_bytes`, `prerender_max_packets`, `ring_bytes` and `[server]
   preview_max`, `job_history`, `job_history_db`, with matching `send` / `bench` options.
 

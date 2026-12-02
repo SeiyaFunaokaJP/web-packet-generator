@@ -12,6 +12,7 @@ pub(crate) mod settings;
 pub(crate) mod snmp;
 pub(crate) mod templates;
 pub(crate) mod terminal;
+pub(crate) mod test;
 
 use leptos::prelude::*;
 

@@ -51,6 +51,10 @@ pub(crate) fn App() -> impl IntoView {
     provide_context(toasts);
     // Terminal tabs outlive the terminal page.
     provide_context(crate::term::TermStore::new());
+    // So does a running traffic test: its capture stops when its job ends.
+    let test = pages::test::TestStore::new();
+    provide_context(test);
+    test.watch(live);
 
     // Language: <html lang>, Accept-Language of API calls, persistence.
     Effect::new(move |_| {
@@ -106,6 +110,7 @@ pub(crate) fn App() -> impl IntoView {
                 <Route path=path!("/setup") view=pages::auth::SetupPage />
                 <ParentRoute path=path!("") view=Shell>
                     <Route path=path!("") view=pages::dashboard::DashboardPage />
+                    <Route path=path!("test") view=pages::test::TestPage />
                     <Route path=path!("builder") view=builder::BuilderPage />
                     <Route path=path!("jobs") view=pages::jobs::JobsPage />
                     <Route path=path!("templates") view=pages::templates::TemplatesPage />
@@ -224,61 +229,84 @@ struct NavItem {
     chord: &'static str,
 }
 
-const NAV: [NavItem; 9] = [
-    NavItem {
-        screen: Screen::Dashboard,
-        key: "ui-nav-dashboard",
-        icon: IconName::Dashboard,
-        chord: "g d",
-    },
-    NavItem {
-        screen: Screen::Builder,
-        key: "ui-nav-builder",
-        icon: IconName::Builder,
-        chord: "g b",
-    },
-    NavItem {
-        screen: Screen::Jobs,
-        key: "ui-nav-jobs",
-        icon: IconName::Jobs,
-        chord: "g j",
-    },
-    NavItem {
-        screen: Screen::Templates,
-        key: "ui-nav-templates",
-        icon: IconName::Templates,
-        chord: "g t",
-    },
-    NavItem {
-        screen: Screen::Rx,
-        key: "ui-nav-rx",
-        icon: IconName::Rx,
-        chord: "g r",
-    },
-    NavItem {
-        screen: Screen::Terminal,
-        key: "ui-nav-terminal",
-        icon: IconName::Terminal,
-        chord: "g c",
-    },
-    NavItem {
-        screen: Screen::Snmp,
-        key: "ui-nav-snmp",
-        icon: IconName::Snmp,
-        chord: "g m",
-    },
-    NavItem {
-        screen: Screen::Dhcp,
-        key: "ui-nav-dhcp",
-        icon: IconName::Dhcp,
-        chord: "g h",
-    },
-    NavItem {
-        screen: Screen::Settings,
-        key: "ui-nav-settings",
-        icon: IconName::Settings,
-        chord: "g s",
-    },
+/// The sidebar, in sections: an optional heading and its screens.
+const NAV: [(Option<&str>, &[NavItem]); 4] = [
+    (
+        None,
+        &[NavItem {
+            screen: Screen::Dashboard,
+            key: "ui-nav-dashboard",
+            icon: IconName::Dashboard,
+            chord: "g d",
+        }],
+    ),
+    (
+        Some("ui-nav-group-traffic"),
+        &[
+            NavItem {
+                screen: Screen::Test,
+                key: "ui-nav-test",
+                icon: IconName::Test,
+                chord: "g x",
+            },
+            NavItem {
+                screen: Screen::Builder,
+                key: "ui-nav-builder",
+                icon: IconName::Builder,
+                chord: "g b",
+            },
+            NavItem {
+                screen: Screen::Templates,
+                key: "ui-nav-templates",
+                icon: IconName::Templates,
+                chord: "g t",
+            },
+            NavItem {
+                screen: Screen::Jobs,
+                key: "ui-nav-jobs",
+                icon: IconName::Jobs,
+                chord: "g j",
+            },
+            NavItem {
+                screen: Screen::Rx,
+                key: "ui-nav-rx",
+                icon: IconName::Rx,
+                chord: "g r",
+            },
+        ],
+    ),
+    (
+        Some("ui-nav-group-tools"),
+        &[
+            NavItem {
+                screen: Screen::Terminal,
+                key: "ui-nav-terminal",
+                icon: IconName::Terminal,
+                chord: "g c",
+            },
+            NavItem {
+                screen: Screen::Snmp,
+                key: "ui-nav-snmp",
+                icon: IconName::Snmp,
+                chord: "g m",
+            },
+            NavItem {
+                screen: Screen::Dhcp,
+                key: "ui-nav-dhcp",
+                icon: IconName::Dhcp,
+                chord: "g h",
+            },
+        ],
+    ),
+    (
+        None,
+        &[NavItem {
+            screen: Screen::Settings,
+            key: "ui-nav-settings",
+            icon: IconName::Settings,
+            chord: "g s",
+        }],
+    ),
 ];
 
 fn is_active(screen: Screen, path: &str) -> bool {
@@ -296,38 +324,60 @@ fn Shell() -> impl IntoView {
     let i18n = use_i18n();
     let location = use_location();
 
-    let links = move |mobile: bool| {
+    let link = move |item: &'static NavItem, mobile: bool| {
+        let screen = item.screen;
+        let active = move || is_active(screen, &location.pathname.get());
+        let class = move || {
+            let base = if mobile {
+                "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm"
+            } else {
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm"
+            };
+            let state = if active() {
+                "bg-sky-50 font-semibold text-sky-800 dark:bg-sky-500/10 dark:text-sky-300"
+            } else {
+                "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            };
+            format!("{base} {state}")
+        };
+        let key = item.key;
+        let icon = item.icon;
+        let chord = item.chord;
+        view! {
+            <a
+                href=screen.path()
+                class=class
+                aria-current=move || active().then_some("page")
+                aria-keyshortcuts=chord.replace(' ', "+")
+                title=move || format!("{} ({chord})", i18n.t(key))
+            >
+                <Icon name=icon class="h-5 w-5" />
+                <span>{move || i18n.t(key)}</span>
+            </a>
+        }
+    };
+    // Narrow screens: one scrolling row, no headings.
+    let flat_links = move || {
         NAV.iter()
-            .map(|item| {
-                let screen = item.screen;
-                let active = move || is_active(screen, &location.pathname.get());
-                let class = move || {
-                    let base = if mobile {
-                        "flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm"
-                    } else {
-                        "flex items-center gap-3 rounded-md px-3 py-2 text-sm"
-                    };
-                    let state = if active() {
-                        "bg-sky-50 font-semibold text-sky-800 dark:bg-sky-500/10 dark:text-sky-300"
-                    } else {
-                        "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                    };
-                    format!("{base} {state}")
-                };
-                let key = item.key;
-                let icon = item.icon;
-                let chord = item.chord;
+            .flat_map(|(_, items)| items.iter())
+            .map(|item| link(item, true))
+            .collect_view()
+    };
+    let grouped_links = move || {
+        NAV.iter()
+            .map(|(heading, items)| {
+                let heading = heading.map(|key| {
+                    view! {
+                        <p class="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase dark:text-slate-500">
+                            {move || i18n.t(key)}
+                        </p>
+                    }
+                });
                 view! {
-                    <a
-                        href=screen.path()
-                        class=class
-                        aria-current=move || active().then_some("page")
-                        aria-keyshortcuts=chord.replace(' ', "+")
-                        title=move || format!("{} ({chord})", i18n.t(key))
-                    >
-                        <Icon name=icon class="h-5 w-5" />
-                        <span>{move || i18n.t(key)}</span>
-                    </a>
+                    <div class="flex flex-col gap-1">
+                        {heading}
+                        {items.iter().map(|item| link(item, false)).collect_view()}
+                    </div>
                 }
             })
             .collect_view()
@@ -348,8 +398,8 @@ fn Shell() -> impl IntoView {
                     </span>
                     <span class="truncate text-sm font-semibold">{tr("app-name")}</span>
                 </div>
-                <nav aria-label=tr("ui-nav-label") class="flex flex-1 flex-col gap-1 p-3">
-                    {links(false)}
+                <nav aria-label=tr("ui-nav-label") class="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+                    {grouped_links()}
                 </nav>
                 <p class="p-3 text-xs text-slate-400">
                     <kbd class="rounded border border-slate-300 px-1 dark:border-slate-700">"?"</kbd>
@@ -363,7 +413,7 @@ fn Shell() -> impl IntoView {
                     aria-label=tr("ui-nav-label")
                     class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-2 py-1.5 md:hidden dark:border-slate-800 dark:bg-slate-900"
                 >
-                    {links(true)}
+                    {flat_links()}
                 </nav>
                 <main
                     id="main"
@@ -587,5 +637,7 @@ mod tests {
         assert!(is_active(Screen::Jobs, "/jobs"));
         assert!(is_active(Screen::Jobs, "/jobs/abc"));
         assert!(!is_active(Screen::Jobs, "/jobsx"));
+        assert!(is_active(Screen::Test, "/test"));
+        assert!(!is_active(Screen::Test, "/templates"));
     }
 }

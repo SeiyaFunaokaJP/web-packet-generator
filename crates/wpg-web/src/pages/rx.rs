@@ -478,7 +478,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                                         let state = if x.up && x.running { "▲" } else { "▽" };
                                         view! {
                                             <option value=n selected=move || iface.get() == n2>
-                                                {format!("{} {state}", x.name)}
+                                                {format!("{} {state}", x.label())}
                                             </option>
                                         }
                                     })

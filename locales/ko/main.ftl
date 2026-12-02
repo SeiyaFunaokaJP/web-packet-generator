@@ -2167,3 +2167,25 @@ ui-dhcp-activity-note = 비고
 docgen-config-dhcp = DHCP 서버 도구 (하나의 인터페이스에서 DHCPv4 / DHCPv6. 풀과 옵션은 DHCP 화면에서 편집).
 docgen-config-dhcp-enabled = DHCP 화면과 `/api/dhcp` 엔드포인트를 활성화합니다.
 docgen-config-dhcp-iface = DHCP 서버가 응답하는 인터페이스, 예: `eth1` (`deploy.sh --dhcp-iface`). 비우면 화면에서 `tx.allowed_ifaces` 중에서 선택합니다.
+
+## 트래픽 테스트 (M13)
+ui-nav-test = 트래픽 테스트
+ui-nav-group-traffic = 트래픽
+ui-nav-group-tools = 도구
+ui-shortcut-test = 트래픽 테스트로 이동
+ui-test-ports = 포트
+ui-test-tx-port = 송신 포트
+ui-test-rx-port = 수신 포트
+ui-test-rx-none = 없음(송신만)
+ui-test-share = 비율
+ui-test-open-builder = 빌더에서 열기
+ui-test-start = 테스트 시작
+ui-test-results = 결과
+ui-test-sent = 송신
+ui-test-tx-rate = 송신 속도
+ui-test-rx-rate = 수신 속도
+ui-test-latency = 평균 지연
+ui-test-cannot-send = 이 서버는 네트워크 인터페이스로 송신할 수 없어 프레임이 폐기됩니다.
+ui-test-unsigned = 프레임 { $count }개는 너무 짧아 추적할 수 없어 수신 포트에서 집계되지 않았습니다.
+ui-test-empty = 테스트를 시작하면 송신, 수신, 손실 프레임 수와 지연이 여기에 표시됩니다.
+ui-test-backend-auto = 자동({ $backend })
