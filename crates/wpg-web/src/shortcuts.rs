@@ -6,6 +6,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Screen {
     Dashboard,
+    Test,
     Builder,
     Jobs,
     Templates,
@@ -21,6 +22,7 @@ impl Screen {
     pub(crate) const fn path(self) -> &'static str {
         match self {
             Screen::Dashboard => "/",
+            Screen::Test => "/test",
             Screen::Builder => "/builder",
             Screen::Jobs => "/jobs",
             Screen::Templates => "/templates",
@@ -49,6 +51,7 @@ pub(crate) const CHORD_TIMEOUT_MS: f64 = 1500.0;
 /// Shortcut list for the help overlay: (keys, i18n key of the description).
 pub(crate) const HELP: &[(&str, &str)] = &[
     ("g d", "ui-shortcut-dashboard"),
+    ("g x", "ui-shortcut-test"),
     ("g b", "ui-shortcut-builder"),
     ("g j", "ui-shortcut-jobs"),
     ("g t", "ui-shortcut-templates"),
@@ -94,6 +97,7 @@ impl Parser {
         if pending {
             let screen = match key {
                 "d" | "D" => Screen::Dashboard,
+                "x" | "X" => Screen::Test,
                 "b" | "B" => Screen::Builder,
                 "j" | "J" => Screen::Jobs,
                 "t" | "T" => Screen::Templates,
@@ -142,6 +146,7 @@ mod tests {
         assert_eq!(p.feed("j", false, 200.0), None);
         for (k, s) in [
             ("d", Screen::Dashboard),
+            ("x", Screen::Test),
             ("b", Screen::Builder),
             ("t", Screen::Templates),
             ("r", Screen::Rx),
@@ -161,7 +166,7 @@ mod tests {
         p.feed("g", false, 0.0);
         assert_eq!(p.feed("d", false, CHORD_TIMEOUT_MS + 1.0), None);
         p.feed("g", false, 0.0);
-        assert_eq!(p.feed("x", false, 1.0), None);
+        assert_eq!(p.feed("q", false, 1.0), None);
         assert_eq!(p.feed("d", false, 2.0), None);
         p.feed("g", false, 0.0);
         assert_eq!(p.feed("d", true, 1.0), None, "Ctrl+d is the browser's");

@@ -2167,3 +2167,25 @@ ui-dhcp-activity-note = Note
 docgen-config-dhcp = DHCP server tool (DHCPv4 / DHCPv6 on one interface; pools and options are edited on the DHCP screen).
 docgen-config-dhcp-enabled = Enables the DHCP screen and the `/api/dhcp` endpoints.
 docgen-config-dhcp-iface = Interface the DHCP server answers on, e.g. `eth1` (`deploy.sh --dhcp-iface`). Empty: chosen on the screen among `tx.allowed_ifaces`.
+
+## Traffic test (M13)
+ui-nav-test = Traffic test
+ui-nav-group-traffic = Traffic
+ui-nav-group-tools = Tools
+ui-shortcut-test = Go to the traffic test
+ui-test-ports = Ports
+ui-test-tx-port = Transmit port
+ui-test-rx-port = Receive port
+ui-test-rx-none = None (transmit only)
+ui-test-share = Share
+ui-test-open-builder = Open in the builder
+ui-test-start = Start test
+ui-test-results = Results
+ui-test-sent = Sent
+ui-test-tx-rate = Transmit rate
+ui-test-rx-rate = Receive rate
+ui-test-latency = Average latency
+ui-test-cannot-send = This server cannot send on a network interface, so frames are discarded.
+ui-test-unsigned = { $count } frames were too short to be tracked, so the receive port did not count them.
+ui-test-empty = Start a test to see sent, received and lost frames and the latency here.
+ui-test-backend-auto = Automatic ({ $backend })

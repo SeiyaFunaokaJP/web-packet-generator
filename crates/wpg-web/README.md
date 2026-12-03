@@ -70,6 +70,7 @@ locales have the same keys).
 | Route | Screen | Keys |
 |---|---|---|
 | `/` | Dashboard | `g d` |
+| `/test` (`?template=<id>`) | Traffic test: ports, streams, sent / received / lost / latency | `g x` |
 | `/builder` (`?template=<id>`) | Packet builder (phase 2) | `g b` |
 | `/jobs` (`?new=1\|<template>`, `?job=<id>`) | Jobs, new-job form, detail drawer | `g j`, `n` |
 | `/templates` | Template library | `g t` |

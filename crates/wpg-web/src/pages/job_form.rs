@@ -232,6 +232,8 @@ pub(crate) fn JobForm(
     let start = RwSignal::new(true);
     let signature = RwSignal::new(seed.signature);
     let stream_id = RwSignal::new(num(seed.stream_id));
+    // Kept from the job this form was opened from (set by the traffic test).
+    let continuous = seed.continuous;
     let touched = RwSignal::new(false);
     let submitted = RwSignal::new(false);
     let busy = RwSignal::new(false);
@@ -403,6 +405,7 @@ pub(crate) fn JobForm(
                 } else {
                     None
                 },
+                continuous,
             },
             start: start.get_untracked(),
         }
@@ -702,9 +705,9 @@ pub(crate) fn JobForm(
                                                 let n2 = x.name.clone();
                                                 let state = if x.up && x.running { "▲" } else { "▽" };
                                                 let label = if x.allowed {
-                                                    format!("{} {state}", x.name)
+                                                    format!("{} {state}", x.label())
                                                 } else {
-                                                    format!("{} {state} ({})", x.name, i18n.t("ui-jobs-iface-denied"))
+                                                    format!("{} {state} ({})", x.label(), i18n.t("ui-jobs-iface-denied"))
                                                 };
                                                 view! {
                                                     <option value=n disabled=!x.allowed selected=move || iface.get() == n2>
@@ -904,7 +907,16 @@ pub(crate) fn JobForm(
                 <p>{tr("ui-confirm-send-body")}</p>
                 <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md bg-slate-50 p-3 font-mono text-xs dark:bg-slate-800">
                     <dt class="text-slate-500">{tr("ui-jobs-iface")}</dt>
-                    <dd class="font-semibold">{move || iface.get()}</dd>
+                    <dd class="font-semibold break-all">
+                        {move || {
+                            let name = iface.get();
+                            ifaces
+                                .get()
+                                .and_then(Result::ok)
+                                .and_then(|l| l.into_iter().find(|x| x.name == name))
+                                .map_or(name, |x| x.label().to_owned())
+                        }}
+                    </dd>
                     <dt class="text-slate-500">{tr("ui-jobs-backend")}</dt>
                     <dd>{move || backend.get()}</dd>
                     <dt class="text-slate-500">{tr("ui-jobs-rate")}</dt>

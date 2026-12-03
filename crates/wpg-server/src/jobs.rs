@@ -149,6 +149,11 @@ pub struct JobSpec {
     /// default 0).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stream_id: Option<u32>,
+    /// Repeat the streams until `count` or `duration` of this request is reached,
+    /// or until the job is stopped when it has neither. The template's own
+    /// `tx.count` / `tx.duration` are not used as limits.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub continuous: bool,
 }
 
 /// Job lifecycle state: `{ "state": "running" }`, `{ "state": "finished",
@@ -534,10 +539,14 @@ impl Inner {
                 }
             }
         }
-        let count = spec.count.or(if single { tx0.count } else { None });
+        // A continuous job is limited by the request alone.
+        let template_limits = single && !spec.continuous;
+        let count = spec
+            .count
+            .or(if template_limits { tx0.count } else { None });
         let duration = match &spec.duration {
             Some(d) => Some(parse_duration(d).map_err(|e| spec_error(format!("duration: {e}")))?),
-            None if single => tx0
+            None if template_limits => tx0
                 .duration_secs
                 .map(Duration::try_from_secs_f64)
                 .transpose()
@@ -560,7 +569,10 @@ impl Inner {
         // Sources. A single stream follows `wpg send`: an explicit count makes the
         // generators cycle up to that many packets, a duration alone loops the
         // stream. Mixed streams loop whenever the job has a count or duration.
-        let loop_each = if single {
+        // A continuous job always loops: its count, duration or a stop ends it.
+        let loop_each = if spec.continuous {
+            true
+        } else if single {
             count.is_none() && duration.is_some()
         } else {
             count.is_some() || duration.is_some()
@@ -569,7 +581,7 @@ impl Inner {
         let mut rendered = Vec::with_capacity(compiled.len());
         let mut plans = Vec::with_capacity(compiled.len());
         for mut c in compiled {
-            if let (true, Some(n)) = (single, count) {
+            if let (true, Some(n)) = (template_limits, count) {
                 c.stream.count = Some(n);
             }
             let exp = Expansion::new(&c.stream, None).map_err(|e| ApiError::template(e.into()))?;

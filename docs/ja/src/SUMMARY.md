@@ -249,6 +249,7 @@
 - [性能チューニング](operations/tuning.md)
 - [認証と TLS](operations/security.md)
 - [Web ターミナル (SSH / Telnet)](operations/terminal.md)
+- [トラフィックテスト](operations/traffic-test.md)
 - [受信と検証](operations/rx-verify.md)
 - [SNMP ツール](operations/snmp.md)
 - [DHCP サーバー](operations/dhcp.md)

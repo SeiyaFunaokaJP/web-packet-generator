@@ -52,6 +52,29 @@ pub(crate) struct Iface {
     pub(crate) allowed: bool,
 }
 
+impl Iface {
+    /// The name people know the interface by: the OS description where there is
+    /// one (Windows, where `name` is an adapter GUID), else `name`.
+    pub(crate) fn label(&self) -> &str {
+        self.description
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+            .unwrap_or(&self.name)
+    }
+
+    /// i18n key of the link state.
+    pub(crate) fn state_key(&self) -> &'static str {
+        if !self.up {
+            "ui-iface-down"
+        } else if self.running {
+            "ui-iface-up"
+        } else {
+            "ui-iface-no-carrier"
+        }
+    }
+}
+
 /// `GET /api/system/doctor`.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
@@ -209,6 +232,8 @@ pub(crate) struct Stats {
     pub(crate) packets: u64,
     pub(crate) bytes: u64,
     pub(crate) dropped: u64,
+    /// Frames sent without a signature although one was asked for (no room).
+    pub(crate) unsigned: u64,
     pub(crate) pps: f64,
     pub(crate) bps: f64,
     pub(crate) l1_bps: f64,
@@ -301,6 +326,10 @@ pub(crate) struct JobSpec {
     /// Signature stream id of the first stream (stream `i` gets `stream_id + i`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stream_id: Option<u32>,
+    /// Repeat the streams until this request's count / duration, or a stop; the
+    /// template's own limits are not used.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) continuous: bool,
 }
 
 /// `POST /api/jobs` body.

@@ -183,6 +183,15 @@ Wave 2 (done):
 - [x] Typed template variables (type, choices, range, required) checked by lint and the GUI form
 - [x] Configurable limits (pre-render thresholds, preview size, job history, ring size)
 
+Wave 3 (in progress): a traffic tester that is easy to operate
+
+- [x] Traffic test page: choose the ports, list the streams, and read sent / received / lost / latency per stream on one screen (jobs gain a `continuous` option)
+- [x] Interfaces listed by their OS name (adapter names instead of GUIDs on Windows); the sidebar grouped into "Traffic" and "Tools"
+- [ ] Send or test a packet straight from the builder, without saving a template first
+- [ ] Tests over several port pairs at once, with per-port statistics
+- [ ] Automated throughput, loss-rate and latency measurements in the style of RFC 2544
+- [ ] Test reports to download (CSV / HTML)
+
 ## After 1.0
 
 Candidates, not commitments: stateful sessions (TCP handshakes, HTTP clients), 802.11, further P3

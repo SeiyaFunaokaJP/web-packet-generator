@@ -249,6 +249,7 @@
 - [Performance tuning](operations/tuning.md)
 - [Authentication and TLS](operations/security.md)
 - [Web terminal (SSH / Telnet)](operations/terminal.md)
+- [Traffic test](operations/traffic-test.md)
 - [Receive and verification](operations/rx-verify.md)
 - [SNMP tool](operations/snmp.md)
 - [DHCP server](operations/dhcp.md)

@@ -112,6 +112,7 @@ mod tests {
             include_str!("pages/snmp/mibs.rs"),
             include_str!("pages/templates.rs"),
             include_str!("pages/terminal.rs"),
+            include_str!("pages/test.rs"),
             include_str!("term/mod.rs"),
             include_str!("term/session.rs"),
             include_str!("prefs.rs"),
