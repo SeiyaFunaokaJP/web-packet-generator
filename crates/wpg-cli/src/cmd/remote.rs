@@ -192,7 +192,12 @@ impl Client {
         if !(base.starts_with("http://") || base.starts_with("https://")) {
             return Err(tr(locale, "remote-error-url", &[("url", base)]));
         }
+        // rustls deprecates its ring provider in favour of aws-lc, which needs
+        // cmake and nasm to build. We stay on ring (see wpg-server's tls.rs).
+        #[allow(deprecated)]
+        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
         let tls = ureq::tls::TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(provider)
             .disable_verification(args.insecure)
             .build();
         let agent = ureq::Agent::config_builder()

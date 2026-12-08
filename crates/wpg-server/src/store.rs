@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use indexmap::IndexMap;
 use notify::RecursiveMode;
-use notify_debouncer_mini::{new_debouncer, DebounceEventResult, Debouncer};
+use notify_debouncer_mini::{new_debouncer, DebounceEventResult, DebouncedEventBatch, Debouncer};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use utoipa::ToSchema;
@@ -434,8 +434,13 @@ impl TemplateStore {
         }
         let weak: Weak<Inner> = Arc::downgrade(&self.inner);
         let mut debouncer = new_debouncer(debounce, move |res: DebounceEventResult| {
-            if let (Ok(events), Some(inner)) = (res, weak.upgrade()) {
-                if !events.is_empty() {
+            if let (Ok(batch), Some(inner)) = (res, weak.upgrade()) {
+                // `Rescan` means the OS dropped events: reload everything.
+                let changed = match batch {
+                    DebouncedEventBatch::Events(events) => !events.is_empty(),
+                    _ => true,
+                };
+                if changed {
                     let store = TemplateStore { inner };
                     if store.rescan() {
                         tracing::debug!("template library changed; index reloaded");
