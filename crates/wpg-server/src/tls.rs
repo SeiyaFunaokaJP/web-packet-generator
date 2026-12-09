@@ -123,6 +123,9 @@ fn load(cert: &Path, key: &Path, self_signed: bool, generated: bool) -> Result<T
         Err(e) => return Err(pem_err(key)(e)),
     };
     let fingerprint = fingerprint(&certs[0]);
+    // rustls deprecates its ring provider in favour of aws-lc, which needs
+    // cmake and nasm to build. ring keeps the build to a plain C compiler.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut cfg = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
