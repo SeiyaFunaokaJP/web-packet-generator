@@ -235,4 +235,31 @@ mod tests {
         assert!(pos(cipher::CHACHA20_POLY1305) < pos(cipher::AES_128_CBC));
         assert_eq!(p.mac.last(), Some(&mac::HMAC_SHA1));
     }
+
+    // `russh` puts these behind crate features and drops them silently.
+    #[test]
+    fn rsa_and_ecdsa_host_keys_are_offered() {
+        let p = preferred();
+        for name in ["ecdsa-sha2-nistp256", "rsa-sha2-512", "ssh-rsa"] {
+            assert!(p.key.iter().any(|a| a.as_str() == name), "{name}");
+        }
+    }
+
+    #[test]
+    fn passphrase_protected_keys_can_be_read() {
+        use russh::keys::ssh_key::private::{Ed25519Keypair, KeypairData};
+        use russh::keys::ssh_key::LineEnding;
+        use russh::keys::{decode_secret_key, key::safe_rng, PrivateKey};
+
+        let pair = KeypairData::Ed25519(Ed25519Keypair::from_seed(&[7; 32]));
+        let key = PrivateKey::new(pair, "").unwrap();
+        let pem = key
+            .encrypt(&mut safe_rng(), "secret")
+            .unwrap()
+            .to_openssh(LineEnding::LF)
+            .unwrap();
+        let read = decode_secret_key(&pem, Some("secret")).unwrap();
+        assert_eq!(read.public_key(), key.public_key());
+        assert!(decode_secret_key(&pem, Some("wrong")).is_err());
+    }
 }

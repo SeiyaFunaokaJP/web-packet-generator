@@ -23,7 +23,7 @@ wpg の利用者 (ネットワーク技術者) は、パケットを送りなが
 ## Decision
 
 - **構成**: ブラウザの xterm.js とサーバを WebSocket (`/api/terminal/ws`) でつなぎ、サーバが SSH / Telnet の TCP 接続を張る。制御は JSON テキストフレーム、端末の入出力はバイナリフレームで送る。既存のセッション Cookie、同一オリジン検査、viewer ロールの拒否を適用する。
-- **SSH**: 純 Rust の `russh` を ring バックエンド (`default-features = false, features = ["ring", "rsa"]`) で使う。認証は none → 公開鍵 → パスワード → keyboard-interactive → パスワード入力の順で試す。PTY は `xterm-256color` でリサイズに追従する。鍵交換・暗号・MAC は安全な既定を優先し、その後ろに SHA-1 / CBC などの旧方式を最下位で加える (古い機器との接続のため。相手がそれしか持たない場合だけ選ばれる)。
+- **SSH**: 純 Rust の `russh` を ring バックエンド (`default-features = false`、必要な方式だけを feature で有効化) で使う。認証は none → 公開鍵 → パスワード → keyboard-interactive → パスワード入力の順で試す。PTY は `xterm-256color` でリサイズに追従する。鍵交換・暗号・MAC は安全な既定を優先し、その後ろに SHA-1 / CBC などの旧方式を最下位で加える (古い機器との接続のため。相手がそれしか持たない場合だけ選ばれる)。
 - **Telnet**: 自前の受動的なオプション交渉 (ECHO、SGA、NAWS、TTYPE、BINARY)。wpg からは交渉を始めないので、生 TCP のコンソールポートにも IAC が混ざらない。
 - **ホスト鍵**: Trust on first use。未知の鍵は SHA-256 フィンガープリントを利用者に示して確認を求め、「保存」すると `<data_dir>/terminal/known_hosts` (OpenSSH 形式) に記録する。保存済みと異なる鍵は拒否し、管理者が API / UI から古い鍵を消すまで接続できない。
 - **安全策**: `[terminal] enabled = false` が既定。`allowed_targets` (ホスト名 / host:port / CIDR) で接続先を制限し、名前解決した結果のうち許可されたアドレスにだけ接続する (検査したアドレスに接続するので DNS の再解決で迂回できない)。同時セッション数の上限、無操作タイムアウト、`wpg::audit` への開始・終了・拒否の記録 (利用者、接続先、バイト数、理由) を設ける。パスワード・秘密鍵・パスフレーズはサーバに保存せず、接続処理が終わるまでメモリ上にだけ置く。
@@ -43,7 +43,7 @@ wpg の利用者 (ネットワーク技術者) は、パケットを送りなが
 ## Consequences
 
 - wpg サーバは踏み台になる。到達範囲は `allowed_targets` とネットワーク構成で管理者が制御する必要がある (運用ガイドに記載)。
-- 依存が増える (`russh` とその暗号 crate 群。`russh` 0.65 の MSRV は Rust 1.89)。`cargo deny` / `cargo audit` で監視する。
+- 依存が増える (`russh` とその暗号 crate 群。`russh` 0.66 の MSRV は Rust 1.89)。`cargo deny` / `cargo audit` で監視する。
 - 同梱した xterm.js の更新は手動 (`scripts/vendor-xterm.sh`)。Dependabot の対象外なので、リリース時に確認する。
 - セッションログには、接続先が表示した機密情報 (設定の表示結果など) が含まれ得る。ファイルは 0600 で作成するが、保持期間の管理は運用者に委ねる。
 - 役割ごとの権限 (P1) が入ったら、viewer 以外にも「ターミナル利用可否」を細かく分けることを検討する。
