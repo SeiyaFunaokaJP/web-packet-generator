@@ -220,8 +220,9 @@ Everything below is the initial development towards 1.0. No version has been tag
   `deny.toml` / `.cargo/audit.toml`: wpg only signs with and verifies RSA keys and never decrypts.
 - Dependency updates: `quinn-proto` 0.11.19 (RUSTSEC-2026-0523, 0524), `quinn-udp` 0.5.16 (RUSTSEC-2026-0538),
   `rustix` 1.1.6 (RUSTSEC-2026-0486), `cookie` 0.18.3 (RUSTSEC-2026-0594) and `url` 2.5.9 (RUSTSEC-2026-0592).
-- RUSTSEC-2026-0543 (`chrono` is unmaintained; pulled in by `russh` for the web terminal) is ignored in
-  `deny.toml` / `.cargo/audit.toml`: no vulnerability is known, and wpg itself does not use `chrono`.
+- Dependency updates: `ecdsa` 0.17.1 and `p521` 0.14.1 (RUSTSEC-2026-0675, 0662; pulled in by `russh` for the
+  web terminal), `russh` 0.66.2 (GHSA-x27v-4rm5-89m6), plus `rusqlite` 0.44 and `windows-sys` 0.101. `russh` no
+  longer depends on the unmaintained `chrono`, so RUSTSEC-2026-0543 is not ignored any more.
 
 ### Known limitations
 

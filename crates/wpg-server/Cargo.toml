@@ -56,7 +56,7 @@ utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"] }
 # Authentication / TLS (spec §2.6, ADR-0003): SQLite for users / sessions / history,
 # argon2id password hashes, rustls (ring provider: no C toolchain beyond cc) with
 # self-signed certificates from rcgen.
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 argon2 = { version = "0.5", features = ["std"] }
 sha2 = "0.11"
 base64 = "0.23"
@@ -66,7 +66,22 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 # Web terminal (ADR-0011): pure-Rust SSH client on the ring crypto backend (no
 # aws-lc / C toolchain beyond cc, like rustls above).
-russh = { version = "0.65", default-features = false, features = ["ring", "rsa"] }
+# russh 0.66 gates algorithms behind features: these are the ones `terminal::ssh`
+# offers (older ones included, for network equipment) plus RSA / ECDSA keys and
+# passphrase-protected private keys.
+russh = { version = "0.66.2", default-features = false, features = [
+    "ring",
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "hash-sha1",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "key-ecdsa",
+    "key-encryption",
+    "key-rsa",
+] }
 
 [dev-dependencies]
 tempfile = "3"
