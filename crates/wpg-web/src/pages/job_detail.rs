@@ -9,7 +9,7 @@ use leptos_router::NavigateOptions;
 use crate::api::{self, CreateJob, JobAction, JobInfo, JobStatus, Stats};
 use crate::components::{
     reason_key, use_toasts, Confirm, Drawer, ErrorBox, Icon, IconName, Loading, Stat, StateBadge,
-    BTN, BTN_DANGER, TD, TD_NUM, TH,
+    BTN, BTN_DANGER, BTN_PRIMARY, TD, TD_NUM, TH,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n};
@@ -141,7 +141,7 @@ fn JobBody(
             <Show when=move || action.allowed(&status.with(|s| s.state.clone()))>
                 <button
                     type="button"
-                    class=BTN
+                    class=if action == JobAction::Start { BTN_PRIMARY } else { BTN }
                     disabled=move || busy.get()
                     on:click=move |_| {
                         if action == JobAction::Start && !offline {
@@ -326,8 +326,8 @@ fn JobBody(
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                     {r.workers.into_iter().map(|w| {
                                         let core = match (w.core, w.pinned) {
-                                            (Some(c), Some(true)) => format!("{c} ✓"),
-                                            (Some(c), _) => format!("{c} ✗"),
+                                            (Some(c), Some(true)) => c.to_string(),
+                                            (Some(c), _) => i18n.ta("ui-job-core-unpinned", &[("core", c.to_string())]),
                                             (None, _) => "–".to_owned(),
                                         };
                                         view! {
@@ -362,7 +362,7 @@ fn JobBody(
                             <Stat label=tr("ui-acc-jitter") value=format!("{:.1} / {:.1} µs", a.mean_jitter.as_secs_f64() * 1e6, a.max_jitter.as_secs_f64() * 1e6) />
                         </dl>
                         {r.backend_detail.map(|d| view! { <p class="mt-2 text-xs text-slate-500">{d}</p> })}
-                        {r.pin_error.map(|d| view! { <p class="mt-1 text-xs text-amber-600">{d}</p> })}
+                        {r.pin_error.map(|d| view! { <p class="mt-1 text-xs text-amber-700 dark:text-amber-400">{d}</p> })}
                     </section>
                 }
             })}
