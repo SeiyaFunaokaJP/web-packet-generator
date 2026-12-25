@@ -2,12 +2,12 @@
 
 Status: draft
 
-アップグレードでは `wpg` バイナリを置き換えてサーバを再起動します。設定、データベース、テンプレートはそのまま残ります。それぞれがバージョンを持っていて、自動で、またはコマンド 1 つで新しい形式に移行されます。
+アップグレードでは、`wpg` バイナリを置き換えてサーバを再起動します。設定、データベース、テンプレートはそのまま残ります。どれもバージョンを持っていて、自動で、またはコマンド 1 つで新しい形式に移行できます。
 
 ## アップグレードの前に
 
 1. GitHub Release のページでリリースノートを読みます。
-2. 設定とデータディレクトリをバックアップします。データベースは WAL モードの SQLite なので、先にサーバを止めてください (または `sqlite3 wpg.sqlite ".backup wpg.backup.sqlite"` でコピーします)。
+2. 設定とデータディレクトリをバックアップします。データベースは WAL モードの SQLite なので、先にサーバを止めてください。止めずにバックアップする場合は、代わりに `sqlite3 wpg.sqlite ".backup wpg.backup.sqlite"` でデータベースをコピーします。
 
    ```sh
    sudo systemctl stop wpg
@@ -22,32 +22,42 @@ Status: draft
    ./wpg-new template migrate --check /var/lib/wpg/templates /path/to/your/library
    ```
 
-## インストール方法ごとの手順
+## インストール方法ごとのアップグレードとロールバック
 
 | インストール方法 | アップグレード | ロールバック |
 |---|---|---|
-| `scripts/deploy.sh` | 新しいビルドで同じコマンドを再実行 | `scripts/deploy.sh <host> --rollback` |
-| systemd (手動) | `sudo install -m 0755 wpg /usr/local/bin/wpg && sudo systemctl restart wpg` | 古いバイナリを入れ直す |
+| [デプロイスクリプト](deploy.md) | 新しいビルドで同じデプロイをもう一度実行 | `scripts/deploy.sh <host> --rollback` または `deploy.ps1 -HostName <host> -Rollback` |
+| systemd (手動) | `sudo install -m 0755 wpg /usr/local/bin/wpg && sudo systemctl restart wpg` | 古いバイナリで同じ操作 |
 | launchd | `sudo install -m 0755 wpg /usr/local/bin/wpg && sudo launchctl kickstart -k system/io.github.seiyafunaokajp.wpg` | 古いバイナリで同じ操作 |
 | Windows のタスク | `wpg-service.ps1 -Action Stop`、`wpg.exe` を置き換え、`-Action Start` | 古い `wpg.exe` で同じ操作 |
 | Docker Compose | `git pull && docker compose up -d --build` (`wpg-data` ボリュームは残る) | 古いバージョンをチェックアウトして再ビルド |
 | リリースアーカイブ | 新しいアーカイブを古いディレクトリに上書き展開 (macOS では quarantine 属性を再度外す) | 古いアーカイブを展開 |
 
-Linux では、バイナリのファイルを置き換えるたびに `setcap` をやり直す必要があります (deploy.sh は自動で行います。systemd unit では不要です)。
+Linux では、バイナリのファイルを置き換えるたびに `setcap` を実行し直してください。デプロイスクリプトは自動で実行します。systemd unit では `setcap` は不要です。
 
 ## 移行されるもの
 
 ### データベース (`<data_dir>/wpg.sqlite`)
 
-ユーザ、セッション、ジョブ履歴です。スキーマのバージョンは `schema_version` テーブルに保存されています。起動時に、未適用のマイグレーションをそれぞれ別のトランザクションで順に適用します。手動の作業はありません。**新しい** wpg が書いたデータベースは "database schema version N is newer than this build supports" で拒否されるので、ダウングレードにはアップグレード前のバックアップが必要です。
+データベースには、ユーザ、セッション、ジョブ履歴が入っています。手動の作業はありません。サーバは起動時に、未適用のマイグレーションを 1 つずつ別のトランザクションで順に適用します。スキーマのバージョンは `schema_version` テーブルに保存されています。
+
+**新しい** wpg が書いたデータベースは、"database schema version N is newer than this build supports" で拒否されます。そのため、ダウングレードにはアップグレード前のバックアップが必要です。
 
 ### 設定 (`wpg.toml`)
 
-未知のキーはエラーになるので、タイプミスが黙って無視されることはありません。新しいバージョンは既定値付きのキーを追加するだけなので、古い `wpg.toml` はそのまま使えます。ダウングレードした場合は、古いバージョンが知らないキーがあると起動を拒否します。`wpg config validate` がそのキーを示します。新しいキーとその説明は、`wpg config init --path /tmp/wpg.toml` で作ったファイルと比べると確認できます。
+古い `wpg.toml` はそのまま使えます。新しいバージョンは、既定値付きのキーを追加するだけだからです。
+
+- 未知のキーはエラーになるので、タイプミスが黙って無視されることはありません。
+- ダウングレードした場合、古いバージョンが知らないキーが `wpg.toml` にあると、古いバージョンは起動しません。該当するキーは `wpg config validate` で分かります。
+- 新しいキーとその説明は、`wpg config init --path /tmp/wpg.toml` で作ったファイルと比べると確認できます。
 
 ### テンプレート (`schema:`)
 
-テンプレートは必ず `schema: <n>` で始まります。テンプレートを読み込むとき (ライブラリ、ユーザテンプレート、バンドル、API)、wpg は古いバージョンを**メモリ上で**移行します。ファイルは書き換えません。GUI から保存したテンプレートは現在のバージョンで書かれます。バイナリが対応するより**新しい** `schema:` のテンプレートと、`schema:` の無いテンプレートは拒否されます ("unsupported template schema")。
+テンプレートは必ず `schema: <n>` で始まります。
+
+- wpg は、ライブラリ、ユーザテンプレート、バンドル、API からテンプレートを読み込むときに、古いバージョンを**メモリ上で**移行します。ファイルは書き換えません。
+- Web UI から保存したテンプレートは、現在のバージョンで書かれます。
+- バイナリが対応するバージョンより**新しい** `schema:` のテンプレートは、"unsupported template schema" で拒否されます。`schema:` の無いテンプレートも同じです。
 
 ディスク上のファイルを書き換えるには (Git で管理しているライブラリなど) `wpg template migrate` を使います。
 

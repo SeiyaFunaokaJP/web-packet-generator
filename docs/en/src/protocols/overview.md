@@ -2,14 +2,18 @@
 
 Status: draft
 
-The [protocol reference](../reference/protocols.md) is the field listing generated from the protocol definition IR, one page per protocol. This chapter is the hand-written supplement to it for the P1 and P2 protocols (M6, M7); each page ends with links to the generated pages of the protocols it covers. For each group it covers:
+These pages answer two questions for each protocol group: can wpg build the packet, and what do you need to know that the field tables do not tell you?
 
-- how a protocol is reached from the layer below (demultiplexing on decode)
-- which fields are Auto and which you must set by hand (Manual)
-- the approximations and limits that remain because of what the engine can express
-- the bundled sample templates (`templates/protocols/`)
+The field tables are in the generated [protocol reference](../reference/protocols.md), one page per protocol. Each page in this chapter ends with links to the reference pages of its protocols.
 
-Per-field descriptions (ja/en) come with the GUI field editor and `GET /api/protocols`. The primary source for the limits is the module docs in `crates/wpg-protocols/src/`; where this chapter disagrees, the code wins.
+Each page covers:
+
+- how to stack the protocol on the layer below, and how decoding finds it
+- which fields wpg computes (Auto) and which you set by hand (Manual)
+- where the result is an approximation, and what cannot be expressed
+- the bundled sample templates in `templates/protocols/`
+
+The builder's field editor and `GET /api/protocols` also show a description of each field. The primary source for the limits is the module documentation in `crates/wpg-protocols/src/`. Where this chapter disagrees with the code, the code is right.
 
 | Page | Protocols |
 |---|---|
@@ -29,15 +33,7 @@ Per-field descriptions (ja/en) come with the GUI field editor and `GET /api/prot
 | [PTP / ESMC / CFM / R-APS / 802.3ah OAM (P2)](timing-oam.md) | PTP messages over Ethernet / UDP with their TLVs, SyncE ESMC, Ethernet CFM / Y.1731 (CCM, LB, LT, AIS / LCK, LM / DM / SLM, ...) with ERPS R-APS, 802.3ah OAMPDUs |
 | [MACsec / GTPv2-C / Diameter / SIP / RTP (P2)](mobile-voip.md) | MACsec SecTAG (secure data / ICV opaque), GTPv2-C messages and IEs (grouped Bearer Context), Diameter messages and AVPs (vendor-specific, grouped), SIP start line / header lines / body, RTP header and compound RTCP (SR / RR / SDES / BYE / APP) |
 
-## Common patterns
-
-- **Header + body split**: protocols whose common header `type` selects the body layout (OSPF, BGP, IGMP, PIM, ICMPv6 for MLD) are stacked as two layers, the header and the body (for example `ospfv2` → `ospfv2_hello`). The header `type` is Auto from the next layer, so usually you only pick the body layer.
-- **Re-parse**: where one number or port carries several layouts (VRRPv2/v3, HSRPv1/v2, DHCPv6 relay, SNMP Trap, the TFTP opcodes), decoding starts with a representative definition and re-decodes as another one based on a version or type value. When building, pick the definition you want directly.
-- **First-nibble demux**: the payload under the bottom MPLS label, GTP-U and the packet inside PIM Register are told apart by their first 4 bits (4 → IPv4, 6 → IPv6).
-- **Source-port fallback**: UDP and TCP demultiplex on the destination port and fall back to the source port, so the reply direction (DNS responses, the passive side of BGP, ...) decodes too.
-- **Opaque regions**: parts that cannot be typed are kept as octets. Give them as hex when building; decoding shows them as octets too.
-
-## Trying the samples
+## Try the samples
 
 ```console
 $ wpg template lint templates/protocols/routing/*.wpg.yaml
@@ -45,4 +41,14 @@ $ wpg render templates/protocols/routing/ospfv2-hello.wpg.yaml -o /tmp/ospf.pcap
 $ tshark -r /tmp/ospf.pcapng -V
 ```
 
-Every sample is linted and rendered by `crates/wpg-template/tests/samples.rs`. The P1 golden byte tests live in `crates/wpg-protocols/tests/p1_*.rs`; run them with `WPG_TSHARK=1` and they also check that tshark dissects the frames (the protocol is recognised and nothing is flagged malformed).
+Every sample is linted and rendered by `crates/wpg-template/tests/samples.rs`. The P1 golden byte tests are in `crates/wpg-protocols/tests/p1_*.rs`. Run them with `WPG_TSHARK=1` to also check that tshark recognises each protocol and flags nothing as malformed.
+
+## Common patterns
+
+The pages use these terms:
+
+- **Header + body split**: some protocols have a common header whose `type` selects the body layout. Examples are OSPF, BGP, IGMP, PIM and ICMPv6 for MLD. These protocols are stacked as two layers, the header and the body, for example `ospfv2` → `ospfv2_hello`. The header `type` is Auto from the next layer, so you usually only pick the body layer.
+- **Re-parse**: one number or port can carry several layouts. Examples are VRRPv2 and v3, HSRPv1 and v2, DHCPv6 relay, SNMP Trap and the TFTP opcodes. Decoding starts with one definition and re-decodes as another, based on a version or type value. When building, pick the definition you want directly.
+- **First-nibble demux**: the first 4 bits tell IPv4 (4) from IPv6 (6). wpg uses them for the payload under the bottom MPLS label, for GTP-U and for the packet inside PIM Register.
+- **Source-port fallback**: UDP and TCP select the next protocol by the destination port and fall back to the source port. Replies therefore decode too, such as DNS responses or the passive side of BGP.
+- **Opaque regions**: parts that cannot be typed are kept as octets. Give them as hex when building. Decoding shows them as octets too.

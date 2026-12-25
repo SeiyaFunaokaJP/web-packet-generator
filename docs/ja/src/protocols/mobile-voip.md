@@ -2,12 +2,12 @@
 
 Status: draft
 
-MACsec (IEEE 802.1AE、構造のみ)、GTPv2-C (3GPP TS 29.274)、Diameter (RFC 6733、Credit-Control は RFC 4006)、SIP (RFC 3261)、RTP / RTCP (RFC 3550) (M7) のメモです。定義は `crates/wpg-protocols/src/{macsec,gtpv2,diameter,sip,rtp}.rs`、サンプルは `templates/protocols/l2/macsec.wpg.yaml`、`templates/protocols/mobile/`、`templates/protocols/voip/` にあります。
+MACsec (IEEE 802.1AE、構造のみ)、GTPv2-C (3GPP TS 29.274)、Diameter (RFC 6733、Credit-Control は RFC 4006)、SIP (RFC 3261)、RTP / RTCP (RFC 3550) のパケットを組み立てます。サンプル: `templates/protocols/l2/macsec.wpg.yaml`、`templates/protocols/mobile/`、`templates/protocols/voip/`。ソース: `crates/wpg-protocols/src/{macsec,gtpv2,diameter,sip,rtp}.rs`。
 
-## スタックとサンプル
+## レイヤの積み方
 
 ```text
-ethernet2 / macsec                          # EtherType 0x88e5 (Auto)。dot1q の後にも置ける
+ethernet2 / macsec                          # EtherType 0x88e5 (自動)。dot1q の後にも置ける
 ethernet2 / ipv4 / udp / gtpv2 [/ gtpv2]    # UDP 2123。ピギーバックされたメッセージは 2 つ目の gtpv2 レイヤ
 ethernet2 / ipv4 / tcp / diameter           # TCP 3868
 ethernet2 / ipv4 / udp|tcp / sip            # UDP / TCP 5060
@@ -15,7 +15,7 @@ ethernet2 / ipv4 / udp / rtp / payload      # 任意のポート (レイヤを�
 ethernet2 / ipv4 / udp / rtcp_sr / rtcp_sdes ...  # RTCP 複合パケット。UDP 5005 はデコードされる
 ```
 
-UDP / TCP の宛先ポートは Auto ではないので 2123、3868、5060 などを指定します (デコードでは送信元ポートも見ます)。
+UDP / TCP の宛先ポートは自動では設定されません。2123、3868、5060 などを指定してください。キャプチャの解析では、送信元ポートでも判別されます。
 
 | サンプル | 内容 |
 |---|---|
@@ -34,11 +34,11 @@ UDP / TCP の宛先ポートは Auto ではないので 2123、3868、5060 な�
 
 ## MACsec: 構造のみ
 
-`macsec` レイヤは SecTAG とフレームの保護部分です。
+`macsec` レイヤは、SecTAG とフレームの保護部分を持ちます。暗号化と ICV の計算は行いません。
 
 | フィールド | 内容 |
 |---|---|
-| `v`、`es`、`sc`、`scb`、`e`、`c` | TCI のビット。`sc` は Auto: `sci` に要素があれば 1 |
+| `v`、`es`、`sc`、`scb`、`e`、`c` | TCI のビット。`sc` は自動: `sci` に要素があれば 1 |
 | `an` | アソシエーション番号 (2 ビット) |
 | `sl` | ショート長 (6 ビット): セキュアデータが 48 オクテット未満のときその長さ、それ以外は 0。手動 |
 | `pn` | パケット番号 (32 ビット) |
@@ -46,15 +46,19 @@ UDP / TCP の宛先ポートは Auto ではないので 2123、3868、5060 な�
 | `secure_data` | 不透明なオクテット列。書いた値がそのまま送られ、暗号化はしない |
 | `icv` | 不透明な 16 オクテット。計算しない |
 
-解析ではフレームの最後の 16 オクテットを ICV、SecTAG と ICV の間をセキュアデータとします。Ethernet の最小長より短いフレームは (実際の回線と同じく) ICV の後に詰め物が付き、解析し直すと詰め物はセキュアデータ / ICV に含まれます。完全性保護のみのフレーム (E = C = 0) もそれ以上はデコードせず、ユーザデータは `secure_data` に残ります。
+キャプチャの解析では次のように扱います。
+
+- フレームの最後の 16 オクテットが ICV、SecTAG と ICV の間がセキュアデータです。
+- Ethernet の最小長より短いフレームには、実際の回線と同じく ICV の後に詰め物が付きます。このフレームを解析すると、詰め物はセキュアデータ / ICV に含まれます。
+- 完全性保護のみのフレーム (E = C = 0) も、それ以上はデコードしません。ユーザデータは `secure_data` に残ります。
 
 ## GTPv2-C: 1 レイヤ = 1 メッセージ
 
-`gtpv2` レイヤはヘッダ (`version` 2、`p`、`t`、`mp`、`message_type`、`message_length`、`teid`、`sequence_number`、`message_priority`) と IE (`ies`) です。
+`gtpv2` レイヤは、ヘッダ (`version` 2、`p`、`t`、`mp`、`message_type`、`message_length`、`teid`、`sequence_number`、`message_priority`) と IE (`ies`) を持ちます。
 
-- `t` は `teid` から Auto: `teid: [0x1001]` で TEID を送り、`teid: []` (Echo) で省きます。
-- `message_length` は Auto (先頭 4 オクテットより後のオクテット数)。IE はこの長さで終わるので、ピギーバックされたメッセージ (`p: 1`) は次の `gtpv2` レイヤになります。
-- IE は 8 ビット型、IE データの 16 ビット長、長さに数えないスペア / インスタンスの 1 オクテット (wpg-core `TlvDef::uncounted_octets`) です。型付きの IE はどれも先頭に `spare` と `instance` フィールドを持ちます。
+- `t` は `teid` から自動で決まります。`teid: [0x1001]` なら TEID を送り、Echo のように `teid: []` なら省きます。
+- `message_length` は自動で、先頭 4 オクテットより後のオクテット数です。IE はこの長さで終わるので、ピギーバックされたメッセージ (`p: 1`) は次の `gtpv2` レイヤになります。
+- IE は、8 ビットの型、IE データを数える 16 ビットの長さ、長さに数えないスペア / インスタンスの 1 オクテットを持ちます。型付きの IE はどれも `spare` と `instance` フィールドで始まります。
 
 ```yaml
 - protocol: gtpv2
@@ -92,13 +96,20 @@ UDP / TCP の宛先ポートは Auto ではないので 2123、3868、5060 な�
 | 114 / 127 / 128 | `ue_time_zone`、`apn_restriction`、`selection_mode` |
 | 255 | `private_extension` (`enterprise_id`、`value`) |
 
-その他の IE は `{ type: N, data: "..." }` (データはインスタンスのオクテットから始まる) で保持します。GTPv1-C (バージョン 1、同じ UDP 2123) はモデル化していません。そのメッセージはバージョンの警告付きで `gtpv2` としてデコードされます。
+その他の IE は `{ type: N, data: "..." }` として保持され、データはインスタンスのオクテットから始まります。GTPv1-C (バージョン 1、同じ UDP 2123) は扱いません。GTPv1-C のメッセージは、バージョンの警告付きで `gtpv2` としてデコードされます。
 
 ## Diameter: ヘッダと AVP
 
-`diameter` レイヤはヘッダ (`version`、`message_length` (Auto)、`r` / `p` / `e` / `t` フラグ、`command_code`、`application_id`、`hop_by_hop`、`end_to_end`) と AVP (`avps`) です。AVP はメッセージ長で終わるので、同じ TCP セグメント内の 2 つ目のメッセージは次のレイヤ (`raw`) になります。
+`diameter` レイヤは、ヘッダと AVP (`avps`) を持ちます。ヘッダのフィールドは `version`、`message_length` (自動)、`r` / `p` / `e` / `t` フラグ、`command_code`、`application_id`、`hop_by_hop`、`end_to_end` です。AVP はメッセージ長で終わるので、同じ TCP セグメント内の 2 つ目のメッセージは次のレイヤ (`raw`) になります。
 
-AVP は 32 ビットのコード、フラグのオクテット (コードと長さの間: wpg-core `TlvDef::head_octets`)、ヘッダとデータを数え詰め物を数えない 24 ビット長 (Auto)、V フラグが 1 のときの Vendor-ID、4 オクテット境界まで詰めたデータ (Auto) です。型付きの AVP はどれも `v` (`vendor_id` から Auto)、`m`、`p`、`reserved`、`vendor_id` (`[]` または `[10415]`) の後にデータのフィールドを持ちます。
+AVP の構成は次のとおりです。
+
+- 32 ビットのコードと、続くフラグのオクテット
+- ヘッダとデータを数え、詰め物を数えない 24 ビットの長さ (自動)
+- V フラグが 1 のときの Vendor-ID
+- 4 オクテット境界まで詰めたデータ (詰め物は自動)
+
+型付きの AVP はどれも `v` (`vendor_id` から自動)、`m`、`p`、`reserved`、`vendor_id` (`[]` または `[10415]`) を持ち、その後にデータのフィールドが続きます。
 
 | データ型 | AVP (`name`) | データのフィールド |
 |---|---|---|
@@ -109,11 +120,13 @@ AVP は 32 ビットのコード、フラグのオクテット (コードと長�
 | Address | `host_ip_address` / `host_ip_address_ipv6`。AVP 長で判別 | `address_family`、`address` |
 | Grouped | `vendor_specific_application_id`、`failed_avp`、`proxy_info`、`experimental_result`、`subscription_id` | `avps` (上の AVP。1 段のみ) |
 
-一覧にないコードのベンダ固有 AVP (3GPP など) は、フラグのオクテット・Vendor-ID・値を `data` に含めた `{ type: N, data: "..." }` で保持します。SCTP 上の Diameter はメッセージのオクテット列を SCTP DATA チャンクのユーザデータに入れて作ります。SCTP はユーザデータをデコードしません ([SCTP](sctp.md) を参照)。
+3GPP などのベンダ固有 AVP のうち、一覧にないコードのものは `{ type: N, data: "..." }` として保持されます。`data` にはフラグのオクテット、Vendor-ID、値が入ります。
+
+SCTP 上の Diameter は、メッセージのオクテット列を SCTP DATA チャンクのユーザデータに入れて作ります。SCTP はユーザデータをデコードしません ([SCTP](sctp.md) を参照)。
 
 ## SIP: テキストの行
 
-`sip` レイヤはテキストです。`start_line` と `headers` の各要素は CRLF で終わる行 (wpg-core `Length::Until`) で、CRLF なしで書くと合成時に CRLF とヘッダ後の空行が付きます。`body` はメッセージの残り (SDP のオファー / アンサーなど) です。
+`sip` レイヤはテキストです。`start_line` と `headers` の各要素は 1 行です。CRLF は書かないでください。各行の CRLF とヘッダ後の空行は自動で付きます。`body` はメッセージの残りで、SDP のオファーやアンサーなどを書きます。
 
 ```yaml
 - protocol: sip
@@ -126,31 +139,37 @@ AVP は 32 ビットのコード、フラグのオクテット (コードと長�
     body: '"v=0\r\no=alice ...\r\n"'
 ```
 
-`Content-Length` は通常のヘッダ行で手動のままです。本文に合わせてください (サンプルは合わせてあります)。空行のないメッセージは `sip` としてデコードされません。
+`Content-Length` は通常のヘッダ行で、手動のままです。サンプルのように、本文の長さに合わせてください。空行のないメッセージは `sip` としてデコードされません。
 
 ## RTP と RTCP
 
-RTP には決まったポートがなく、セッションのポートは SDP で決まります。`udp` の後に `rtp` / `rtcp_*` レイヤを明示的に置いてください。解析では IANA の `rtp-avp` / `rtcp-avp` ポート 5004 / 5005 だけを RTP / RTCP として選びます (tshark でも `-d udp.port==N,rtp` の指定が必要です)。
+RTP には決まったポートがなく、セッションのポートは SDP で決まります。`udp` の後に `rtp` / `rtcp_*` レイヤを明示的に置いてください。キャプチャの解析では、IANA の `rtp-avp` / `rtcp-avp` ポート 5004 / 5005 だけが RTP / RTCP として判別されます。tshark でも、ほかのポートには `-d udp.port==N,rtp` の指定が必要です。
 
-`rtp` は固定ヘッダ、`csrc` (数 `cc` は Auto)、`header_extension` (`[]` または `[{ profile, data }]`。X ビットとワード単位の長さは Auto、`data` は 32 ビットワードのリスト、`profile` 0xBEDE は RFC 8285 の 1 バイト要素) です。メディアのペイロードは次のレイヤ (`payload` / `raw`) です。パディングビットと詰め物は手動です。
+`rtp` は、固定ヘッダ、`csrc`、`header_extension` を持ちます。メディアのペイロードは次のレイヤ (`payload` / `raw`) です。
 
-RTCP は 1 パケット 1 レイヤなので、複合パケットは RTCP レイヤを重ねて作ります。件数 (`report_count` / `source_count`) と `length` (32 ビットワード数 − 1) は Auto で、各パケットはその長さで終わります。
+- CSRC の数 `cc` は自動です。
+- `header_extension` は `[]` または `[{ profile, data }]` です。X ビットとワード単位の長さは自動です。`data` は 32 ビットワードのリストです。`profile` 0xBEDE は RFC 8285 の 1 バイト要素を表します。
+- パディングビットと詰め物のオクテットは手動です。
+
+RTCP は 1 パケットが 1 レイヤなので、複合パケットは RTCP レイヤを重ねて作ります。件数 (`report_count` / `source_count`) と `length` (32 ビットワード数 − 1) は自動です。各パケットは自身の長さで終わります。
 
 | レイヤ | パケットタイプ | 本体のフィールド |
 |---|---|---|
 | `rtcp_sr` | 200 | `ssrc`、`ntp_timestamp_msw` / `lsw`、`rtp_timestamp`、`packet_count`、`octet_count`、`report_blocks`、`extension` |
 | `rtcp_rr` | 201 | `ssrc`、`report_blocks`、`extension` |
-| `rtcp_sdes` | 202 | `chunks`: `[{ ssrc, items: [{ type, text }] }]` (項目の長さ、null オクテット、詰め物は Auto) |
+| `rtcp_sdes` | 202 | `chunks`: `[{ ssrc, items: [{ type, text }] }]` (項目の長さ、null オクテット、詰め物は自動) |
 | `rtcp_bye` | 203 | `ssrcs`、`reason` (`[]` または `[{ text }]`) |
 | `rtcp_app` | 204 | `subtype` (件数フィールド)、`ssrc`、`name` (4 オクテット)、`data` |
 | `rtcp` | 任意 | `count`、`body` (オクテット列)。解析時は 200〜204 なら型付きのパケットとして読み直す |
 
-## 対象外
+## 制約
+
+次の機能には対応していません。
 
 - MACsec の暗号化 / ICV 計算、XPN (64 ビットのパケット番号)、完全性保護のみのユーザデータのデコード
 - GTPv1-C、上の表で型付けしていない GTPv2-C の IE (ULI、Indication のフラグ、PCO の中身はオクテット列)、入れ子の Bearer Context
 - Diameter のベンダ固有 AVP 辞書 (3GPP の S6a / Gx / Gy など)、2 段以上のグループ化 AVP、SCTP DATA チャンクからの Diameter の demux
-- SIP の `Content-Length` の Auto、ヘッダの名前 / 値への分解、SIP over TLS (5061)、マルチパート本文
+- SIP の `Content-Length` の自動、ヘッダの名前 / 値への分解、SIP over TLS (5061)、マルチパート本文
 - RTP のペイロード形式、SRTP、RTCP のフィードバック (RTPFB / PSFB) と XR の本体 (`rtcp` でオクテット列として保持)
 
 <!-- wpg-docs-gen:begin reference-links -->

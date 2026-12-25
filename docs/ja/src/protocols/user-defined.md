@@ -1,34 +1,43 @@
 # ユーザ定義プロトコル (protocols.d)
 
-組み込みにない独自プロトコルや社内プロトコルを、Rust を書かずに YAML ファイルで追加できます。追加したプロトコルは組み込みと同じ定義 IR (`wpg_core::ProtocolDef`) になるので、合成 (長さ・チェックサムの Auto を含む)、解析 (`wpg import`、受信画面のツリー)、ジェネレータ、GUI のビルダーとプレビューでそのまま使えます。
+独自プロトコルや社内プロトコルを、Rust を書かずに YAML ファイルで追加できます。ユーザ定義プロトコルは組み込みプロトコルと同じように使えます。長さとチェックサムの自動計算を含むビルド、解析 (`wpg import` と受信ページのパケットツリー)、ジェネレータ、ビルダーとプレビューに対応します。
 
-## 読み込ませ方
+## ファイルの読み込み
 
 | 場所 | 指定 |
 |---|---|
-| `wpg serve` | `wpg.toml` の `[protocols] dirs = ["/etc/wpg/protocols.d"]` と `--protocols-dir <DIR>` (両方の和) |
-| ほかのサブコマンド (`send` / `render` / `import` / `template lint` / `capture` …) | `--protocols-dir <DIR>` (繰り返し可) または環境変数 `WPG_PROTOCOLS_DIR` |
-| Web UI | ログイン後に `GET /api/protocols/extensions` からサーバの定義を取得し、ブラウザ内のカタログに追加 (再読み込み後も取得し直す) |
+| `wpg serve` | `wpg.toml` の `[protocols] dirs = ["/etc/wpg/protocols.d"]` と `--protocols-dir <DIR>`。両方が使われます |
+| `send`、`render`、`import`、`template`、`bench`、`capture` | 同じく `[protocols] dirs` と `--protocols-dir <DIR>`。`wpg.toml` は作業ディレクトリのもの、または `--config` で指定したものです |
+| `wpg protocols` | `--protocols-dir <DIR>` のみ |
+| Web UI | ログイン後に `GET /api/protocols/extensions` からサーバの定義を取得し、ブラウザ内のカタログに追加します。ページを再読み込みすると取得し直します |
 
-ディレクトリ直下の `*.yaml` / `*.yml` をファイル名順に読み込みます (サブディレクトリは読みません)。定義に誤りがあるとコマンドは終了コード 2 で止まり、ファイル名と理由を表示します。`wpg config validate` も `protocols.dirs` を検査します。
+- `--protocols-dir` は繰り返し指定できます。環境変数 `WPG_PROTOCOLS_DIR` ではディレクトリを 1 つ指定できます。
+- 各ディレクトリ直下の `*.yaml` / `*.yml` を、ファイル名順に読み込みます。サブディレクトリは読みません。
+- 定義に誤りがあると、コマンドは終了コード 2 で止まり、ファイル名と理由を表示します。
+- `wpg config validate` も `protocols.dirs` を検査します。
 
 ```sh
 wpg render examples/acme-telemetry.wpg.yaml -o acme.pcapng --protocols-dir examples/protocols.d
 wpg import acme.pcapng -o acme.wpg.yaml --protocols-dir examples/protocols.d
 ```
 
-### 動作中のサーバへの再読み込み
+### 動作中のサーバでの再読み込み
 
-`wpg serve` は起動時にディレクトリを読み込みます。ファイルを追加・変更・削除したら、再起動せずに再読み込みできます。
+`wpg serve` は起動時にディレクトリを読み込みます。ファイルを追加、変更、削除したあとは、再起動せずに再読み込みできます。
 
 - Web UI: **設定 → ユーザ定義プロトコル → 再読み込み**。
-- API: `POST /api/protocols/reload` (ほかの変更操作と同じく管理者のセッションと `X-CSRF-Token` が必要)。応答は読み込んだディレクトリと、使用中になったファイルの一覧です。接続中のブラウザには `protocols_changed` イベントが届き、定義を取得し直します。
+- API: `POST /api/protocols/reload`。ほかの変更操作と同じく、管理者のセッションと `X-CSRF-Token` が必要です。応答は、読み込んだディレクトリと使用中になったファイルの一覧です。
 
-読み直すのは起動時と同じディレクトリです (`wpg.toml` の `[protocols] dirs` を変えたときは再起動が必要)。読み込めないファイルがあると応答は `422 invalid_protocols` (`details.file` / `details.reason`) になり、使用中のプロトコルは変わりません。実行中のジョブは開始時の定義を使い続けます。
+再読み込みの動作:
 
-読み込んだ定義の組み合わせは、異なるものごとにサーバの終了までメモリに残ります (実行中のジョブが使っている可能性があるため)。以前と同じ組み合わせを読み込んだときは再利用します。量は小さいものの、開発中に非常に頻繁に再読み込みするなら、ときどき再起動してください。
+- 起動時と同じディレクトリを読み直します。`wpg.toml` の `[protocols] dirs` を変えたときは再起動が必要です。
+- 接続中のブラウザには `protocols_changed` イベントが届き、ブラウザは定義を取得し直します。
+- 実行中のジョブは、開始時の定義を使い続けます。
+- 読み込めないファイルがあると、応答は `422 invalid_protocols` (`details.file` と `details.reason` 付き) になり、使用中のプロトコルは変わりません。
 
-## ツール: `wpg protocols`
+読み込んだ定義の組み合わせは、実行中のジョブが使っている可能性があるため、異なるものごとにサーバの終了までメモリに残ります。以前と同じ組み合わせを読み込んだ場合は再利用されます。メモリの使用量はわずかですが、開発中に頻繁に再読み込みするなら、ときどきサーバを再起動してください。
+
+## 検査と確認: `wpg protocols`
 
 | コマンド | 内容 |
 |---|---|
@@ -36,14 +45,14 @@ wpg import acme.pcapng -o acme.wpg.yaml --protocols-dir examples/protocols.d
 | `wpg protocols show <id> [--json]` | 定義を拡張ファイルの形 (YAML) で表示。新しいプロトコルのひな形に使えます。`--json` は定義 IR を表示 |
 | `wpg protocols check <file\|dir>...` | 拡張ファイルを検査 (どこにも読み込みません)。誤りがあれば終了コード 1 |
 
-`check` は各ファイルを読み、組み込みプロトコルと `--protocols-dir` のほかのファイルとあわせて検査します (ファイル間の参照も解決します)。エラーにはファイル名とファイル内の位置が付きます。
+`check` は各ファイルを読み、組み込みプロトコルや `--protocols-dir` のほかのファイルと合わせて検査します。そのため、ファイル間で参照し合えます。エラーにはファイル名とファイル内の位置が付きます。
 
 ```text
 my.yaml: protocols[0].fields[2]: missing field `bits` at line 12 column 9
 acme.yaml: bind[0]: `udp.dst_port` value 4789 is already bound to `vxlan`
 ```
 
-既存のプロトコルをもとに作る例:
+既存のプロトコルをもとに新しいプロトコルを作るには:
 
 ```sh
 wpg protocols show udp > protocols.d/my-proto.yaml
@@ -53,7 +62,7 @@ wpg protocols check protocols.d/my-proto.yaml
 
 ## ファイル形式
 
-1 ファイルに `protocols` (新しいプロトコル定義の一覧) と `bind` (既存プロトコルの次レイヤ表に足す項目の一覧) を書きます。どちらも省略できます。例はリポジトリの [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml) にあります。
+1 つのファイルに、`protocols` (新しいプロトコル定義) と `bind` (既存プロトコルの次レイヤ表に追加する項目) を書きます。どちらも省略できます。完全な例はリポジトリの [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml) にあります。
 
 ```yaml
 protocols:
@@ -86,14 +95,14 @@ bind:
 
 ### プロトコル定義
 
-各定義の形は `GET /api/protocols/{id}` が返す JSON と同じです。`wpg protocols show <id>` で既存のプロトコルをこの形式で表示でき、ひな形に使えます。
+定義の形は `GET /api/protocols/{id}` が返す JSON と同じです。`wpg protocols show <id>` を使うと、既存のプロトコルをこの形式で表示できます。
 
 - フィールド型 (`type.kind`): `uint` / `int` (`bits`)、`enum` (`bits`, `variants`)、`flags` (`bits`, `flags`)、`bytes` (`len`)、`mac`、`ipv4`、`ipv6`、`nsap`、`cstring`、`tlv`、`list`、`padding`、`raw`。
 - 既定値 (`default`) は `{ uint: 1 }`、`{ bytes: [0, 1] }` のように型名 1 つのマップで書きます。
-- 自動計算 (`auto`): 長さ (`kind: length`, `of: header | payload | total`)、チェックサム (`kind: checksum`, `algorithm: internet | internet_pseudo_header | fletcher | crc32 | crc32c …`)、次ヘッダ (`kind: next_protocol`) など。
+- 自動計算 (`auto`): 長さ (`kind: length`, `of: header | payload | total`)、チェックサム (`kind: checksum`, `algorithm: internet | internet_pseudo_header | fletcher | crc32 | crc32c`)、次プロトコル (`kind: next_protocol`)、および `count`、`size`、`counter`。
 - 次レイヤの選択 (`next`): このプロトコルの上に別のプロトコルを載せるときに `field` と `table` (`value` → `protocol`) を書きます。
 
-定義は読み込み時に組み込みと同じ検査 (ビット幅、オクテット境界、Auto の対象など) を受け、知らないキーはエラーになります。
+定義は読み込み時に、組み込みと同じ検査 (ビット幅、オクテット境界、自動計算の対象など) を受けます。未知のキーはエラーになります。
 
 ### 結び付け (`bind`)
 
@@ -104,15 +113,15 @@ bind:
 | `protocol` | 選ばれるプロトコルの id (組み込みでも拡張でも可) |
 | `field` | 下位プロトコルにまだ次レイヤ表がないときだけ必要な選択フィールド名。表があるときは、その選択フィールドと一致している必要があります |
 
-EtherType で結び付けるときは、`ethernet2` と `dot1q` (VLAN の後) のように必要な下位レイヤごとに書きます。
+EtherType で結び付けるときは、必要な下位レイヤごとに項目を追加します。たとえば `ethernet2` と、VLAN タグ付きフレーム用の `dot1q` です。
 
 ## 制約
 
-- 組み込みプロトコルの id は使えず、組み込みの定義は変更できません (同じ id は 2 つ目のファイルでもエラー)。
-- 下位プロトコルがすでに別のプロトコルに割り当てている値 (例: UDP 4789 = VXLAN) には結び付けられません。
-- UDP / TCP のポートは Auto ではないため、テンプレートでは `dst_port` を明示してください (`bind` は解析と GUI の候補表示に使われます)。
-- フィールドの説明 (Fluent の `description_key`) は組み込み用です。ユーザ定義プロトコルでは省略してください。
-- プロトコルリファレンス (`wpg docs gen`) は組み込みプロトコルだけを対象にします。
+- 組み込みプロトコルの id は再利用できず、組み込みの定義も変更できません。2 つのファイルが同じ id を定義した場合もエラーです。
+- 下位プロトコルがすでに別のプロトコルに割り当てている値には結び付けられません (例: UDP 4789 = VXLAN)。
+- UDP / TCP のポートは自動では設定されません。テンプレートで `dst_port` を指定してください。`bind` は、解析とビルダーの候補表示に使われます。
+- フィールドの説明 (`description_key`) は組み込み用です。ユーザ定義プロトコルでは省略してください。
+- プロトコルリファレンス (`wpg docs gen`) の対象は組み込みプロトコルだけです。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

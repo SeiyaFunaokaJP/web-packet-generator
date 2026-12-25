@@ -2,11 +2,13 @@
 
 Status: draft
 
-DHCPv4 / DHCPv6 / DNS / NTP / SNMP / Syslog / RADIUS / TFTP の補足です。定義は `crates/wpg-protocols/src/app.rs`、サンプルは `templates/protocols/app/` にあります。
+wpg は DHCPv4、DHCPv6、DNS、NTP、SNMP、Syslog、RADIUS、TFTP のビルドとデコードに対応しています。サンプルは `templates/protocols/app/` に、定義は `crates/wpg-protocols/src/app.rs` にあります。
 
-## 到達経路とサンプル
+## 対応プロトコルとサンプル
 
-すべて UDP のポートで判別します。宛先ポートが未知なら送信元ポートで判別するので、既知ポートから一時ポートへの応答 (DNS / SNMP / RADIUS の応答など) もデコードできます。
+このページのプロトコルは、すべて UDP のポートで選ばれます。まず宛先ポートで、該当がなければ送信元ポートで選びます。そのため、DNS、SNMP、RADIUS の応答のように、既知のポートから一時ポートへ返る応答もデコードできます。
+
+サンプル名は、拡張子 `.wpg.yaml` を省いて書いています。
 
 | id | プロトコル | UDP ポート | サンプル |
 |---|---|---|---|
@@ -19,26 +21,37 @@ DHCPv4 / DHCPv6 / DNS / NTP / SNMP / Syslog / RADIUS / TFTP の補足です。�
 | `radius` | RADIUS | 1812 / 1813 | `radius-access-request` |
 | `tftp` + `tftp_data` / `tftp_ack` / `tftp_error` / `tftp_oack` | TFTP | 69 | `tftp-rrq` / `-data` / `-ack` / `-error` / `-oack` |
 
+サンプルを試すには、キャプチャファイルに書き出します。
+
+```sh
+wpg render templates/protocols/app/dns-query.wpg.yaml -o dns.pcapng
+```
+
+パケットを作るのではなく実機とやり取りする場合は、内蔵の [SNMP ツール](../operations/snmp.md) と [DHCP サーバー](../operations/dhcp.md) を使います。
+
 ## Auto になるフィールド
 
 - `radius.length`。
 - SNMP の `msg_length` / `pdu_length` (BER 短形式)。
-- DHCPv4 / DHCPv6 / RADIUS のオプション・属性の長さ欄。
+- DHCPv4 / DHCPv6 のオプションと RADIUS の属性の長さ欄。
 
 ## 手動で合わせるフィールド
 
-- **DNS** の `qdcount` / `ancount` / `nscount` / `arcount`。セクション部分は不透明なので、件数はセクションの内容に合わせて設定します。
-- **SNMP** の `community_length` (コミュニティ文字列を変えたら合わせます)。
-- **RADIUS** の `authenticator` (Response Authenticator) と Message-Authenticator 属性。どちらも共有シークレットを使う MD5 / HMAC-MD5 で、鍵付きダイジェストの自動計算はありません。Access-Request の Request Authenticator は乱数なので任意の 16 オクテットで構いません。
+- **DNS** の `qdcount` / `ancount` / `nscount` / `arcount`。セクションは不透明なので、件数はセクションの内容に合わせて設定します。
+- **SNMP** の `community_length`。コミュニティ文字列を変えたら、合わせて更新します。
+- **RADIUS** の `authenticator` (Response Authenticator) と Message-Authenticator 属性。どちらも共有シークレットを使う MD5 / HMAC-MD5 で、wpg には鍵付きダイジェストの Auto ルールがありません。Access-Request の Request Authenticator は乱数なので、任意の 16 オクテットで構いません。
 
 ## 制約と近似
 
-- **DNS**: 名前は長さ付きラベルの列 + 終端の 0 オクテットで、各セクションはヘッダの件数で大きさが決まります。エンジンのリスト型には終端停止も件数駆動の長さもないため、12 オクテットのヘッダだけを型付けし、セクション (質問・回答・権威・追加) は 1 つの不透明な `sections` 領域です。既定値は `example.com` A/IN の質問です。名前圧縮ポインタもそのままバイト列として書きます。
-- **SNMP** は BER エンコードの ASN.1 で、事前にエンコードされた tag / length / value の固定レイアウトとして表現しています。BER の **短形式長 (内容が 128 オクテット未満)** のみ対応し、長形式 (`0x81 nn`、`0x82 nn nn`) は扱えません。構造化タグの入れ子は固定の深さ (varbind リスト → varbind → 値) です。PDU 種別は PDU の中でしか分からないため、`snmp` は既定で `snmp_pdu` に続き、v1 Trap タグ (`0xa4`) なら `snmp_trap` として読み直します。
-- **DHCPv6** の Relay-Forward / Relay-Reply (msg-type 12 / 13) はクライアント・サーバのメッセージと固定部の形が違うため、`dhcpv6` でデコードしてから `dhcpv6_relay` に読み直します。Relay Message オプション内のメッセージは 1 段だけ型付けされます。
-- **TFTP**: RRQ / WRQ のファイル名・モード・オプションと、エラーメッセージは NUL 終端文字列として型付けされています。DATA / ACK / ERROR / OACK は opcode による読み直しで `tftp_data` などに分かれます。転送本体は両端とも一時ポート (TID) 同士で行われるため、ポート 69 以外のパケットは UDP の後ろが `raw` としてデコードされます。
-- **NTP** の制御メッセージ (mode 6) とプライベートメッセージ (mode 7) は別レイアウトのため対象外です。拡張フィールドと MAC は不透明な `extensions` です。
-- **Syslog** は自由テキストで、1 つの不透明な `message` です。RFC 5424 / RFC 3164 いずれの形式でも、文字列をそのまま与えてください。
+- **DNS**: 型付けされているのは 12 オクテットのヘッダだけです。質問、回答、権威、追加の各セクションは 1 つの不透明な `sections` 領域で、名前圧縮のポインタもオクテット列として書きます。既定値は `example.com` の A/IN の質問です。理由は、名前が長さ付きラベルの列と終端の 0 オクテットで表され、各セクションの大きさがヘッダの件数で決まるためです。エンジンのリスト型には、終端で止まる仕組みも、件数で長さを決める仕組みもありません。
+- **SNMP**: BER でエンコードした ASN.1 を、エンコード済みの tag / length / value を並べた固定レイアウトとして表現しています。
+  - 対応するのは BER の **短形式の長さ** だけで、内容が 128 オクテット未満の場合です。長形式 (`0x81 nn`、`0x82 nn nn`) は扱えません。
+  - 構造化タグの入れ子は固定の深さです (varbind リスト → varbind → 値)。
+  - PDU の種別は PDU の中でしか分かりません。そのため、`snmp` の次は既定で `snmp_pdu` になり、v1 Trap のタグ (`0xa4`) なら `snmp_trap` として読み直します。
+- **DHCPv6**: Relay-Forward と Relay-Reply (msg-type 12 / 13) は、クライアントやサーバーのメッセージと固定部の形が違います。そのため、デコードは `dhcpv6` で始め、`dhcpv6_relay` として読み直します。Relay Message オプションの中のメッセージは、1 段だけ型付けされます。
+- **TFTP**: RRQ / WRQ のファイル名、モード、オプションと、エラーメッセージは、NUL 終端の文字列として型付けされています。DATA、ACK、ERROR、OACK は、opcode に応じて `tftp_data` などの本体定義で読み直します。転送そのものは一時ポート (TID) 同士で行われるため、ポート 69 以外のパケットは UDP の後ろが `raw` としてデコードされます。
+- **NTP**: 制御メッセージ (mode 6) とプライベートメッセージ (mode 7) はレイアウトが別なので、対象外です。拡張フィールドと MAC は不透明な `extensions` です。
+- **Syslog**: 自由テキストで、1 つの不透明な `message` です。RFC 5424 か RFC 3164 の形式で、文字列をそのまま指定します。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス
