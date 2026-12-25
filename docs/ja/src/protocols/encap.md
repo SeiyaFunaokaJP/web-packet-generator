@@ -2,7 +2,7 @@
 
 Status: draft
 
-wpg は VXLAN、GRE、NVGRE、MPLS、MPLS-in-UDP、L2TPv2・v3、GTP-U、Geneve、IP-in-IP のビルドとデコードに対応しています。サンプルは `templates/protocols/encap/` に、定義は `crates/wpg-protocols/src/encap.rs` にあります。
+wpg は VXLAN、GRE、NVGRE、MPLS、MPLS-in-UDP、L2TPv2・v3、GTP-U、Geneve、IP-in-IP をビルド、デコードできます。サンプルは `templates/protocols/encap/` にあります。
 
 ## 対応プロトコルとサンプル
 
@@ -20,12 +20,6 @@ wpg は VXLAN、GRE、NVGRE、MPLS、MPLS-in-UDP、L2TPv2・v3、GTP-U、Geneve�
 
 IP-in-IP 専用のプロトコルはありません。`ipv4` の上に `ipv4` か `ipv6` を積むと、外側の `protocol` が自動で 4 か 41 になります。
 
-サンプルを試すには、キャプチャファイルに書き出します。
-
-```sh
-wpg render templates/protocols/encap/vxlan.wpg.yaml -o vxlan.pcapng
-```
-
 ## Auto になるフィールド
 
 - `gre.protocol_type`、`geneve.protocol_type`: 次のレイヤから決まります。
@@ -36,12 +30,12 @@ wpg render templates/protocols/encap/vxlan.wpg.yaml -o vxlan.pcapng
 ## 制約と近似
 
 - **GRE**: `gre` は基本の 4 オクテット (フラグと protocol type) だけです。チェックサム、キー、シーケンス番号は対応するフラグが立ったときだけ存在しますが、エンジンには条件付きのフィールドがありません。そのため、フラグを立ててもフィールドは追加されません。
-  - キー付き GRE の代表である NVGRE には、`nvgre` を使います。Key ビットが既定でオンで、`vsid` と `flow_id` を持ちます。
+  - NVGRE には `nvgre` を使います。Key ビットが既定でオンで、キーは `vsid` と `flow_id` に分かれています。
   - `nvgre` はビルド専用です。受信したパケットは `gre` としてデコードされ、キーの 4 オクテットは内側フレームの先頭として誤って読まれます。
   - それ以外のオプションは、`gre` の直後に `raw` レイヤで値を置き、フラグを手動で立てます。
 - **MPLS 疑似ワイヤ**: 最下段ラベルの下のペイロードは、先頭ニブルで判別します (4 → IPv4、6 → IPv6)。コントロールワードや Ethernet 疑似ワイヤには確実な目印がないので、デコードでは `raw` になります。ビルド時は `ethernet2` を明示的に積んでください。
 - **GTP-U**: 任意フィールドは表現されません。シーケンス番号、N-PDU 番号、拡張ヘッダが該当し、E / S / PN フラグに応じて存在するフィールドです。
-- **Geneve**: オプションは、`opt_len` で大きさが決まる不透明な `options` 領域です。オプションのヘッダには 3 ビットのフラグと 5 ビットの長さがあり、どちらも 1 オクテットより狭いためです。
+- **Geneve**: オプションは、`opt_len` で大きさが決まる不透明な `options` 領域です。
 - **L2TPv2 / v3**: 本体は不透明なオクテット列です。ヘッダのフィールドが、メッセージの種別 (制御 / データ) とフラグによって大きく変わるためです。
 
 <!-- wpg-docs-gen:begin reference-links -->

@@ -4,12 +4,7 @@ Status: draft
 
 The templates in `templates/interop/` check that a peer router accepts packets built by wpg. wpg is a stateless sender: it opens no TCP sessions and synchronizes no databases. Each scenario therefore checks one state change that you can observe on the peer.
 
-```sh
-sudo scripts/interop/frr-netns.sh   # every scenario against FRR on this host
-wpg send templates/interop/ospfv2-hello-2way.wpg.yaml -i ens3 --backend afpacket   # one scenario against your router
-```
-
-> **Verification status**: all seven scenarios passed against **FRR 8.4.4** on 2026-10-12. The check used `scripts/interop/frr-netns.sh`, which runs FRR in a network namespace behind a veth pair and sends with the afpacket backend. The IOS-XR and Junos configuration examples and show commands come from general knowledge. They have **not been checked on real devices or on CML2 yet**. Please report differences in an issue.
+> **Verification status**: all seven scenarios passed against **FRR 8.4.4** on 2026-10-12. The check used `scripts/interop/frr-netns.sh`. The IOS-XR and Junos configuration examples and show commands come from general knowledge. They have **not been checked on real devices or on CML2 yet**. Please report differences in an issue.
 
 ## Scenarios
 
@@ -25,19 +20,17 @@ wpg send templates/interop/ospfv2-hello-2way.wpg.yaml -i ens3 --backend afpacket
 
 ### Template variables
 
-- **Addresses**: by default wpg is `10.99.0.1` and the peer is `10.99.0.2/24`. Change the addresses with `--var`. Each template lists its variables under `variables`.
-- **Source MAC**: pass `--var src_mac=<MAC of the sending interface>` to make the peer's tables easier to read.
-- **Peer MAC**: IS-IS and BFD need `--var peer_mac=<MAC of the peer's interface>`.
+- By default wpg is `10.99.0.1` and the peer is `10.99.0.2/24`. Change the addresses with `--var`. Each template lists its variables under `variables`.
+- Pass `--var src_mac=<MAC of the sending interface>` to make the peer's tables easier to read.
+- IS-IS and BFD need `--var peer_mac=<MAC of the peer's interface>`.
 
 ### BFD takes two steps
 
-1. Send a few packets in state Down, so that the peer moves to `Init`.
-2. Read the peer's local discriminator, then keep sending state Up with that value.
-
 ```sh
+# 1. State Down: the peer moves to Init
 wpg send templates/interop/bfd-session-up.wpg.yaml -i ens3 --backend afpacket \
   --var peer_mac=<peer MAC> --var state=down --count 2
-# read the peer's local discriminator, for example with `show bfd peers` on FRR
+# 2. State Up, with the peer's local discriminator: keep sending
 wpg send templates/interop/bfd-session-up.wpg.yaml -i ens3 --backend afpacket \
   --var peer_mac=<peer MAC> --var peer_discriminator=<value>
 ```
@@ -50,18 +43,9 @@ cargo build -p wpg-cli
 sudo scripts/interop/frr-netns.sh   # runs every scenario and prints PASS / FAIL
 ```
 
-The script needs Linux and root. It does the following:
+The script needs Linux and root. It starts the FRR daemons in the namespace `wpgfrr` behind a veth pair (`wpg0` ⇔ `frr0`), sends each template with `wpg send --backend afpacket` and checks the `vtysh` output. The exit status is 0 when every check passes.
 
-1. Creates the namespace `wpgfrr` and a veth pair (`wpg0` ⇔ `frr0`).
-2. Starts the FRR daemons directly in the namespace: zebra, ospfd, ripd, isisd, vrrpd, pimd, ldpd and bfdd.
-3. Sends each template with `wpg send --backend afpacket` and checks the `vtysh` output.
-4. Removes the lab on exit.
-
-| Command | Effect |
-|---|---|
-| `sudo scripts/interop/frr-netns.sh [path/to/wpg]` | Runs every check. The default binary is `target/debug/wpg`. The exit status is 0 when every check passes. |
-| `sudo scripts/interop/frr-netns.sh --keep` | Leaves the lab up after the checks. Open the FRR shell with `sudo ip netns exec wpgfrr vtysh -N wpg`. |
-| `sudo scripts/interop/frr-netns.sh --down` | Removes a lab that was kept. |
+The script removes the lab on exit. With `--keep` the lab stays up, and `sudo ip netns exec wpgfrr vtysh -N wpg` opens the FRR shell. `--down` removes the lab.
 
 Example output:
 
@@ -109,13 +93,7 @@ bfd
 1. Prepare the Ubuntu node that runs wpg as described in [CML2 notes](cml2.md).
 2. Connect the node's sending interface and the router's interface to the same segment.
 3. Apply the configuration below to the router. Adjust the interface names.
-4. Send each scenario and check the state with the show commands:
-
-   ```sh
-   wpg send templates/interop/<name>.wpg.yaml -i <iface> --backend afpacket --var src_mac=<MAC>
-   ```
-
-   IS-IS also needs `--var peer_mac=<router MAC>`. BFD needs the [two steps](#bfd-takes-two-steps) above.
+4. For each scenario, run `wpg send templates/interop/<name>.wpg.yaml -i <iface> --backend afpacket --var src_mac=<MAC>` and check the state with the show commands. IS-IS also needs `--var peer_mac=<router MAC>`. BFD needs the [two steps](#bfd-takes-two-steps) above.
 
 ### Show commands
 
@@ -186,10 +164,7 @@ set routing-options static route 192.0.2.0/24 next-hop 10.99.0.1 bfd-liveness-de
 
 ## Limitations / out of scope
 
-- **No stateful procedures.** They are a non-goal:
-  - OSPF never reaches Full, because wpg stays a DROther with priority 0.
-  - wpg opens no TCP sessions, so LDP sessions and BGP are not covered.
-  - There is no IS-IS LSP flooding and no automatic BFD state machine.
-- **RIP**: routes time out 180 s after the last Response. Keep sending to keep the routes.
-- **IPv6**: the scenarios for OSPFv3, RIPng, MLD and VRRPv3 for IPv6 are not included. IPv6 was disabled in the environment used for verification.
-- **VRRP**: the source MAC of the template is the virtual MAC `00:00:5e:00:01:<VRID>`. When you change the VRID, change `src` to match.
+- **No stateful procedures.** OSPF never reaches Full, because wpg stays a DROther with priority 0. LDP sessions and BGP need TCP and are not covered. There is no IS-IS LSP flooding and no automatic BFD state machine.
+- RIP routes time out 180 s after the last Response. Keep sending to keep the routes.
+- The IPv6 scenarios (OSPFv3, RIPng, MLD, VRRPv3 for IPv6) are not included. IPv6 was disabled in the environment used for verification.
+- The source MAC of the VRRP template is the virtual MAC `00:00:5e:00:01:<VRID>`. When you change the VRID, change `src` to match.

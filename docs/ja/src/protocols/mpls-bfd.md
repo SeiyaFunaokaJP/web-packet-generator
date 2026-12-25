@@ -130,7 +130,7 @@ FEC TLV は、値の先頭オクテット (要素型) で `fec_wildcard` か `fe
 
 - プロトコルの状態は持ちません。LDP のセッション確立、RSVP のリフレッシュ、BFD の状態遷移とタイマーは行いません。値を変化させるにはジェネレータを使います。
 - BFD の MD5 ダイジェストと SHA1 ハッシュ、RSVP の INTEGRITY オブジェクトは手動です。鍵からの計算はしません。
-- RSVP は GMPLS のオブジェクト (RFC 3473)、ADSPEC、POLICY_DATA を型付けしません。RSVP over UDP (RFC 2205 付録 C) は対象外です。
+- RSVP の GMPLS オブジェクト (RFC 3473)、ADSPEC、POLICY_DATA は型付けしません。RSVP over UDP (RFC 2205 付録 C) は対象外です。
 - IntServ のパラメータは、1 つ目 (トークンバケット) だけを型付けします。保証サービスの Rate や Slack Term など、以降のパラメータは `parameters` のオクテット列です。
 
 <!-- wpg-docs-gen:begin reference-links -->

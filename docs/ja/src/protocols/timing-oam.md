@@ -83,7 +83,7 @@ PTP、CFM、802.3ah OAM には、メッセージタイプ (PTP)、OpCode (CFM)�
       - grant_unicast_transmission: { message_type: sync, log_inter_message_period: -4, duration_field: 300, renewal_invited: 1 }
 ```
 
-| タイプ | TLV (`name`) | 値のフィールド |
+| 型 | TLV (`name`) | 値のフィールド |
 |---|---|---|
 | 0x0001 | `management` | `management_id`、`data_field` (オクテット列) |
 | 0x0002 | `management_error_status` | `management_error_id`、`management_id`、`reserved`、`display_data` |
@@ -105,7 +105,7 @@ TLV の後の詰め物は、1 つの raw 項目としてデコードされます
 
 - フラグは OpCode ごとに分かれています。CCM は `rdi` と `period`、LTM / LTR は `use_fdb_only`、`fwd_yes`、`terminal_mep`、AIS / LCK / CSF は `period` (CSF は `type` も)、その他は `flags` です。
 - `first_tlv_offset` は OpCode ごとに一定です。変更すると警告が出ます。
-- TLV は End TLV (`end`、タイプ 0) で終わります。End TLV の後の Ethernet の詰め物は、End TLV の繰り返しではなく詰め物として扱われます。
+- TLV は End TLV (`end`、型 0) で終わります。End TLV の後の Ethernet の詰め物は、End TLV の繰り返しではなく詰め物として扱われます。
 
 | OpCode | プロトコル | フィールド |
 |---|---|---|

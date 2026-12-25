@@ -20,17 +20,17 @@ Status: draft
 
 | 場所 | 必要なもの |
 |---|---|
-| ホスト | Ubuntu 20.04〜24.04 または Debian と、`sudo` を使える SSH ユーザー。第一の対象は CML2 上の Ubuntu ノードです。ホスト上でビルドする場合の条件は [バイナリの用意方法を選ぶ](#バイナリの用意方法を選ぶ) を参照。 |
+| ホスト | Ubuntu 20.04〜24.04 または Debian と、`sudo` を使える SSH ユーザー。主な対象は CML2 上の Ubuntu ノードです。ホスト上でビルドする場合の条件は [バイナリの用意方法を選ぶ](#バイナリの用意方法を選ぶ) を参照。 |
 | Windows | OpenSSH クライアント (`ssh`、`scp`、`ssh-keygen`) と `tar.exe`。どちらも Windows 10 1809 以降と Windows 11 に標準で入っています。Rust と Git は不要です。 |
 | Linux / macOS | `ssh` と `scp`。`sshpass` は任意です。 |
 
-Windows に OpenSSH クライアントが無い場合は、「設定 > アプリ > オプション機能」で追加します。
+Windows に OpenSSH クライアントが無ければ、「設定 > アプリ > オプション機能」で追加します。
 
 ## ウィザードで入れる (おすすめ)
 
 ### Windows
 
-エクスプローラでリポジトリの `scripts` フォルダを開き、**`deploy.bat` をダブルクリック**します。PowerShell から実行する場合:
+エクスプローラーでリポジトリの `scripts` フォルダを開き、**`deploy.bat` をダブルクリック**します。PowerShell から実行する場合:
 
 ```powershell
 .\scripts\deploy.bat           # または: powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1
@@ -279,7 +279,7 @@ scripts/deploy.sh ubuntu@192.0.2.10 --service --dry-run
 
 ### deploy.ps1
 
-ウィザードの質問はすべてパラメータで渡せます。`-HostName` を付けるとウィザードは起動せず、足りないパスワードだけを聞きます。`-Yes` を付けると何も聞かず、パスワードが足りなければ失敗します。
+ウィザードの質問はすべてパラメータで渡せます。`-HostName` を付けるとウィザードは起動せず、足りないパスワードだけを聞きます。`-Yes` を付けると何も聞かず、パスワードが足りなければすぐに失敗します。
 
 ```powershell
 # ホスト上でビルドしてサービスとして入れる (質問なし。sudo パスワードは環境変数 WPG_DEPLOY_SUDO_PASSWORD など)
@@ -362,7 +362,7 @@ scripts/deploy.sh --config deploy.wpg.conf --check-config              # 読み�
 
 - ファイル内の相対パス (`binary_file`、`identity`、`*_password_file` など) は、回答ファイルのあるフォルダが基準です。
 - コマンドラインのオプションは回答ファイルより優先されます。`--set key=value` / `-Set "key=value"` で任意のキーを上書きできます。
-- 知らないキーがあるとエラー (終了コード 1) になるので、書き間違いに気付けます。
+- 未知のキーがあるとエラー (終了コード 1) になるので、書き間違いに気付けます。
 - 真偽値は `1` / `0` です。`yes` / `no`、`true` / `false` も使えます。
 
 | キー | 既定値 | 意味 |
@@ -460,7 +460,7 @@ scripts/deploy.sh --config deploy.wpg.conf --check-config              # 読み�
 
 ### `--dry-run` / `-DryRun` と `--yes`: 設定を確かめる
 
-`--yes` と組み合わせると、スクリプトは接続して、必要なパスワードがそろっているかを調べ、実行するはずのコマンドを表示します。sudo パスワードは実際に試します。ホストは変更せず、デプロイ用の鍵も登録しません。
+`--yes` と組み合わせると、スクリプトは接続して、必要なパスワードがそろっているかを調べ、実行するコマンドを表示します。sudo パスワードは実際に試します。ホストは変更せず、デプロイ用の鍵も登録しません。
 
 接続せずに回答ファイルだけを確かめるには、`--check-config` / `-CheckConfig` を使います。
 
@@ -614,7 +614,7 @@ jobs:
 - **SSH パスワードの渡し方。** `deploy.sh` は、`sshpass` が入っていれば `sshpass` を使います。それ以外では一時的な `SSH_ASKPASS` ヘルパーを使います。このヘルパーには OpenSSH 8.4 以降が必要で、パスワードをファイルには書きません。どちらも使えなければ、ssh 自身がもう一度パスワードを聞きます。
 - **デプロイ用の鍵を無効にするには、** ホストの `~/.ssh/authorized_keys` から `wpg-deploy@...` の行を削除します。
 - **sudo パスワードと管理者パスワードは、ssh の標準入力で渡します** (`sudo -S`、`cat > /tmp/wpg-deploy.*/password`)。コマンドライン、プロセス一覧、手元のディスクには現れません。保存した回答ファイルにもパスワードは入りません。
-- **ホスト鍵。** 初めて接続するホストの鍵は自動で受け入れます (`StrictHostKeyChecking=accept-new`)。変わった鍵は拒否します。検証ネットワーク以外では、先に `ssh` で一度接続して指紋を確認してください。
+- **ホスト鍵。** 初めて接続するホストの鍵は自動で受け入れます (`StrictHostKeyChecking=accept-new`)。変更された鍵は拒否します。検証ネットワーク以外では、先に `ssh` で一度接続して指紋を確認してください。
 - **ホスト上の管理者パスワード。** `/etc/wpg/password` (`0640 root:wpg`) に置かれ、wpg が起動時にハッシュ化します。
 - **管理用インタフェースは送信インタフェースに含めないでください。** 管理用インタフェースに試験トラフィックが流れると、SSH 接続が切れることがあります。ウィザードの既定値は管理用インタフェースを除いています。
 
@@ -632,7 +632,7 @@ trap_listen = "0.0.0.0:162"
 ```
 
 - 書き込むのは、**このデプロイで新しく作った `wpg.toml` だけ**です。既存の `wpg.toml` は変更しません。代わりに、追記する行と `sudo systemctl restart wpg` を表示します。
-- 古い wpg は、知らないキーがあると起動しません。入れたバイナリがこの行を受け付けなければ、警告を出して書き込みません。
+- 古い wpg は、未知のキーがあると起動しません。入れたバイナリがこの行を受け付けなければ、警告を出して書き込みません。
 - UDP 162 は特権ポートです。`trap_listen` があると、drop-in でサービスに `CAP_NET_BIND_SERVICE` を与えます (`/etc/systemd/system/wpg.service.d/bind-service.conf`)。`--dhcp-iface` を指定したときも同じ drop-in を追加します。
 - ufw が有効なら、`sudo ufw allow 162/udp` を案内します。
 

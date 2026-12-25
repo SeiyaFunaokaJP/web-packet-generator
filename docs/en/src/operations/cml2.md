@@ -4,13 +4,12 @@ Status: draft
 
 This page shows how to run wpg on an Ubuntu node in Cisco CML2 and what to watch for. The node's interfaces are virtio-net devices, and `afpacket` is the backend to start with.
 
-> **Verification status.** The statements about wpg's own behaviour (doctor checks, error messages, options) come from the code and from running `wpg` in a container. **Nothing has been measured on CML2 yet.** The figures in `docs/perf.md` come from the `lo` interface and the `null` backend, so they are only an upper bound for afpacket. The CML2-specific statements about bridges and MAC filtering are general Linux/KVM knowledge. Confirm them on your CML2 version.
+> **Verification status.** **Nothing has been measured on CML2 yet.** The figures in `docs/perf.md` come from the `lo` interface and the `null` backend, so they are only an upper bound for afpacket. The statements about CML2 bridges and MAC filtering are general Linux/KVM knowledge. Confirm them on your CML2 version.
 
 ## Prerequisites
 
-- An Ubuntu node, 22.04 or later with kernel 5.15 or later, with at least one connected virtio-net interface. `wpg doctor` requires kernel 3.2 for TPACKET_V3 and 5.10 for AF_XDP.
+- An Ubuntu node, 22.04 or later with kernel 5.15 or later, with at least one connected virtio-net interface.
 - Two or more vCPUs. Sending keeps one thread busy, so leave a core for the OS.
-- For the `pcap` backend only: a `wpg` binary built with `--features pcap`, and `libpcap0.8` on the node. `afpacket` needs no library.
 
 ## Building the lab
 
@@ -71,7 +70,6 @@ This listing is from a development container, not from CML2.
 - Do not send on the management interface that carries your ssh session.
 - Interface names on CML2 Ubuntu nodes are usually `ens2`, `ens3` and so on, in the order of the node's interfaces in the CML2 topology. Confirm the interface with the MAC address shown in the CML2 UI.
 - Note the MTU. It sets the largest frame you can send. See [MTU and jumbo frames](#mtu-and-jumbo-frames).
-- The interface must be `up` with carrier. An unconnected CML2 interface has no carrier.
 
 ## Walkthrough with `wpg doctor`
 
@@ -98,11 +96,7 @@ wpg doctor: environment check
 5 ok, 1 warning(s), 0 failure(s)
 ```
 
-The messages follow the CLI language. This output is in English.
-
-- For afpacket, only three checks matter: `caps.raw_socket`, which fails when the privilege is missing, `iface.any_up` and `kernel.tpacket_v3`.
-- The `hugepages` warning is expected unless you use DPDK.
-- `wpg doctor --json` prints the same list for scripts.
+For afpacket, only `caps.raw_socket`, `iface.any_up` and `kernel.tpacket_v3` matter. The `hugepages` warning is expected unless you use DPDK. `wpg doctor --json` prints the same list for scripts.
 
 Then test in three steps, from harmless to live traffic:
 
@@ -116,10 +110,10 @@ Start with a low `--rate`. `wpg bench` sends into the CML2 link as fast as the l
 
 ## Promiscuous mode and MAC restrictions
 
-**The sending node does not need promiscuous mode.** wpg's afpacket socket only transmits. wpg creates the socket with protocol 0, so the socket receives nothing. The restrictions are on the path:
+**The sending node does not need promiscuous mode**, because wpg only transmits. The restrictions are on the path:
 
-- **Links between CML2 nodes**: the CML2 host implements these virtual links. A link may filter frames whose source MAC is not the MAC of the node interface, or may learn that MAC inconsistently. This matters for frames with spoofed source MACs, such as ARP sweeps and DHCP load with many client MACs. If the peer never sees such frames, test with the interface's real MAC as the source. If those frames arrive, the CML2 link is probably dropping the others. Confirm this on your CML2 version.
-- **External Connector**: this is a bridge to the CML2 host network or to a physical NIC. The host bridge and any upstream switch may apply port security or MAC learning limits. High-rate traffic with many MACs can fill the CAM table of a physical switch, so send it only on an isolated segment.
+- **Links between CML2 nodes**: a link may filter frames whose source MAC is not the MAC of the node interface. This matters for frames with spoofed source MACs, such as ARP sweeps and DHCP load with many client MACs. If the peer never sees such frames, test with the interface's real MAC as the source. If those frames arrive, the CML2 link is probably dropping the others.
+- **External Connector**: the host bridge and any upstream switch may apply port security or MAC learning limits. High-rate traffic with many MACs can fill the CAM table of a physical switch, so send it only on an isolated segment.
 - **Receiving side**: a CML2 router, or a second Ubuntu node running `tcpdump`, needs promiscuous mode only if the destination MAC is not its own: `sudo ip link set ens3 promisc on`.
 - Use wpg only on lab networks you are authorised to test. See the [legal notice](../legal.md).
 
@@ -127,23 +121,17 @@ Start with a low `--rate`. `wpg bench` sends into the CML2 link as fast as the l
 
 A frame can be at most MTU + 14 bytes long. The frame length is the Ethernet header plus the payload, without the FCS, so a 1514-byte frame needs an MTU of 1500.
 
-- The `eth0` interface in the listing above has an MTU of 1400. The kernel rejects a 1514-byte frame on it with `EMSGSIZE`, and wpg counts the frame as `dropped`.
+- The kernel rejects a longer frame with `EMSGSIZE`, and wpg counts the frame as `dropped`.
 - Check the MTU with `wpg ifaces`. Keep template frames within MTU + 14, or raise the MTU on both ends: `sudo ip link set ens3 mtu 9000`.
 - Jumbo frames also need every CML2 link and the peer node to allow them. Whether they do depends on the CML2 version and the node type.
-- The afpacket ring sizes its slots from the interface MTU, up to 9216. wpg sends a frame larger than a slot through a second, plain socket.
 
 ## Expected afpacket performance on virtio
 
-afpacket performance has not been measured on CML2. The only reference is the `lo` baseline in `docs/perf.md`: about 1.4–1.9 Mpps for 64-byte frames from one thread, limited by the loopback receive path.
+afpacket performance has not been measured on CML2. The only reference is the `lo` baseline in `docs/perf.md`: about 1.4–1.9 Mpps for 64-byte frames from one thread.
 
 On virtio-net, the path from the guest to the host is the limit: the virtio TX queue, the vhost thread on the CML2 host and the virtual link. Expect a rate below the `lo` figure that depends strongly on the host.
 
-Try these options in order, and record your results with the checklist in `docs/perf.md`:
-
-1. `--qdisc-bypass`
-2. a larger `--batch`
-3. `--pin-core`
-4. `--no-tx-ring`, as a comparison
+Try `--qdisc-bypass`, a larger `--batch`, `--pin-core` and `--no-tx-ring`, in that order. See [Performance tuning](tuning.md).
 
 ## `--qdisc-bypass`
 
@@ -153,14 +141,12 @@ Try these options in order, and record your results with the checklist in `docs/
 - the qdisc statistics (`tc -s qdisc`) do not count the packets;
 - a frame does not wait in the qdisc when the device queue is full. The kernel returns `ENOBUFS`, wpg retries for a short time and then counts the frame as `dropped`.
 
-Leave the option off when you rely on `netem` for impairments.
-
 ## Receiving side: GRO, TSO and checksum offload
 
 Offloads change what the receiver shows, not what wpg sent.
 
 - **GRO and LRO**: with these enabled, `tcpdump` on a Linux receiver can show merged TCP frames larger than the MTU. Disable them for accurate captures: `sudo ethtool -K ens3 gro off lro off`.
-- **Checksum offload on the sender** does not affect wpg frames. wpg builds the whole frame itself, including the checksums. A bad checksum that you asked for is sent as is.
+- **Checksum offload on the sender** does not affect wpg frames. wpg builds the whole frame itself, including the checksums.
 - **"incorrect checksum" in a capture on the sender**: on virtio guests this appears only for packets from the kernel's own stack, not for wpg frames.
 - `ethtool -k ens3` shows the current settings.
 
@@ -173,7 +159,7 @@ Offloads change what the receiver shows, not what wpg sent.
 | `dpdk` | Takes the interface away from the kernel with the virtio PMD. The host's vhost path is the limit, so the gain depends on the host | A build with `--features dpdk`, hugepages, vfio no-IOMMU mode or `uio_pci_generic`; see [CML2 and virtio](dpdk-afxdp.md#cml2-and-virtio) |
 | `pcap` | Only to follow the same procedure as on other operating systems | A build with `--features pcap`, `libpcap0.8` |
 
-With any backend, check the frames with `--backend pcapfile` first and start with a low `--rate`. To compare performance, run `wpg bench` with each backend on the same link and record the results with the checklist in `docs/perf.md`. See [Performance tuning](tuning.md).
+To compare performance, run `wpg bench` with each backend on the same link and record the results with the checklist in `docs/perf.md`. See [Performance tuning](tuning.md).
 
 ## Troubleshooting
 

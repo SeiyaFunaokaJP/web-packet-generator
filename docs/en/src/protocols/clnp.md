@@ -69,8 +69,8 @@ Other options are kept as `{ type: N, data: "..." }`.
 
 ## Limits
 
-- wpg does not compute the segmentation `total_length`. wpg also does not split a large PDU into several frames or reassemble one.
-- Security and QoS maintenance values are octets and are not split by format.
+- wpg does not compute the segmentation `total_length`. wpg also does not segment a large PDU or reassemble segments.
+- Security and QoS maintenance values are octets. wpg does not parse their formats.
 - The subnetwork address of a Redirect (`bsnpa`) is octets. A MAC address is 6 octets: `"02 00 00 00 00 02"`.
 - An empty `net` (`""`) makes the Redirect point to an end system.
 

@@ -13,7 +13,7 @@ Each page covers:
 - where the result is an approximation, and what cannot be expressed
 - the bundled sample templates in `templates/protocols/`
 
-The builder's field editor and `GET /api/protocols` also show a description of each field. The primary source for the limits is the module documentation in `crates/wpg-protocols/src/`. Where this chapter disagrees with the code, the code is right.
+The builder's field editor and `GET /api/protocols` also show a description of each field.
 
 | Page | Protocols |
 |---|---|
@@ -41,7 +41,7 @@ $ wpg render templates/protocols/routing/ospfv2-hello.wpg.yaml -o /tmp/ospf.pcap
 $ tshark -r /tmp/ospf.pcapng -V
 ```
 
-Every sample is linted and rendered by `crates/wpg-template/tests/samples.rs`. The P1 golden byte tests are in `crates/wpg-protocols/tests/p1_*.rs`. Run them with `WPG_TSHARK=1` to also check that tshark recognises each protocol and flags nothing as malformed.
+The samples of the other pages work the same way. The test suite lints and renders every bundled sample.
 
 ## Common patterns
 

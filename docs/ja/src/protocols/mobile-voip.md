@@ -28,7 +28,7 @@ UDP / TCP の宛先ポートは自動では設定されません。2123、3868�
 | `sip-invite` | UDP での SDP オファー付き INVITE |
 | `sip-register` | TCP での本文なしの REGISTER |
 | `rtp-pcmu` | G.711 PCMU の 50 パケット (シーケンス番号とタイムスタンプのジェネレータ、160 オクテットのペイロード) |
-| `rtcp-sr-sdes` | 受信レポート 1 件の送信者レポートと SDES の CNAME |
+| `rtcp-sr-sdes` | レポートブロック 1 件の送信者レポートと SDES の CNAME |
 | `rtcp-rr-bye` | 受信者レポート、SDES の CNAME、理由付きの BYE |
 | `rtcp-feedback-app` | 受信者レポート、PLI (汎用 `rtcp` レイヤ)、APP パケット |
 
@@ -50,7 +50,7 @@ UDP / TCP の宛先ポートは自動では設定されません。2123、3868�
 
 - フレームの最後の 16 オクテットが ICV、SecTAG と ICV の間がセキュアデータです。
 - Ethernet の最小長より短いフレームには、ICV の後に詰め物が付きます。このフレームを解析すると、詰め物はセキュアデータ / ICV に含まれます。
-- 完全性保護のみのフレーム (E = C = 0) も、それ以上はデコードしません。ユーザーデータは `secure_data` に残ります。
+- 完全性保護のみのフレーム (E = C = 0) は、それ以上はデコードしません。ユーザーデータは `secure_data` に残ります。
 
 ## GTPv2-C: 1 レイヤ = 1 メッセージ
 
@@ -122,7 +122,7 @@ AVP の構成:
 
 一覧にないコードのベンダー固有 AVP (3GPP など) は `{ type: N, data: "..." }` として保持されます。`data` にはフラグのオクテット、Vendor-ID、値が入ります。
 
-SCTP 上の Diameter は、メッセージのオクテット列を SCTP DATA チャンクのユーザーデータに入れて作ります。SCTP はユーザーデータをデコードしません ([SCTP](sctp.md) を参照)。
+SCTP 上の Diameter は、メッセージのオクテット列を SCTP DATA チャンクのユーザーデータに入れます。SCTP はユーザーデータをデコードしません ([SCTP](sctp.md) を参照)。
 
 ## SIP: テキストの行
 
@@ -143,7 +143,7 @@ SCTP 上の Diameter は、メッセージのオクテット列を SCTP DATA チ
 
 ## RTP と RTCP
 
-RTP のポートは SDP で決まります。`udp` の後に `rtp` / `rtcp_*` レイヤを明示的に置いてください。キャプチャの解析では、IANA の `rtp-avp` / `rtcp-avp` ポート 5004 / 5005 だけが RTP / RTCP として判別されます。tshark でも、ほかのポートには `-d udp.port==N,rtp` の指定が必要です。
+RTP のポートは SDP で決まります。`udp` の後に `rtp` / `rtcp_*` レイヤを明示的に置いてください。キャプチャの解析では、IANA の `rtp-avp` / `rtcp-avp` ポート 5004 / 5005 だけが RTP / RTCP として判別されます。tshark でも、ほかのポートには `-d udp.port==N,rtp` が必要です。
 
 `rtp` は、固定ヘッダ、`csrc`、`header_extension` を持ちます。メディアのペイロードは次のレイヤ (`payload` / `raw`) です。
 
@@ -166,7 +166,7 @@ RTCP は 1 パケットが 1 レイヤなので、複合パケットは RTCP レ
 
 - MACsec の暗号化 / ICV 計算、XPN (64 ビットのパケット番号)、完全性保護のみのユーザーデータのデコード
 - GTPv1-C、上の表で型付けしていない GTPv2-C の IE (ULI、Indication のフラグ、PCO の中身はオクテット列)、入れ子の Bearer Context
-- Diameter のベンダー固有 AVP 辞書 (3GPP の S6a / Gx / Gy など)、2 段以上のグループ化 AVP、SCTP DATA チャンクからの Diameter の demux
+- Diameter のベンダー固有 AVP 辞書 (3GPP の S6a / Gx / Gy など)、2 段以上のグループ化 AVP、SCTP DATA チャンクからの Diameter の取り出し
 - SIP の `Content-Length` の自動、ヘッダの名前 / 値への分解、SIP over TLS (5061)、マルチパート本文
 - RTP のペイロード形式、SRTP、RTCP のフィードバック (RTPFB / PSFB) と XR の本体 (`rtcp` でオクテット列として保持)
 

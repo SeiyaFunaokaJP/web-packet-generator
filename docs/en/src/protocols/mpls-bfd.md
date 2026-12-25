@@ -130,7 +130,7 @@ The authentication types are `simple_password`, `keyed_md5`, `meticulous_keyed_m
 
 - No protocol state: wpg does not set up LDP sessions, refresh RSVP state or run the BFD state machine and timers. Use generators to vary values.
 - BFD MD5 digests, SHA1 hashes and the RSVP INTEGRITY object are Manual. Nothing is computed from a key.
-- RSVP does not type the GMPLS objects (RFC 3473), ADSPEC or POLICY_DATA. RSVP over UDP (RFC 2205 appendix C) is out of scope.
+- wpg does not type RSVP GMPLS objects (RFC 3473), ADSPEC or POLICY_DATA. RSVP over UDP (RFC 2205 appendix C) is out of scope.
 - Only the first IntServ parameter, the token bucket, is typed. Later parameters, such as the guaranteed service rate and slack term, are `parameters` octets.
 
 <!-- wpg-docs-gen:begin reference-links -->

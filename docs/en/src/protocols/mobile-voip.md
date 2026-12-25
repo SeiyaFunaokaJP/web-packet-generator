@@ -120,7 +120,7 @@ Every typed AVP has the fields `v` (Auto from `vendor_id`), `m`, `p`, `reserved`
 | Address | `host_ip_address` / `host_ip_address_ipv6`, by the AVP length | `address_family`, `address` |
 | Grouped | `vendor_specific_application_id`, `failed_avp`, `proxy_info`, `experimental_result`, `subscription_id` | `avps` (the AVPs above, one level deep) |
 
-Vendor-specific AVPs, such as 3GPP ones, whose code is not listed are kept as `{ type: N, data: "..." }`, with the flags octet, the Vendor-ID and the value in `data`.
+Vendor-specific AVPs whose code is not listed, such as 3GPP ones, are kept as `{ type: N, data: "..." }`, with the flags octet, the Vendor-ID and the value in `data`.
 
 For Diameter over SCTP, put the message octets into the user data of an SCTP DATA chunk. SCTP does not decode its user data (see [SCTP](sctp.md)).
 

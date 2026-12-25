@@ -2,13 +2,11 @@
 
 Status: draft
 
-wpg は DHCPv4、DHCPv6、DNS、NTP、SNMP、Syslog、RADIUS、TFTP のビルドとデコードに対応しています。サンプルは `templates/protocols/app/` に、定義は `crates/wpg-protocols/src/app.rs` にあります。
+wpg は DHCPv4、DHCPv6、DNS、NTP、SNMP、Syslog、RADIUS、TFTP をビルド、デコードできます。サンプルは `templates/protocols/app/` にあります。
 
 ## 対応プロトコルとサンプル
 
 このページのプロトコルは、すべて UDP のポートで選ばれます。まず宛先ポートで、該当がなければ送信元ポートで選びます。そのため、DNS、SNMP、RADIUS の応答のように、既知のポートから一時ポートへ返る応答もデコードできます。
-
-サンプル名は、拡張子 `.wpg.yaml` を省いて書いています。
 
 | id | プロトコル | UDP ポート | サンプル |
 |---|---|---|---|
@@ -20,14 +18,6 @@ wpg は DHCPv4、DHCPv6、DNS、NTP、SNMP、Syslog、RADIUS、TFTP のビルド
 | `syslog` | Syslog | 514 | `syslog` |
 | `radius` | RADIUS | 1812 / 1813 | `radius-access-request` |
 | `tftp` + `tftp_data` / `tftp_ack` / `tftp_error` / `tftp_oack` | TFTP | 69 | `tftp-rrq` / `-data` / `-ack` / `-error` / `-oack` |
-
-サンプルを試すには、キャプチャファイルに書き出します。
-
-```sh
-wpg render templates/protocols/app/dns-query.wpg.yaml -o dns.pcapng
-```
-
-パケットを作るのではなく実機とやり取りする場合は、内蔵の [SNMP ツール](../operations/snmp.md) と [DHCP サーバー](../operations/dhcp.md) を使います。
 
 ## Auto になるフィールド
 
@@ -43,7 +33,7 @@ wpg render templates/protocols/app/dns-query.wpg.yaml -o dns.pcapng
 
 ## 制約と近似
 
-- **DNS**: 型付けされているのは 12 オクテットのヘッダだけです。質問、回答、権威、追加の各セクションは 1 つの不透明な `sections` 領域で、名前圧縮のポインタもオクテット列として書きます。既定値は `example.com` の A/IN の質問です。理由は、名前が長さ付きラベルの列と終端の 0 オクテットで表され、各セクションの大きさがヘッダの件数で決まるためです。エンジンのリスト型には、終端で止まる仕組みも、件数で長さを決める仕組みもありません。
+- **DNS**: 型付けされているのは 12 オクテットのヘッダだけです。質問、回答、権威、追加の各セクションは 1 つの不透明な `sections` 領域で、名前圧縮のポインタもオクテット列として書きます。既定値は `example.com` の A/IN の質問です。
 - **SNMP**: BER でエンコードした ASN.1 を、エンコード済みの tag / length / value を並べた固定レイアウトとして表現しています。
   - 対応するのは BER の **短形式の長さ** だけで、内容が 128 オクテット未満の場合です。長形式 (`0x81 nn`、`0x82 nn nn`) は扱えません。
   - 構造化タグの入れ子は固定の深さです (varbind リスト → varbind → 値)。

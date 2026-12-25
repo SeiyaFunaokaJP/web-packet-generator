@@ -13,7 +13,7 @@ Add proprietary or in-house protocols as YAML files, without writing Rust. A use
 
 - `--protocols-dir` is repeatable. The `WPG_PROTOCOLS_DIR` environment variable sets one directory.
 - wpg loads the `*.yaml` / `*.yml` files directly in each directory, in file name order. Subdirectories are not read.
-- On an invalid definition the command stops with exit status 2 and prints the file and the reason.
+- If a definition is invalid, the command prints the file and the reason and exits with status 2.
 - `wpg config validate` checks `protocols.dirs` too.
 
 ```sh
@@ -26,7 +26,7 @@ wpg import acme.pcapng -o acme.wpg.yaml --protocols-dir examples/protocols.d
 After you change the files, reload them without a restart:
 
 - Web UI: **Settings → User-defined protocols → Reload**.
-- API: `POST /api/protocols/reload`. Like other changes, the request needs an admin session and `X-CSRF-Token`. The response lists the directories and the files now in use.
+- API: `POST /api/protocols/reload`. The request needs an admin session and `X-CSRF-Token`. The response lists the directories and the files now in use.
 
 A reload reads the same directories again.
 
@@ -62,7 +62,7 @@ wpg protocols check protocols.d/my-proto.yaml
 
 ## File format
 
-A file has `protocols`, the new protocol definitions, and `bind`, entries added to the next-layer tables of existing protocols. Either may be omitted. The repository has a full example: [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml).
+A file has two keys: `protocols` holds the new protocol definitions, and `bind` adds entries to the next-layer tables of existing protocols. Either may be omitted. The repository has a full example: [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml).
 
 ```yaml
 protocols:

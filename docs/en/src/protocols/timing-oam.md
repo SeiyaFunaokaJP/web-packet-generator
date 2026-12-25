@@ -65,14 +65,14 @@ PTP, CFM and 802.3ah OAM each have one protocol per message type (PTP), OpCode (
 
 ## PTP
 
-The generated reference lists the fields of the 34-octet common header. Points to know:
+The generated reference lists the fields of the 34-octet common header. Keep in mind:
 
 - `major_sdo_id` is the transportSpecific field.
 - `flags` is 16 bits: `two_step` is bit 9, `unicast` bit 10 and `ptp_timescale` bit 3.
 - `correction_field` is signed, in nanoseconds × 2^16. `log_message_interval` is signed too.
-- The defaults of `control_field` and `log_message_interval` follow the message. They are 0x7f where not applicable.
+- The defaults of `control_field` and `log_message_interval` depend on the message and are 0x7f where not applicable.
 
-Every message ends with `tlvs`. A TLV has a 16-bit type and a 16-bit length of the value, which is Auto. The TLVs end at `message_length`, so the zero padding of a short Ethernet frame is not read as TLVs.
+Every message ends with `tlvs`. A TLV has a 16-bit type and a 16-bit length of the value (Auto). The TLVs end at `message_length`, so the zero padding of a short Ethernet frame is not read as TLVs.
 
 ```yaml
 - protocol: ptp_signaling
@@ -123,7 +123,7 @@ The padding after the TLVs decodes as one raw item.
 | 53 | `cfm_1sl` | `source_mep_id`, `test_id`, `tx_fcf` |
 | 54 / 55 | `cfm_slr` / `cfm_slm` | `source_mep_id`, `responder_mep_id`, `test_id`, `tx_fcf`, `tx_fcb` |
 
-TLVs have an 8-bit type and a 16-bit length of the value, which is Auto: `end` (0), `sender_id` (1), `port_status` (2), `data_tlv` (3), `interface_status` (4), `reply_ingress` / `reply_egress` (5 / 6), `ltm_egress_identifier` (7), `ltr_egress_identifier` (8), `organization_specific` (31) and `test` (32).
+TLVs have an 8-bit type and a 16-bit length of the value (Auto): `end` (0), `sender_id` (1), `port_status` (2), `data_tlv` (3), `interface_status` (4), `reply_ingress` / `reply_egress` (5 / 6), `ltm_egress_identifier` (7), `ltr_egress_identifier` (8), `organization_specific` (31) and `test` (32).
 
 R-APS (`cfm_raps`, OpCode 40) defaults to version 1 (G.8032v2), `first_tlv_offset` 32 and R-APS(NR, RB). Send R-APS to `01:19:a7:00:00:<ring ID>`, usually on the R-APS VLAN at MEL 7.
 

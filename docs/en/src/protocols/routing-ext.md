@@ -34,7 +34,7 @@ ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_link_lsa
 
 ### TLVs
 
-Each body has one field, `tlvs`. TLVs and sub-TLVs have a 16-bit type and a 16-bit length that counts the value only. The value is zero-padded to a multiple of 4 octets. Both are Auto.
+Each body has one field, `tlvs`. TLVs and sub-TLVs have a 16-bit type and a 16-bit length that counts the value only. wpg sets the length and zero-pads the value to a multiple of 4 octets.
 
 | Body | TLVs | Sub-TLVs |
 |---|---|---|
@@ -63,7 +63,7 @@ TE bandwidths are raw 32-bit IEEE floating-point values in octets per second: `0
 
 ## BGP multiprotocol NLRI
 
-The layout of `MP_REACH_NLRI` (code 14) and `MP_UNREACH_NLRI` (code 15) depends on the AFI / SAFI. Each modelled family is a path attribute item of its own. The parser picks the item from the first three value octets, the AFI and SAFI:
+The layout of `MP_REACH_NLRI` (code 14) and `MP_UNREACH_NLRI` (code 15) depends on the AFI / SAFI. Each modelled family has its own path attribute item. The parser picks the item from the first three value octets, the AFI and SAFI:
 
 | Family | AFI / SAFI | Items | Next hop | NLRI element |
 |---|---|---|---|---|

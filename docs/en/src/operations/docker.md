@@ -2,7 +2,7 @@
 
 Status: draft
 
-The repository has a multi-stage `Dockerfile` and a `docker-compose.yml`. For the shortest path, see [Run with Docker](../getting-started/docker.md).
+The repository has a multi-stage `Dockerfile` and a `docker-compose.yml`. For a quick start, see [Run with Docker](../getting-started/docker.md).
 
 - **Build stage** (`rust:1-bookworm`): downloads Trunk, then builds the web UI and the release binary.
 - **Runtime image** (`debian:bookworm-slim`): holds only `wpg`, `curl` for the health check, and the sample templates in `/usr/share/wpg/templates`.
@@ -87,9 +87,9 @@ The process runs as root inside the container, but with only `CAP_NET_RAW` and `
 Checked in October 2026 (Docker 29.8, Linux 6.18 host, image without extra features):
 
 - `docker build` completed (Trunk web UI and `cargo build --release --locked`); the runtime image is about 170 MB on disk (44 MB compressed).
-- `docker run --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN -e WPG_PASSWORD=...`: the health check turned `healthy`, `/api/health` and the web UI answered, and `wpg doctor` inside the container reported raw sockets with `CAP_NET_RAW` / `CAP_NET_ADMIN`.
+- `docker run --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN -e WPG_PASSWORD=...`: the health check became `healthy`, `/api/health` and the web UI answered, and `wpg doctor` inside the container reported raw sockets with `CAP_NET_RAW` / `CAP_NET_ADMIN`.
 - `wpg send` with the `afpacket` backend on `lo` inside the container sent 100 frames, and `wpg capture` in the same container received them.
 - `--build-arg FEATURES=pcap`: the image ships `libpcap0.8`, `wpg doctor` finds it, and `wpg send --backend pcap` sent 50 frames on `lo`.
-- `docker compose up -d --no-build`: the service turned `healthy`, login with `WPG_PASSWORD` succeeded (204) and a wrong password was refused (401). Without `WPG_PASSWORD`, compose refuses to start with the message from the compose file.
+- `docker compose up -d --no-build`: the service became `healthy`, login with `WPG_PASSWORD` succeeded (204) and a wrong password was refused (401). Without `WPG_PASSWORD`, Compose refuses to start with the message from the compose file.
 
 Docker Desktop (macOS / Windows) was not checked.

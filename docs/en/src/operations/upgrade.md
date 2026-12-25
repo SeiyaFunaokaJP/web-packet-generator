@@ -7,7 +7,7 @@ An upgrade replaces the `wpg` binary and restarts the server. The configuration,
 ## Before you upgrade
 
 1. Read the release notes on the GitHub Release page.
-2. Back up the configuration and the data directory. The database is SQLite in WAL mode, so stop the server first. Without stopping, copy the database with `sqlite3 wpg.sqlite ".backup wpg.backup.sqlite"` instead.
+2. Back up the configuration and the data directory. The database is SQLite in WAL mode, so stop the server first. If you cannot stop the server, copy the database with `sqlite3 wpg.sqlite ".backup wpg.backup.sqlite"` instead.
 
    ```sh
    sudo systemctl stop wpg
@@ -39,7 +39,7 @@ On Linux, run `setcap` again whenever you replace the binary file. The deploy sc
 
 ### Database (`<data_dir>/wpg.sqlite`)
 
-The database holds users, sessions and job history. There is nothing to do by hand: on start, the server applies the missing migrations in order.
+The database holds users, sessions and job history. No manual steps are needed: at startup, the server applies the pending migrations in order.
 
 A database written by a **newer** wpg is refused with "database schema version N is newer than this build supports". A downgrade therefore needs the backup taken before the upgrade.
 
@@ -73,14 +73,14 @@ The current template schema is **1**, the only version so far, so there is nothi
 
 ## For developers: changing the template format
 
-A change that old templates cannot be read with (renamed or moved keys, changed meaning) needs a new schema version:
+A change that breaks old templates (renamed or moved keys, changed meaning) needs a new schema version:
 
 1. Increase `SCHEMA_VERSION` in `crates/wpg-template/src/lib.rs`.
-2. Append a step to `MIGRATIONS`: a `fn(serde_yaml::Value) -> Result<serde_yaml::Value, TemplateError>` that turns a version `n` document into version `n + 1`, including setting `schema: n + 1`. `MIGRATIONS[n - 1]` upgrades `n`; steps run in sequence, so each one only knows its neighbour.
+2. Append a step to `MIGRATIONS`: a `fn(serde_yaml::Value) -> Result<serde_yaml::Value, TemplateError>` that turns a version `n` document into version `n + 1` and sets `schema: n + 1`. `MIGRATIONS[n - 1]` upgrades `n`; steps run in sequence, so each one only knows its neighbour.
 3. Add a test that loads a version `n` fixture and compares it with the expected version `n + 1` template, and keep the fixture.
 4. Update the sample templates (`wpg template migrate templates/`), regenerate `docs/schema/template.schema.json` (`wpg template schema`), and update the template schema reference in both languages.
 5. Mention the change in the release notes.
 
 Additive changes (a new optional key with a default) do not need a new version.
 
-Database changes work the same way: append an SQL migration to `MIGRATIONS` in `crates/wpg-server/src/db.rs`; never edit one that has been released.
+Database changes work the same way: append an SQL migration to `MIGRATIONS` in `crates/wpg-server/src/db.rs`; never edit a released migration.

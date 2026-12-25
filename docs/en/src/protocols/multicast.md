@@ -2,7 +2,7 @@
 
 Status: draft
 
-wpg builds and decodes IGMPv1, v2 and v3, MLDv1 and v2, and PIM-SM v2. Samples are in `templates/protocols/mcast/`. The definitions are in `crates/wpg-protocols/src/mcast.rs`.
+wpg builds and decodes IGMPv1, v2 and v3, MLDv1 and v2, and PIM-SM v2. Samples are in `templates/protocols/mcast/`.
 
 ## Protocols and samples
 
@@ -17,15 +17,9 @@ wpg builds and decodes IGMPv1, v2 and v3, MLDv1 and v2, and PIM-SM v2. Samples a
 | `pim` + `pim_hello` / `pim_join_prune` | PIM-SM v2 | IPv4 protocol 103 | `pim-hello.wpg.yaml`, `pim-join-prune.wpg.yaml` |
 | `pim_register` | PIM Register (standalone) | chosen when building (decodes as `pim`) | `pim-register.wpg.yaml` |
 
-To try a sample, render it to a capture file:
-
-```sh
-wpg render templates/protocols/mcast/igmpv3-report.wpg.yaml -o igmp.pcapng
-```
-
 ### Stacking the layers
 
-Like ICMPv6, IGMP and PIM are two layers: a common header with `type` and the checksum, and a body. The header `type` is Auto from the body. MLD bodies stack on `icmpv6`.
+IGMP and PIM are two layers, a common header and a body. MLD bodies stack on `icmpv6`.
 
 ```text
 ipv4 / igmp / igmpv3_report

@@ -13,7 +13,7 @@ IS-IS (ISO/IEC 10589、RFC 1195、下記 TLV の各 RFC) の PDU を組み立て
 | `isis_l1_lsp` / `isis_l2_lsp` | LSP L1 (18) / L2 (20) | `isis-l1-lsp` (ナローメトリック)、`isis-l2-lsp` (ワイドメトリック・TE・SR) |
 | `isis_l1_csnp` / `isis_l2_csnp` | CSNP L1 (24) / L2 (25) | `isis-l1-csnp`、`isis-l2-csnp` |
 | `isis_l1_psnp` / `isis_l2_psnp` | PSNP L1 (26) / L2 (27) | `isis-l1-psnp`、`isis-l2-psnp` |
-| `isis` | 任意の PDU: 共通ヘッダ + 不透明なバイト列 | `isis-generic` |
+| `isis` | 任意の PDU: 共通ヘッダ + 不透明なオクテット列 | `isis-generic` |
 
 各 PDU は 1 レイヤで、8 オクテットの共通ヘッダ、PDU 固有の固定フィールド、TLV から成ります。
 
@@ -23,15 +23,15 @@ dot3 / llc / isis_p2p_hello         # Ethernet では 09:00:2b:00:00:05 (AllISs)
 ppp / isis_l2_lsp                   # PPP protocol 0x0023
 ```
 
-キャプチャの解析では、NLPID `0x83` で汎用の `isis` が選ばれ、`pdu_type` に応じて専用 PDU として読み直されます。未知の PDU 種別は `isis` のままです。
+解析では、NLPID `0x83` で汎用の `isis` が選ばれ、`pdu_type` に応じて専用 PDU として読み直されます。未知の PDU 種別は `isis` のままです。
 
 ## 自動計算フィールド
 
 | フィールド | 規則 |
 |---|---|
 | `pdu_length` | PDU 全体の長さ |
-| LSP の `checksum` | LSP ID から PDU 末尾までの ISO 8473 Fletcher チェックサム。LSP ID より前のフィールド (共通ヘッダ・PDU 長・残り寿命) は除外されるので、寿命の値によらず正しい |
-| Hello のパディング | Hello の `pdu_length` を手動で指定すると、PDU がちょうどその長さになるまで Padding TLV (種別 8、1 つ最大 255 オクテット) が追加されます。Ethernet の MTU が 1500 なら、LLC ヘッダの 3 オクテットを引いて `pdu_length: 1497` とします。`pdu_length` が自動ならパディングは追加されません。不足が 1 オクテットで TLV では埋められないときは警告が出ます |
+| LSP の `checksum` | LSP ID から PDU 末尾までの ISO 8473 Fletcher チェックサム。LSP ID より前のフィールド (共通ヘッダ・PDU 長・残り寿命) は除外されるので、寿命が変わっても正しいままです |
+| Hello のパディング | Hello の `pdu_length` を手動で指定すると、PDU がちょうどその長さになるまで Padding TLV (種別 8、1 つ最大 255 オクテット) が追加されます。Ethernet の MTU が 1500 なら、LLC ヘッダの 3 オクテットを引いて `pdu_length: 1497` とします。`pdu_length` が自動ならパディングは追加されません。不足が 1 オクテットだと TLV で埋められず、警告が出ます |
 | `sub_tlvs_length` (拡張 IS / IP / IPv6 到達性) | 続く `sub_tlvs` のサイズ |
 | `sub_tlvs_present` (TLV 135 / 236 の S ビット) | エントリに `sub_tlv_block` があれば 1、なければ 0 |
 

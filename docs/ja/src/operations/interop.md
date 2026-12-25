@@ -2,14 +2,9 @@
 
 Status: draft
 
-`templates/interop/` のテンプレートで、wpg が組み立てたパケットを相手のルータが受け付けるかを確かめます。wpg はステートレスな送出器で、TCP セッションを張らず、データベースの同期もしません。そのため、各シナリオでは、相手側で観測できる状態の変化を 1 つだけ確かめます。
+`templates/interop/` のテンプレートで、wpg が組み立てたパケットを相手のルータが受け付けるかを確かめます。wpg はステートレスな送信器で、TCP セッションを張らず、データベースの同期もしません。そのため、各シナリオでは、相手側で観測できる状態の変化を 1 つだけ確かめます。
 
-```sh
-sudo scripts/interop/frr-netns.sh   # このホスト上の FRR で全シナリオを確認
-wpg send templates/interop/ospfv2-hello-2way.wpg.yaml -i ens3 --backend afpacket   # 手元のルータで 1 シナリオを確認
-```
-
-> **検証状況**: 7 つのシナリオはすべて、2026-10-12 に **FRR 8.4.4** で PASS を確認しました。確認には `scripts/interop/frr-netns.sh` を使いました。このスクリプトは、ネットワーク名前空間内の FRR に veth 越しに afpacket バックエンドで送出します。IOS-XR と Junos の設定例と確認コマンドは、一般的な知識に基づくものです。**実機と CML2 ではまだ確認していません。** 結果が違った場合は issue で知らせてください。
+> **検証状況**: 7 つのシナリオはすべて、2026-10-12 に **FRR 8.4.4** で PASS を確認しました。確認には `scripts/interop/frr-netns.sh` を使いました。IOS-XR と Junos の設定例と確認コマンドは、一般的な知識に基づくものです。**実機と CML2 ではまだ確認していません。** 結果が違った場合は issue で知らせてください。
 
 ## シナリオ
 
@@ -25,19 +20,17 @@ wpg send templates/interop/ospfv2-hello-2way.wpg.yaml -i ens3 --backend afpacket
 
 ### テンプレートの変数
 
-- **アドレス**: 既定では wpg が `10.99.0.1`、相手が `10.99.0.2/24` です。アドレスは `--var` で変えます。変数は各テンプレートの `variables` に並んでいます。
-- **送信元 MAC**: `--var src_mac=<送出インタフェースの MAC>` を渡すと、相手側のテーブルが読みやすくなります。
-- **相手の MAC**: IS-IS と BFD には `--var peer_mac=<相手のインタフェースの MAC>` が必要です。
+- 既定では wpg が `10.99.0.1`、相手が `10.99.0.2/24` です。アドレスは `--var` で変えます。変数は各テンプレートの `variables` に並んでいます。
+- `--var src_mac=<送信インタフェースの MAC>` を渡すと、相手側のテーブルが読みやすくなります。
+- IS-IS と BFD には `--var peer_mac=<相手のインタフェースの MAC>` が必要です。
 
 ### BFD は 2 段階で送る
 
-1. 状態 Down のパケットを数個送り、相手を `Init` にします。
-2. 相手の Local Discriminator を調べ、その値を入れた状態 Up のパケットを送り続けます。
-
 ```sh
+# 1. 状態 Down: 相手が Init になる
 wpg send templates/interop/bfd-session-up.wpg.yaml -i ens3 --backend afpacket \
   --var peer_mac=<相手の MAC> --var state=down --count 2
-# 相手の Local Discriminator を調べる (FRR なら `show bfd peers` など)
+# 2. 相手の Local Discriminator を入れた状態 Up: 送り続ける
 wpg send templates/interop/bfd-session-up.wpg.yaml -i ens3 --backend afpacket \
   --var peer_mac=<相手の MAC> --var peer_discriminator=<値>
 ```
@@ -50,18 +43,9 @@ cargo build -p wpg-cli
 sudo scripts/interop/frr-netns.sh   # 全シナリオを実行して PASS / FAIL を表示
 ```
 
-スクリプトの実行には Linux と root 権限が必要です。スクリプトは次のことを行います。
+スクリプトの実行には Linux と root 権限が必要です。スクリプトは、名前空間 `wpgfrr` の中で FRR のデーモンを起動し、veth ペア (`wpg0` ⇔ `frr0`) 越しに各テンプレートを `wpg send --backend afpacket` で送って、`vtysh` の出力を確かめます。すべて PASS なら終了ステータスは 0 です。
 
-1. 名前空間 `wpgfrr` と veth ペア (`wpg0` ⇔ `frr0`) を作ります。
-2. 名前空間の中で FRR のデーモン (zebra、ospfd、ripd、isisd、vrrpd、pimd、ldpd、bfdd) を直接起動します。
-3. 各テンプレートを `wpg send --backend afpacket` で送り、`vtysh` の出力を確かめます。
-4. 終了時に環境を削除します。
-
-| コマンド | 動作 |
-|---|---|
-| `sudo scripts/interop/frr-netns.sh [wpg のパス]` | すべての確認を実行します。バイナリの既定は `target/debug/wpg` です。すべて PASS なら終了ステータスは 0 です。 |
-| `sudo scripts/interop/frr-netns.sh --keep` | 確認のあとも環境を残します。FRR のシェルは `sudo ip netns exec wpgfrr vtysh -N wpg` で開けます。 |
-| `sudo scripts/interop/frr-netns.sh --down` | 残した環境を削除します。 |
+環境は終了時に削除されます。`--keep` を付けると環境が残り、`sudo ip netns exec wpgfrr vtysh -N wpg` で FRR のシェルを開けます。`--down` で環境を削除します。
 
 出力例:
 
@@ -107,15 +91,9 @@ bfd
 ## CML2 / 実機で確認する
 
 1. wpg を動かす Ubuntu ノードを、[CML2 での注意点](cml2.md) のとおりに準備します。
-2. ノードの送出インタフェースと、ルータのインタフェースを同じセグメントにつなぎます。
+2. ノードの送信インタフェースと、ルータのインタフェースを同じセグメントにつなぎます。
 3. ルータに下の設定を入れます。インタフェース名は環境に合わせてください。
-4. シナリオごとに送出し、確認コマンドで状態を見ます。
-
-   ```sh
-   wpg send templates/interop/<名前>.wpg.yaml -i <インタフェース> --backend afpacket --var src_mac=<MAC>
-   ```
-
-   IS-IS には `--var peer_mac=<ルータの MAC>` も必要です。BFD は上の [2 段階](#bfd-は-2-段階で送る) で送ります。
+4. シナリオごとに `wpg send templates/interop/<名前>.wpg.yaml -i <インタフェース> --backend afpacket --var src_mac=<MAC>` を実行し、確認コマンドで状態を見ます。IS-IS には `--var peer_mac=<ルータの MAC>` も必要です。BFD は上の [2 段階](#bfd-は-2-段階で送る) で送ります。
 
 ### 確認コマンド
 
@@ -186,10 +164,7 @@ set routing-options static route 192.0.2.0/24 next-hop 10.99.0.1 bfd-liveness-de
 
 ## 制約 / 対象外
 
-- **ステートフルな手順は扱いません。** 非ゴールです。
-  - OSPF は Full になりません。wpg は優先度 0 の DROther のままです。
-  - wpg は TCP セッションを張らないので、LDP セッションと BGP は対象外です。
-  - IS-IS の LSP フラッディングと、BFD 状態機械の自動追従はありません。
-- **RIP**: 経路は最後の Response から 180 秒でタイムアウトします。経路を残すには送出を続けてください。
-- **IPv6**: OSPFv3、RIPng、MLD、VRRPv3 for IPv6 のシナリオは含めていません。確認に使った環境で IPv6 が無効だったためです。
-- **VRRP**: テンプレートの送信元 MAC は仮想 MAC `00:00:5e:00:01:<VRID>` です。VRID を変えるときは `src` も合わせて変えてください。
+- **ステートフルな手順は扱いません。** OSPF は Full になりません。wpg は優先度 0 の DROther のままです。LDP セッションと BGP は TCP が必要なので対象外です。IS-IS の LSP フラッディングと、BFD 状態機械の自動追従はありません。
+- RIP の経路は、最後の Response から 180 秒でタイムアウトします。経路を残すには送信を続けてください。
+- IPv6 のシナリオ (OSPFv3、RIPng、MLD、VRRPv3 for IPv6) は含めていません。確認に使った環境で IPv6 が無効だったためです。
+- VRRP のテンプレートの送信元 MAC は仮想 MAC `00:00:5e:00:01:<VRID>` です。VRID を変えるときは `src` も合わせて変えてください。
