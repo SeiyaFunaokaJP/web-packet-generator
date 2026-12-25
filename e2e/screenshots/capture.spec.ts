@@ -75,7 +75,7 @@ test('screens', async ({ page }) => {
   await addLayers(page, ['ethernet2', 'ipv4', 'udp', 'payload']);
   await page.getByRole('region', { name: 'Layers' }).getByRole('button', { name: /^2 IPv4/ }).click();
   const src = page.getByRole('region', { name: 'Field editor' }).getByRole('group', { name: 'src' });
-  await src.getByRole('button', { name: 'Gen' }).click();
+  await src.getByRole('button', { name: 'Generator' }).click();
   await src.getByRole('textbox').first().fill('10.0.0.1-10.0.0.250');
   await page.getByRole('textbox', { name: 'Rate' }).fill('1000pps');
   await expect(page.locator('[data-parity="match"]')).toHaveCount(1);
@@ -161,7 +161,7 @@ test('builder walkthrough GIF', async ({ page }) => {
   await page.getByRole('region', { name: 'Layers' }).getByRole('button', { name: /^2 IPv4/ }).click();
   await frame(1.5);
   const src = page.getByRole('region', { name: 'Field editor' }).getByRole('group', { name: 'src' });
-  await src.getByRole('button', { name: 'Gen' }).click();
+  await src.getByRole('button', { name: 'Generator' }).click();
   await frame(1);
   await src.getByRole('textbox').first().fill('10.0.0.1-10.0.0.250');
   await expect(page.getByRole('group', { name: 'Stream index' })).toContainText('Packet 1 of 250');
