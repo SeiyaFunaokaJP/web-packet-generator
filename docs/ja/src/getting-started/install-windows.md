@@ -42,7 +42,7 @@ SDK が見つかると `==> Npcap SDK: LIBPCAP_LIBDIR=...` と表示され、最
 注意点が 2 つあります。
 
 - **Npcap SDK がない場合。** ビルドは警告付きで成功しますが、できた `wpg.exe` は送信できません。Windows で送信できるのは Npcap バックエンド (`pcap` feature) だけで、そのリンクに SDK が必要です。
-- **trunk がない場合。** Web UI のビルドは警告付きで省略されます。サーバは古い Web UI を表示するか、Web UI を表示しません。
+- **trunk がない場合。** Web UI のビルドは警告付きで省略されます。サーバーは古い Web UI を表示するか、Web UI を表示しません。
 
 `build.ps1` は、次の場所から SDK を探します。
 
@@ -72,7 +72,7 @@ SDK が見つかると `==> Npcap SDK: LIBPCAP_LIBDIR=...` と表示され、最
 
 Npcap を既定のオプションで入れていれば、通常の PowerShell から送信できます。[権限設定](permissions.md) を参照してください。
 
-## 5. サーバを起動する
+## 5. サーバーを起動する
 
 ```powershell
 .\scripts\run.ps1                  # または: .\target\release\wpg.exe serve

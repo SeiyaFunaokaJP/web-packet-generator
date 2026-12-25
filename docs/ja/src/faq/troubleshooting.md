@@ -53,7 +53,7 @@ capability はバイナリを置き換えると失われるため、ビルドや
 | `wpg send FILE --backend pcapfile -i out.pcapng` | レート制御を含む送信処理を実行し、pcapng ファイルに書き出します。 |
 | `wpg send FILE --backend null -i lo` | フレームを作って数え、破棄します。 |
 
-Web UI では、新しいジョブのフォームで **送出せずファイルに書き出す** をオンにします。
+Web UI では、新しいジョブのフォームで **送信せずファイルに書き出す** をオンにします。
 
 ## テンプレート
 

@@ -208,6 +208,23 @@ fn CaptureControls() -> impl IntoView {
         });
     };
     let frames = move || state.get().map_or(0, |s| s.frames);
+    let empty = move || frames() == 0;
+    // Nothing to download or clear before the first recorded frame.
+    let link = move |ext: &'static str, label: &'static str| {
+        view! {
+            <a
+                class=format!("{BTN} aria-disabled:pointer-events-none aria-disabled:opacity-50")
+                href=api::capture_url(ext)
+                download=""
+                aria-disabled=move || empty().to_string()
+                tabindex=move || if empty() { "-1" } else { "0" }
+                title=tr("ui-snmp-pcap-download")
+            >
+                <Icon name=IconName::Download class="h-4 w-4" />
+                {label}
+            </a>
+        }
+    };
     view! {
         <div class="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label=tr("ui-snmp-pcap")>
             <label class="flex items-center gap-2" title=tr("ui-snmp-pcap-hint")>
@@ -218,28 +235,17 @@ fn CaptureControls() -> impl IntoView {
                 />
                 {tr("ui-snmp-pcap")}
             </label>
-            <span class="tabular-nums text-xs text-slate-500" aria-live="polite">
+            <span class="tabular-nums text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
                 {move || i18n.ta("ui-snmp-pcap-frames", &[("count", frames().to_string())])}
             </span>
-            <a
-                class=BTN
-                href=api::capture_url("pcap")
-                download=""
-                aria-disabled=move || (frames() == 0).to_string()
-                title=tr("ui-snmp-pcap-download")
-            >
-                <Icon name=IconName::Download class="h-4 w-4" />
-                ".pcap"
-            </a>
-            <a class=BTN href=api::capture_url("pcapng") download="" title=tr("ui-snmp-pcap-download")>
-                <Icon name=IconName::Download class="h-4 w-4" />
-                ".pcapng"
-            </a>
+            {link("pcap", ".pcap")}
+            {link("pcapng", ".pcapng")}
             <button
                 type="button"
                 class=BTN_GHOST
                 title=tr("ui-snmp-pcap-clear")
                 aria-label=tr("ui-snmp-pcap-clear")
+                disabled=empty
                 on:click=move |_| control(None, true)
             >
                 <Icon name=IconName::Trash class="h-4 w-4" />

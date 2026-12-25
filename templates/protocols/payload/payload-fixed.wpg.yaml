@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: payload-fixed
   descriptions:
-    ja: "payload モード fixed: `data` をそのまま送出 (length で切り詰め / ゼロ埋め)"
+    ja: "payload モード fixed: `data` をそのまま送信 (length で切り詰め / ゼロ埋め)"
     en: "Payload mode fixed: `data` verbatim (cut / zero-extended to `length` when set)"
   tags: ["protocol:payload", "layer:l4", sample, payload]
   author: wpg

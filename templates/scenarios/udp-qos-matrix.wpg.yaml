@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: scenario-udp-qos-matrix
   descriptions:
-    ja: "UDP QoS マトリクス: DSCP (CS0/AF41/EF/CS6) x 宛先ポート (5004/5060/53) を全組み合わせ送出"
+    ja: "UDP QoS マトリクス: DSCP (CS0/AF41/EF/CS6) x 宛先ポート (5004/5060/53) を全組み合わせ送信"
     en: "UDP QoS matrix: every combination of DSCP (CS0/AF41/EF/CS6) and destination port (5004/5060/53)"
   tags: [scenario, "protocol:ethernet2", "protocol:ipv4", "protocol:udp", "layer:l4", qos, udp]
   author: wpg

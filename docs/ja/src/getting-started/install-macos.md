@@ -45,7 +45,7 @@ wpg は `/dev/bpf*` を通して送信します。次のどちらかを行いま
 
 お使いのマシンに合った対処方法は `wpg doctor` が表示します。[権限設定](permissions.md) を参照してください。
 
-## 5. サーバを起動する
+## 5. サーバーを起動する
 
 ```sh
 ./target/release/wpg serve
