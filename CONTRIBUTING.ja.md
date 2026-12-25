@@ -11,12 +11,11 @@
 2. `./scripts/setup.sh --just` (Windows: `.\scripts\setup.ps1 -Just`) を実行します。
 3. `just release && ./target/release/wpg serve` を実行し、<http://127.0.0.1:8080> を開きます。
 
-セットアップスクリプトは、`rust-toolchain.toml` で固定したツールチェーン、WASM ターゲット、`scripts/versions.env` で
-固定したバージョンの trunk、`just` を入れます。Windows では Npcap SDK も入れます。最後に、自分で入れる必要のある
-システムパッケージを表示します。
+セットアップスクリプトは、固定したバージョンのツールチェーン、WASM ターゲット、trunk、`just` を入れます。
+最後に、自分で入れる必要のあるシステムパッケージを表示します。
 
-任意のツール: `cargo install cargo-watch cargo-deny cargo-audit mdbook --locked` (`just run`、`just deny`、`just audit`、
-`just docs` で使います)。
+`just run`、`just deny`、`just audit`、`just docs` で使う任意のツール:
+`cargo install cargo-watch cargo-deny cargo-audit mdbook --locked`
 
 ## よく使うレシピ
 
@@ -24,25 +23,16 @@
 
 | レシピ | 内容 |
 |---|---|
-| `just setup` | ビルドツールを入れる |
-| `just build` / `just release` | フロントエンド (trunk) と `wpg` バイナリをビルドする (デバッグ / 最適化) |
-| `just run` | ホットリロード付きの開発サーバ (`trunk serve` + `cargo watch`) |
-| `just check` | 作業中の高速チェック: フォーマット、WASM ビルド、default-members の clippy、コアクレートのテスト |
+| `just build` / `just release` | フロントエンドと `wpg` バイナリをビルドする (デバッグ / 最適化) |
+| `just run` | ホットリロード付きの開発サーバー |
+| `just check` | 高速チェック: フォーマット、WASM ビルド、clippy、コアクレートのテスト |
 | `just ci` | PR に必要なチェック一式: `fmt-check`、`lint`、`check-wasm`、`test` |
-| `just test` | `cargo test --workspace --no-fail-fast` |
-| `just e2e` | 実際の `wpg serve` に対する Web UI の Playwright テスト ([e2e/README.md](e2e/README.md)) |
-| `just fmt` / `just fmt-check` | フォーマットする / フォーマットを確認する |
-| `just lint` | `cargo clippy --workspace --all-targets -- -D warnings` |
-| `just check-wasm` | `wpg-core`、`wpg-protocols`、`wpg-i18n` が `wasm32-unknown-unknown` でビルドできることを確認する |
-| `just golden-update` | `tests/golden/*.hex` と `*.pcap` を再生成する (コミット前に差分を確認) |
-| `just tshark` | golden pcap を Wireshark と突合する (tshark が必要) |
-| `just audit` / `just deny` | `cargo audit` / `cargo deny check` |
+| `just e2e` | Web UI の Playwright テスト ([e2e/README.md](e2e/README.md)) |
+| `just golden-update` | `tests/golden/` を再生成する (コミット前に差分を確認) |
 | `just docs-gen` | ドキュメントのリファレンスの章をコードから再生成する |
-| `just docs` | mdBook のドキュメントをビルドする |
-| `just clean` | ビルド成果物を削除する |
 
-レシピは Linux / macOS / Windows で動きます。Windows では PowerShell で動き、`scripts\*.ps1` を呼びます。
-CI は同じチェックを 3 つの OS で実行します。CI では `cargo deny`、`cargo audit`、セットアップ / ビルドスクリプトも確認します。
+レシピは Linux、macOS、Windows で動きます。CI は同じチェックを 3 つの OS で実行し、`cargo deny` と `cargo audit` も
+確認します。
 
 ## コミットと PR
 
@@ -68,7 +58,7 @@ CI は同じチェックを 3 つの OS で実行します。CI では `cargo de
 
 ## 国際化 (i18n)
 
-- サーバ、CLI、Web UI に**ユーザー向けの文字列を直書きしないでください**。エラーメッセージも同じです。
+- サーバー、CLI、Web UI に**ユーザー向けの文字列を直書きしないでください**。エラーメッセージも同じです。
   Fluent のキーを使います。
 - すべてのキーを `locales/*/main.ftl` の**全言語** (ja / en / zh-CN / zh-TW / ko / de / fr / es) に入れてください。
   抜けは `cargo test -p wpg-i18n` が検出し、CI が失敗します。

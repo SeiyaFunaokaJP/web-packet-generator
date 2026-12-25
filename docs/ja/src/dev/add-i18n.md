@@ -39,7 +39,7 @@
    let s = t_args(locale, "send-done", &args);
    ```
 
-キーがない言語では英語が使われ、英語にもなければキー名がそのまま表示されます。呼び出し側はプレースホルダを名前で設定するので、翻訳で `{ $name }` の名前を変えないでください。
+キーがない言語では英語、英語にもなければキー名が表示されます。呼び出し側はプレースホルダを名前で設定するので、翻訳で `{ $name }` の名前を変えないでください。
 
 ## キーの集合を揃える
 
@@ -55,7 +55,7 @@ cargo test -p wpg-i18n
 - プロトコルカタログが使うフィールド説明のキーがない。
 - どのソースからも参照されないキーがある (`no_unused_keys`)。そのキーは削除してください。実行時に接頭辞 `docgen-` と `rtcp-` から組み立てるキーは対象外です。
 
-このテストが、仕様 (`docs/spec/11-risks.md`) の「i18n 抜け漏れ 0 (lint)」にあたります。専用の `wpg` サブコマンドはありません。CI では `cargo test --workspace` の一部として実行されます。Web UI の E2E テスト (`just e2e`、[e2e/README.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/e2e/README.md)) は、ブラウザでの言語切り替えも確認します。
+このテストが、仕様 (`docs/spec/11-risks.md`) の「i18n 抜け漏れ 0 (lint)」にあたります。CI では `cargo test --workspace` の一部として実行されます。Web UI の E2E テスト (`just e2e`、[e2e/README.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/e2e/README.md)) は、ブラウザでの言語切り替えも確認します。
 
 ## プロトコル名・フィールド説明
 
@@ -77,7 +77,7 @@ dhcp-op = ...
 
 1. `locales/<tag>/main.ftl` を作り、全キーを翻訳します (`<tag>` は BCP 47 の言語タグ。例: `pt-BR`)。
 2. `wpg-i18n` の `Locale` にバリアントを追加し、`Locale::ALL`、`as_str()`、`source()`、`from_langid` で扱います。`from_langid` は `Accept-Language` や `LANG` から言語を判定します。詳細は `crates/wpg-i18n/src/lib.rs` の doc コメントにあります。
-3. キー `ui-lang-<tag>` をすべての `.ftl` に足します。値は、その言語自身での言語名です (例: `ui-lang-pt-br = Português (Brasil)`)。`crates/wpg-web/src/i18n.rs` の `locale_label_key` にキーの対応を追加します。追加した言語は、ヘッダと設定画面の言語メニューに自動で並びます。
+3. キー `ui-lang-<tag>` をすべての `.ftl` に足します。値は、その言語自身での言語名です (例: `ui-lang-pt-br = Português (Brasil)`)。`crates/wpg-web/src/i18n.rs` の `locale_label_key` にキーの対応を追加します。言語は、ヘッダと設定画面の言語メニューに自動で並びます。
 4. `cargo test -p wpg-i18n -p wpg-web` で、キーの抜けがないことを確認します。
 
 ## 言語の決まり方

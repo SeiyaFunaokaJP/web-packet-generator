@@ -2,7 +2,7 @@
 
 Never hard-code user-facing text in the server, the CLI or the web UI. Error messages count too. Every string is a Fluent key in `locales/<lang>/main.ftl`.
 
-The `wpg-i18n` crate embeds these files with `include_str!`. The crate does no file I/O, so it also builds for the browser.
+The `wpg-i18n` crate embeds these files with `include_str!`. The crate does no file I/O, so it builds for the browser.
 
 | What | Languages |
 |---|---|
@@ -55,7 +55,7 @@ The tests fail when:
 - a field-description key used by the protocol catalog does not exist;
 - no source file mentions a key (`no_unused_keys`). Remove such a key. Keys built at run time from the prefixes `docgen-` and `rtcp-` are exempt.
 
-These tests are the "i18n parity lint" of the specification (`docs/spec/11-risks.md`). There is no separate `wpg` subcommand for it. CI runs the tests as part of `cargo test --workspace`. The end-to-end tests of the web UI (`just e2e`, [e2e/README.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/e2e/README.md)) also switch the language in the browser.
+These tests are the "i18n parity lint" of the specification (`docs/spec/11-risks.md`). CI runs the tests as part of `cargo test --workspace`. The end-to-end tests of the web UI (`just e2e`, [e2e/README.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/e2e/README.md)) also switch the language in the browser.
 
 ## Protocol names and field descriptions
 

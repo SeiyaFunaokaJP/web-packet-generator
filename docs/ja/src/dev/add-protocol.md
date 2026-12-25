@@ -1,30 +1,21 @@
 # プロトコルの追加手順
 
-組み込みプロトコルは、`crates/wpg-protocols/src/` に Rust マクロで書いた定義 1 つでできています。定義は共通の IR にコンパイルされ、合成、解析、Web UI のエディタ、リファレンスはすべて IR から動きます。プロトコルごとのコードを書く必要はありません。
-
-新しいプロトコルには、定義、Fluent 文字列、サンプルテンプレート、golden pcap が必要です。可能なら tshark との突合も追加します。wpg をビルドし直さずにプロトコルを足す方法は、[ユーザ定義プロトコル](../protocols/user-defined.md)を参照してください。
+組み込みプロトコルは、`crates/wpg-protocols/src/` に Rust マクロで書いた定義 1 つでできています。合成、解析、Web UI のエディタ、リファレンスは、すべてこの定義から作られます。wpg をビルドし直さずにプロトコルを足す方法は、[ユーザ定義プロトコル](../protocols/user-defined.md)を参照してください。
 
 ## 手順
 
-1. **定義する。** `crates/wpg-protocols/src/` の該当モジュール (例: アプリ層なら `app.rs`) にマクロでプロトコルを足し、カタログに登録します。フィールドには `desc = "key"` で Fluent キーを付けます。フィールドを近似で済ませる前に、下の[定義の部品](#定義の部品)で表現できないか確認してください。
+1. **定義する。** `crates/wpg-protocols/src/` の該当モジュール (例: アプリ層なら `app.rs`) にマクロでプロトコルを足し、カタログに登録します。フィールドには `desc = "key"` で Fluent キーを付けます。
 2. **Fluent 文字列を足す。** プロトコル名と各フィールドの `desc` キーを `locales/*/main.ftl` の全言語に追加します ([i18n 文字列の追加手順](add-i18n.md))。
-3. **サンプルテンプレートを置く。** `templates/protocols/<group>/` に `.wpg.yaml` を 1 つ以上追加します。`descriptions` の ja / en と `protocol:` / `layer:` タグを付けます。`crates/wpg-template/tests/samples.rs` のテストが、すべてのプロトコルにサンプルがあること、正常なサンプルを同じスタックに読み戻せることを検査します。
+3. **サンプルテンプレートを置く。** `templates/protocols/<group>/` に `.wpg.yaml` を 1 つ以上追加します。`descriptions` の ja / en と `protocol:` / `layer:` タグを付けます。サンプルのないプロトコルがあると、`crates/wpg-template/tests/samples.rs` のテストが失敗します。
 4. **golden を再生成する。** `just golden-update` で `tests/golden/*.hex` と `*.pcap` を作り直し、差分を確認します。これらのファイルは手で編集しないでください。
-5. **突合する。** tshark があれば、出力を Wireshark と突き合わせます: `just tshark` (`WPG_TSHARK=1 cargo test -p wpg-golden-tests -- --ignored`)。
+5. **突合する。** tshark があれば、`just tshark` で出力を Wireshark と突き合わせます。
 6. **補足ドキュメントを更新する。** 近似が残るときやカプセル化が特殊なときは、`docs/{ja,en}/src/protocols/` に両方の言語で書きます。
 7. **リファレンスを再生成する。** `just docs-gen` を実行し、結果をコミットします ([リファレンスドキュメント](#リファレンスドキュメント))。
-8. **プッシュ前のチェックを通す。** `just ci` で 4 つとも実行できます。
-
-   ```sh
-   cargo fmt --all -- --check
-   cargo clippy --workspace --all-targets -- -D warnings
-   cargo test --workspace --no-fail-fast
-   cargo check -p wpg-core -p wpg-protocols -p wpg-i18n --target wasm32-unknown-unknown
-   ```
+8. **プッシュ前のチェックを通す。** `just ci` を実行します。
 
 ## 定義の部品
 
-近似とは、フィールドを不透明なバイト列や Manual の固定値で済ませることです。近似にする前に、次の表の部品で表現できないか確認してください。
+フィールドを不透明なバイト列や Manual の固定値で済ませる前に、次の部品で表現できないか確認してください。
 
 | 目的 | 部品 | 例 |
 |---|---|---|
@@ -62,7 +53,6 @@
 just docs-gen        # cargo run -p wpg-cli -- docs gen
 ```
 
-- 新しいプロトコル、フィールド、バインディング、サンプルテンプレートは自動で反映されます。
-- フィールドの説明は `desc = "..."` の Fluent キー (ja / en) から取ります。
+- 新しいプロトコル、フィールド、バインディング、サンプルテンプレートは自動で反映されます。フィールドの説明は `desc` の Fluent キー (ja / en) から取ります。
 - 手書きの補足は `docs/{ja,en}/src/protocols/` に書きます。プロトコル ID をバッククォートで書くと (`` `isis_l1_lsp` ``)、補足とリファレンスのページが相互にリンクされます。
 - コミット済みのページが古いと、`wpg-cli` のテスト `generated_docs_are_up_to_date` が失敗します。`just docs-gen --check` は、ファイルを書き換えずに古いファイルだけを報告します。

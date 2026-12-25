@@ -11,12 +11,11 @@ specification in [`docs/spec/`](docs/spec/README.md) (Japanese).
 2. Run `./scripts/setup.sh --just` (Windows: `.\scripts\setup.ps1 -Just`).
 3. Run `just release && ./target/release/wpg serve`, then open <http://127.0.0.1:8080>.
 
-The setup script installs the toolchain pinned in `rust-toolchain.toml`, the WASM target, trunk at the version
-pinned in `scripts/versions.env`, `just` and, on Windows, the Npcap SDK. The script then lists the system packages
+The setup script installs the pinned toolchain, the WASM target, trunk and `just`, then lists the system packages
 you have to install yourself.
 
-Optional tools: `cargo install cargo-watch cargo-deny cargo-audit mdbook --locked` (for `just run`, `just deny`,
-`just audit` and `just docs`).
+Optional tools for `just run`, `just deny`, `just audit` and `just docs`:
+`cargo install cargo-watch cargo-deny cargo-audit mdbook --locked`.
 
 ## Common tasks
 
@@ -24,26 +23,16 @@ Use `just check` while you work and run `just ci` before you open a PR. `just --
 
 | Recipe | What it does |
 |---|---|
-| `just setup` | Install the build tools |
-| `just build` / `just release` | Build the frontend (trunk), then the `wpg` binary (debug / optimised) |
-| `just run` | Dev server with hot reload (`trunk serve` + `cargo watch`) |
-| `just check` | Fast check while working: formatting, WASM build, clippy on the default members, core crate tests |
+| `just build` / `just release` | Build the frontend, then the `wpg` binary (debug / optimised) |
+| `just run` | Dev server with hot reload |
+| `just check` | Fast check: formatting, WASM build, clippy and the core crate tests |
 | `just ci` | Everything a PR must pass: `fmt-check`, `lint`, `check-wasm` and `test` |
-| `just test` | `cargo test --workspace --no-fail-fast` |
-| `just e2e` | Playwright tests of the web UI against a real `wpg serve` ([e2e/README.md](e2e/README.md)) |
-| `just fmt` / `just fmt-check` | Format / check formatting |
-| `just lint` | `cargo clippy --workspace --all-targets -- -D warnings` |
-| `just check-wasm` | Check that `wpg-core`, `wpg-protocols` and `wpg-i18n` build for `wasm32-unknown-unknown` |
-| `just golden-update` | Regenerate `tests/golden/*.hex` and `*.pcap` (review the diff before committing) |
-| `just tshark` | Cross-check the golden pcaps with Wireshark (needs tshark) |
-| `just audit` / `just deny` | `cargo audit` / `cargo deny check` |
+| `just e2e` | Playwright tests of the web UI ([e2e/README.md](e2e/README.md)) |
+| `just golden-update` | Regenerate `tests/golden/` (review the diff before committing) |
 | `just docs-gen` | Regenerate the reference chapters of the docs from the code |
-| `just docs` | Build the mdBook docs |
-| `just clean` | Remove build artefacts |
 
-The recipes work on Linux, macOS and Windows. On Windows they run in PowerShell and call the `scripts\*.ps1`
-counterparts. CI runs the same checks on all three, plus `cargo deny`, `cargo audit` and the setup and build
-scripts.
+The recipes work on Linux, macOS and Windows. CI runs the same checks on all three, plus `cargo deny` and
+`cargo audit`.
 
 ## Commits and pull requests
 

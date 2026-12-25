@@ -2,11 +2,11 @@
 
 ## Versioning
 
-The workspace has one version: `[workspace.package] version` in `Cargo.toml`. Each crate uses `version.workspace = true`. Versions follow [Semantic Versioning](https://semver.org/). Breaking changes are possible until v1.0.
+The workspace has one version: `[workspace.package] version` in `Cargo.toml`. Versions follow [Semantic Versioning](https://semver.org/). Breaking changes are possible until v1.0.
 
 ## Release gates
 
-Before you tag, all of the following must pass: the usual pre-push checks, plus the protocol and security checks.
+Before you tag, all of the following must pass.
 
 ```sh
 # Pre-push checks (just ci)
@@ -53,13 +53,7 @@ The workflow also builds and tests the archives without publishing anything, and
 
 ## Binary distribution
 
-`.github/workflows/release.yml` builds the releases in three stages:
-
-1. Each target is built on its own runner by `scripts/release.sh` and checked by `scripts/smoke-archive.sh`.
-2. Further jobs test the archives on their operating system (see [What CI checks](#what-ci-checks)).
-3. Once every other job has passed, a final job publishes a GitHub Release with all archives and a `SHA256SUMS` file.
-
-The workflow pins the trunk version, so re-running a tag builds the same web UI.
+`.github/workflows/release.yml` builds each target on its own runner with `scripts/release.sh`, tests the archives ([What CI checks](#what-ci-checks)) and, once every job has passed, publishes a GitHub Release with all archives and a `SHA256SUMS` file. The workflow pins the trunk version, so re-running a tag builds the same web UI.
 
 ### Targets
 
@@ -73,8 +67,8 @@ The workflow pins the trunk version, so re-running a tag builds the same web UI.
 Each archive holds `wpg` or `wpg.exe` with the web UI embedded, `README.md`, `README.ja.md`, `CHANGELOG.md`, both licences, `templates/` and `packaging/` (systemd, launchd and Windows service samples).
 
 - **`pcap` feature.** macOS and Windows can only send through libpcap or Npcap, so those binaries are built with `pcap`.
-- **Npcap SDK.** For Windows, `release.sh` downloads the Npcap SDK to link `wpcap.lib`. The script pins the SDK version and SHA-256 and caches the download under `target/`. The SDK is not shipped.
-- **Starting without Npcap.** `wpg.exe` delay-loads `wpcap.dll` (`crates/wpg-cli/build.rs`). On a machine without Npcap, `wpg.exe` still starts and `wpg doctor` still runs.
+- **Npcap SDK.** For Windows, `release.sh` downloads the Npcap SDK (version and SHA-256 pinned in the script) to link `wpcap.lib`. The SDK is not shipped.
+- **Starting without Npcap.** `wpg.exe` delay-loads `wpcap.dll` (`crates/wpg-cli/build.rs`), so `wpg.exe` starts and `wpg doctor` runs on a machine without Npcap.
 - **Signing.** The binaries are **not signed or notarised** (see [Signing](#signing)).
 
 ### What CI checks
@@ -107,16 +101,14 @@ scripts/release.sh --checksums dist                   # SHA256SUMS of everything
 
 The roadmap planned cargo-dist. The pipeline uses a small script instead, for two reasons:
 
-- Trunk must build the frontend before `cargo build`, because `rust-embed` embeds the UI in the binary.
+- Trunk must build the frontend before `cargo build`, because the UI is embedded in the binary.
 - The archives carry templates and service files beside the binary.
 
-cargo-dist can do both through custom build-setup steps and `include`. However, the workflow that cargo-dist generates has to be regenerated at every cargo-dist upgrade, while `release.sh` is the same script locally and in CI.
-
-The pipeline produces no installers (shell, PowerShell, Homebrew or MSI). Revisit cargo-dist if installers are wanted.
+cargo-dist can do both, but its generated workflow has to be regenerated at every cargo-dist upgrade. `release.sh` is the same script locally and in CI. Revisit cargo-dist if installers (shell, PowerShell, Homebrew or MSI) are wanted.
 
 ### Signing
 
-The binaries are not signed yet. Signing and notarisation need an Apple Developer ID and a code-signing certificate, and the project has neither. Until then:
+The binaries are not signed: the project has no Apple Developer ID or code-signing certificate. Until then:
 
 - macOS users have to remove the quarantine attribute ([Install on macOS](../getting-started/install-macos.md)).
 - Windows SmartScreen may warn about an unknown publisher ([Install on Windows](../getting-started/install-windows.md)).
