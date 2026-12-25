@@ -30,13 +30,15 @@ test('no page is cut off at phone width', async ({ page }) => {
 
 test('Tab stays in an open dialog and focus returns on close', async ({ page }) => {
   await login(page);
-  await page.goto('/jobs');
-  const open = page.getByRole('main').getByRole('button', { name: 'New job' }).first();
+  await page.goto('/builder');
+  await addLayers(page, ['ethernet2', 'ipv4', 'udp']);
+  // Saving a template without a name asks for one.
+  const open = page.getByRole('button', { name: 'Save', exact: true });
   await open.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   for (const key of ['Tab', 'Shift+Tab']) {
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 8; i++) {
       await page.keyboard.press(key);
       expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     }

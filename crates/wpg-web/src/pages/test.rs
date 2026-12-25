@@ -246,7 +246,7 @@ pub(crate) fn mean_latency_ns(rows: &[Row]) -> Option<i64> {
         sum += v.latency_avg_ns as f64 * v.received as f64;
         n += v.received;
     }
-    (n > 0).then(|| (sum / n as f64) as i64)
+    (n > 0).then_some((sum / n as f64) as i64)
 }
 
 /// The newer of a fetched and a pushed state: a pushed state never takes a
