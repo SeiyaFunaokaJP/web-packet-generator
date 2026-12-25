@@ -27,6 +27,9 @@ pub(crate) fn TargetField(
     #[prop(optional)] password: bool,
     #[prop(optional)] placeholder: &'static str,
     #[prop(optional)] numeric: bool,
+    /// Runs when Enter is pressed in the field.
+    #[prop(optional_no_strip)]
+    on_enter: Option<Callback<()>>,
 ) -> impl IntoView {
     view! {
         <div>
@@ -41,6 +44,12 @@ pub(crate) fn TargetField(
                 placeholder=placeholder
                 prop:value=move || value.get()
                 on:input=move |ev| on_input.run(event_target_value(&ev))
+                on:keydown=move |ev| {
+                    if let (Some(cb), "Enter") = (on_enter, ev.key().as_str()) {
+                        ev.prevent_default();
+                        cb.run(());
+                    }
+                }
             />
         </div>
     }
@@ -71,9 +80,10 @@ pub(crate) fn TargetSelect(
     }
 }
 
-/// The target fieldset.
+/// The target fieldset. `on_enter` runs when Enter is pressed in a target
+/// field (the operations tab sends a Get).
 #[component]
-pub(crate) fn TargetForm() -> impl IntoView {
+pub(crate) fn TargetForm(#[prop(optional, into)] on_enter: Option<Callback<()>>) -> impl IntoView {
     let i18n = use_i18n();
     let ctx = use_snmp();
     let t = ctx.target;
@@ -103,7 +113,7 @@ pub(crate) fn TargetForm() -> impl IntoView {
     let (retries, set_retries) = field!(retries);
 
     let v3 = move || version.get() == "v3";
-    let save = move |_| {
+    let save = move || {
         let name = profile_name.get_untracked();
         if name.trim().is_empty() {
             return;
@@ -150,11 +160,24 @@ pub(crate) fn TargetForm() -> impl IntoView {
                     <input
                         id="snmp-profile-name"
                         class=INPUT
+                        autocomplete="off"
+                        aria-describedby="snmp-profile-note"
                         prop:value=move || profile_name.get()
                         on:input=move |ev| profile_name.set(event_target_value(&ev))
+                        on:keydown=move |ev| {
+                            if ev.key() == "Enter" {
+                                ev.prevent_default();
+                                save();
+                            }
+                        }
                     />
                 </div>
-                <button type="button" class=BTN on:click=save title=tr("ui-snmp-profile-save-hint")>
+                <button
+                    type="button"
+                    class=BTN
+                    disabled=move || profile_name.with(|n| n.trim().is_empty())
+                    on:click=move |_| save()
+                >
                     <Icon name=IconName::Check class="h-4 w-4" />
                     {tr("ui-snmp-profile-save")}
                 </button>
@@ -169,35 +192,36 @@ pub(crate) fn TargetForm() -> impl IntoView {
                     <Icon name=IconName::Trash class="h-4 w-4" />
                 </button>
             </div>
-            <p class="text-xs text-slate-500">{tr("ui-snmp-profile-note")}</p>
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <p id="snmp-profile-note" class="text-xs text-slate-500 dark:text-slate-400">{tr("ui-snmp-profile-note")}</p>
+            // Address and credentials first, the rarely changed timing last.
+            <div class="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2 lg:grid-cols-6 dark:border-slate-800">
                 <div class="sm:col-span-2">
-                    <TargetField id="snmp-host" label="ui-snmp-host" value=host on_input=set_host placeholder="192.0.2.1" />
+                    <TargetField id="snmp-host" label="ui-snmp-host" value=host on_input=set_host placeholder="192.0.2.1" on_enter=on_enter />
                 </div>
-                <TargetField id="snmp-port" label="ui-snmp-port" value=port on_input=set_port placeholder="161" numeric=true />
+                <TargetField id="snmp-port" label="ui-snmp-port" value=port on_input=set_port placeholder="161" numeric=true on_enter=on_enter />
                 <TargetSelect id="snmp-version" label="ui-snmp-version" options=&["v1", "v2c", "v3"] value=version on_change=set_version />
-                <TargetField id="snmp-timeout" label="ui-snmp-timeout" value=timeout_ms on_input=set_timeout_ms numeric=true />
-                <TargetField id="snmp-retries" label="ui-snmp-retries" value=retries on_input=set_retries numeric=true />
                 <Show when=move || !v3()>
                     <div class="sm:col-span-2">
-                        <TargetField id="snmp-community" label="ui-snmp-community" value=community on_input=set_community password=true />
+                        <TargetField id="snmp-community" label="ui-snmp-community" value=community on_input=set_community password=true on_enter=on_enter />
                     </div>
                 </Show>
                 <Show when=v3>
-                    <TargetField id="snmp-user" label="ui-snmp-user" value=user on_input=set_user />
+                    <TargetField id="snmp-user" label="ui-snmp-user" value=user on_input=set_user on_enter=on_enter />
                     <TargetSelect id="snmp-level" label="ui-snmp-level" options=&LEVELS value=level on_change=set_level />
                     <Show when=move || level.get() != "noAuthNoPriv">
                         <TargetSelect id="snmp-auth-proto" label="ui-snmp-auth-protocol" options=&AUTH_PROTOCOLS value=auth_protocol on_change=set_auth_protocol />
-                        <TargetField id="snmp-auth-pass" label="ui-snmp-auth-password" value=auth_password on_input=set_auth_password password=true />
+                        <TargetField id="snmp-auth-pass" label="ui-snmp-auth-password" value=auth_password on_input=set_auth_password password=true on_enter=on_enter />
                     </Show>
                     <Show when=move || level.get() == "authPriv">
                         <TargetSelect id="snmp-priv-proto" label="ui-snmp-priv-protocol" options=&PRIV_PROTOCOLS value=priv_protocol on_change=set_priv_protocol />
-                        <TargetField id="snmp-priv-pass" label="ui-snmp-priv-password" value=priv_password on_input=set_priv_password password=true />
+                        <TargetField id="snmp-priv-pass" label="ui-snmp-priv-password" value=priv_password on_input=set_priv_password password=true on_enter=on_enter />
                     </Show>
-                    <TargetField id="snmp-context" label="ui-snmp-context" value=context_name on_input=set_context_name />
+                    <TargetField id="snmp-context" label="ui-snmp-context" value=context_name on_input=set_context_name on_enter=on_enter />
                 </Show>
+                <TargetField id="snmp-timeout" label="ui-snmp-timeout" value=timeout_ms on_input=set_timeout_ms numeric=true on_enter=on_enter />
+                <TargetField id="snmp-retries" label="ui-snmp-retries" value=retries on_input=set_retries numeric=true on_enter=on_enter />
             </div>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
                 {move || i18n.t(if v3() { "ui-snmp-v3-note" } else { "ui-snmp-community-note" })}
             </p>
         </fieldset>

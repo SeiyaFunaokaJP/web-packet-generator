@@ -14,13 +14,21 @@
 
 # Tutorials
 
-- [Tutorial: ARP sweep](tutorials/arp-sweep.md)
-- [Tutorial: VLAN-tagged TCP SYN flood](tutorials/vlan-syn-flood.md)
-- [Tutorial: IPv6 and Neighbor Discovery](tutorials/ipv6-ndp.md)
-- [Tutorial: Load and rate control](tutorials/rate-control.md)
-- [Tutorial: pcap to template replay](tutorials/pcap-replay.md)
-- [Tutorial: Load-testing a DHCP server](tutorials/dhcp-load.md)
-- [Tutorial: Bringing up an IS-IS adjacency with Hellos](tutorials/isis-adjacency.md)
+- [ARP sweep](tutorials/arp-sweep.md)
+- [VLAN-tagged TCP SYN flood](tutorials/vlan-syn-flood.md)
+- [IPv6 and Neighbor Discovery](tutorials/ipv6-ndp.md)
+- [Load and rate control](tutorials/rate-control.md)
+- [pcap to template replay](tutorials/pcap-replay.md)
+- [Load-testing a DHCP server](tutorials/dhcp-load.md)
+- [Bringing up an IS-IS adjacency with Hellos](tutorials/isis-adjacency.md)
+
+# Feature guides
+
+- [Traffic test](operations/traffic-test.md)
+- [Receive and verification](operations/rx-verify.md)
+- [Web terminal (SSH / Telnet)](operations/terminal.md)
+- [SNMP tool](operations/snmp.md)
+- [DHCP server](operations/dhcp.md)
 
 # Reference
 
@@ -248,11 +256,6 @@
 - [Interop checks](operations/interop.md)
 - [Performance tuning](operations/tuning.md)
 - [Authentication and TLS](operations/security.md)
-- [Web terminal (SSH / Telnet)](operations/terminal.md)
-- [Traffic test](operations/traffic-test.md)
-- [Receive and verification](operations/rx-verify.md)
-- [SNMP tool](operations/snmp.md)
-- [DHCP server](operations/dhcp.md)
 
 # Developer Guide
 
@@ -261,7 +264,7 @@
 - [Adding i18n strings](dev/add-i18n.md)
 - [Release process](dev/release.md)
 
-# FAQ / Troubleshooting
+# Troubleshooting
 
 - [FAQ and troubleshooting](faq/troubleshooting.md)
 

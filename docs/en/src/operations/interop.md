@@ -2,9 +2,9 @@
 
 Status: draft
 
-The templates in `templates/interop/` check that a peer router accepts packets built by wpg. wpg is a stateless sender (no TCP sessions, no database synchronization), so each scenario checks one state change you can observe on the peer.
+The templates in `templates/interop/` check that a peer router accepts packets built by wpg. wpg is a stateless sender: it opens no TCP sessions and synchronizes no databases. Each scenario therefore checks one state change that you can observe on the peer.
 
-> **Verification status**: the seven scenarios below were checked against **FRR 8.4.4** with `scripts/interop/frr-netns.sh` (network namespace + veth, afpacket backend) on 2026-10-12, all PASS. The IOS-XR / Junos configuration examples and show commands come from general knowledge and have **not been checked on real devices or CML2 yet**. Please report differences in an issue.
+> **Verification status**: all seven scenarios passed against **FRR 8.4.4** on 2026-10-12. The check used `scripts/interop/frr-netns.sh`. The IOS-XR and Junos configuration examples and show commands come from general knowledge. They have **not been checked on real devices or on CML2 yet**. Please report differences in an issue.
 
 ## Scenarios
 
@@ -18,9 +18,22 @@ The templates in `templates/interop/` check that a peer router accepts packets b
 | `ldp-link-hello` | LDP link Hellos (224.0.0.2, 15 s hold time), every 5 s | A `Link` entry in LDP discovery (no TCP session) |
 | `bfd-session-up` | BFD control packets in state Down, then in state Up with the peer's discriminator, every 300 ms | BFD session `Up`; Down one detection time (about 0.9 s) after wpg stops |
 
-By default wpg is `10.99.0.1` and the peer `10.99.0.2/24`; change them with `--var` (see each template's `variables`). Passing `--var src_mac=<MAC of the sending interface>` makes the peer's tables easier to read.
+### Template variables
 
-BFD takes two steps: send a few packets with `--var state=down` so the peer moves to `Init`, read the peer's local discriminator, then keep sending state Up with `--var peer_discriminator=<value>`.
+- By default wpg is `10.99.0.1` and the peer is `10.99.0.2/24`. Change the addresses with `--var`. Each template lists its variables under `variables`.
+- Pass `--var src_mac=<MAC of the sending interface>` to make the peer's tables easier to read.
+- IS-IS and BFD need `--var peer_mac=<MAC of the peer's interface>`.
+
+### BFD takes two steps
+
+```sh
+# 1. State Down: the peer moves to Init
+wpg send templates/interop/bfd-session-up.wpg.yaml -i ens3 --backend afpacket \
+  --var peer_mac=<peer MAC> --var state=down --count 2
+# 2. State Up, with the peer's local discriminator: keep sending
+wpg send templates/interop/bfd-session-up.wpg.yaml -i ens3 --backend afpacket \
+  --var peer_mac=<peer MAC> --var peer_discriminator=<value>
+```
 
 ## All checks against FRR on one Linux host
 
@@ -30,7 +43,9 @@ cargo build -p wpg-cli
 sudo scripts/interop/frr-netns.sh   # runs every scenario and prints PASS / FAIL
 ```
 
-The script creates the namespace `wpgfrr`, starts the FRR daemons (zebra, ospfd, ripd, isisd, vrrpd, pimd, ldpd, bfdd) directly behind a veth pair (`wpg0` ⇔ `frr0`), sends each template with `wpg send --backend afpacket` and checks the `vtysh` output. It cleans up on exit; with `--keep` the lab stays up and `sudo ip netns exec wpgfrr vtysh -N wpg` opens a shell in it (`--down` removes it).
+The script needs Linux and root. It starts the FRR daemons in the namespace `wpgfrr` behind a veth pair (`wpg0` ⇔ `frr0`), sends each template with `wpg send --backend afpacket` and checks the `vtysh` output. The exit status is 0 when every check passes.
+
+The script removes the lab on exit. With `--keep` the lab stays up, and `sudo ip netns exec wpgfrr vtysh -N wpg` opens the FRR shell. `--down` removes the lab.
 
 Example output:
 
@@ -44,7 +59,7 @@ PASS  LDP link discovery
 PASS  BFD session Up
 ```
 
-The FRR configuration applied by the script is below. FRR's VRRP needs a macvlan `vrrp4-2-5` carrying the virtual MAC `00:00:5e:00:01:05`, which the script creates.
+The script applies the FRR configuration below. FRR's VRRP needs a macvlan interface named `vrrp4-2-5` with the virtual MAC `00:00:5e:00:01:05`. The script creates that interface.
 
 ```text
 router ospf
@@ -75,9 +90,10 @@ bfd
 
 ## On CML2 or real devices
 
-1. Connect the sending interface of the Ubuntu node running wpg and the router's interface to the same segment (prepare the node as in [CML2 notes](cml2.md) first).
-2. Apply the configuration below to the router (adjust interface names).
-3. For each scenario run `wpg send templates/interop/<name>.wpg.yaml -i <iface> --backend afpacket --var src_mac=<MAC> ...` and look at the state with the show commands. IS-IS needs `--var peer_mac=<router MAC>`; BFD needs the two steps above.
+1. Prepare the Ubuntu node that runs wpg as described in [CML2 notes](cml2.md).
+2. Connect the node's sending interface and the router's interface to the same segment.
+3. Apply the configuration below to the router. Adjust the interface names.
+4. For each scenario, run `wpg send templates/interop/<name>.wpg.yaml -i <iface> --backend afpacket --var src_mac=<MAC>` and check the state with the show commands. IS-IS also needs `--var peer_mac=<router MAC>`. BFD needs the [two steps](#bfd-takes-two-steps) above.
 
 ### Show commands
 
@@ -148,7 +164,7 @@ set routing-options static route 192.0.2.0/24 next-hop 10.99.0.1 bfd-liveness-de
 
 ## Limitations / out of scope
 
-- **No stateful procedures** (a non-goal): OSPF never reaches Full (wpg stays a priority-0 DROther), there are no LDP / BGP TCP sessions, no IS-IS LSP flooding and no automatic BFD state machine. BGP needs TCP and is not covered.
-- RIP routes time out 180 s after the last Response; keep sending to keep them.
-- IPv6 scenarios (OSPFv3, RIPng, MLD, VRRPv3 for IPv6) are not included because IPv6 was disabled in the environment used for verification.
-- The source MAC of the VRRP template is the virtual MAC `00:00:5e:00:01:<VRID>`; change `src` together with the VRID.
+- **No stateful procedures.** OSPF never reaches Full, because wpg stays a DROther with priority 0. LDP sessions and BGP need TCP and are not covered. There is no IS-IS LSP flooding and no automatic BFD state machine.
+- RIP routes time out 180 s after the last Response. Keep sending to keep the routes.
+- The IPv6 scenarios (OSPFv3, RIPng, MLD, VRRPv3 for IPv6) are not included. IPv6 was disabled in the environment used for verification.
+- The source MAC of the VRRP template is the virtual MAC `00:00:5e:00:01:<VRID>`. When you change the VRID, change `src` to match.

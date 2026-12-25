@@ -2,7 +2,7 @@
 
 # API リファレンス
 
-wpg-server は `/api` 以下で REST (JSON) API を提供し、リアルタイム統計・ジョブの状態変化・ログを WebSocket (`GET /api/ws`) で配信します。このページはサーバの OpenAPI ドキュメント (utoipa) から自動生成しています。起動中のサーバは同じドキュメントを `/api/openapi.json` で、Swagger UI を `/api/docs/` で提供し、写しを [`docs/schema/openapi.json`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/docs/schema/openapi.json) に置いています。`POST /api/auth/login` (初回は `POST /api/auth/setup`) でログインすると、以降は `wpg_session` クッキーで認証されます。POST / PUT / DELETE では `GET /api/auth/status` の CSRF トークンを `X-CSRF-Token` ヘッダでも送ってください。エラーは JSON オブジェクト `error` で、`code`、`message` (`Accept-Language` の言語)、`details` を持ちます。以下のエンドポイントとスキーマの説明はコード由来 (英語) です。
+wpg-server は `/api` 以下で REST (JSON) API を提供し、リアルタイム統計・ジョブの状態変化・ログを WebSocket (`GET /api/ws`) で配信します。このページはサーバーの OpenAPI ドキュメント (utoipa) から自動生成しています。起動中のサーバーは同じドキュメントを `/api/openapi.json` で、Swagger UI を `/api/docs/` で提供し、写しを [`docs/schema/openapi.json`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/docs/schema/openapi.json) に置いています。`POST /api/auth/login` (初回は `POST /api/auth/setup`) でログインすると、以降は `wpg_session` クッキーで認証されます。POST / PUT / DELETE では `GET /api/auth/status` の CSRF トークンを `X-CSRF-Token` ヘッダでも送ってください。エラーは JSON オブジェクト `error` で、`code`、`message` (`Accept-Language` の言語)、`details` を持ちます。以下のエンドポイントとスキーマの説明はコード由来 (英語) です。
 
 ## エンドポイント
 
@@ -210,7 +210,7 @@ Revokes (deletes) a token; requests with it fail from now on.
 
 ### `system`
 
-ヘルスチェック、バージョン、インタフェース、自己診断、送出バックエンド。
+ヘルスチェック、バージョン、インタフェース、自己診断、送信バックエンド。
 
 <a id="op-get-api-health"></a>
 
@@ -570,7 +570,7 @@ Sets (or, without a body, toggles) the favourite flag.
 
 ### `jobs`
 
-送出ジョブと統計。
+送信ジョブと統計。
 
 <a id="op-get-api-jobs"></a>
 

@@ -4,7 +4,7 @@
 
 - **レイヤ**: L4 (トランスポート)
 - **ヘッダ**: 8 オクテット (固定長)
-- **補足**: [MACsec / GTPv2-C / Diameter / SIP / RTP (P2)](../../protocols/mobile-voip.md), [ユーザ定義プロトコル (protocols.d)](../../protocols/user-defined.md)
+- **補足**: [MACsec / GTPv2-C / Diameter / SIP / RTP (P2)](../../protocols/mobile-voip.md), [ユーザー定義プロトコル (protocols.d)](../../protocols/user-defined.md)
 
 ## 下位レイヤからの到達
 
@@ -25,7 +25,7 @@
 | `src_port` | `uint(16)` | `49152` |   | 送信元ポート。 |
 | `dst_port` | `uint(16)` | `9` |   | 宛先ポート。Auto のとき次レイヤを選択する (53 = DNS、67 / 68 = DHCP、4789 = VXLAN など)。 |
 | `length` | `uint(16)` |   | ヘッダとペイロードの長さ (オクテット単位) | ヘッダとペイロードの長さ (バイト、Auto)。 |
-| `checksum` | `uint(16)` |   | ヘッダとそれ以降すべてに対する疑似ヘッダ付きインターネットチェックサム; 計算結果の 0 は全ビット 1 で送出 | IPv4 / IPv6 擬似ヘッダを含むインターネットチェックサム (Auto。0 は 0xffff になる)。 |
+| `checksum` | `uint(16)` |   | ヘッダとそれ以降すべてに対する疑似ヘッダ付きインターネットチェックサム; 計算結果の 0 は全ビット 1 で送信 | IPv4 / IPv6 擬似ヘッダを含むインターネットチェックサム (Auto。0 は 0xffff になる)。 |
 
 ## 次レイヤ
 

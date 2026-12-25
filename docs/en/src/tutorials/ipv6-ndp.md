@@ -6,7 +6,7 @@ Time: about 25 minutes. Privileges: none until Step 6.
 
 ## What you will build
 
-The four kinds of Neighbor Discovery messages that make IPv6 work on a link, then a sweep of Neighbor Solicitations:
+The five Neighbor Discovery messages that make IPv6 work on a link, then a Neighbor Solicitation sweep and a Router Advertisement flood:
 
 | Template | Message |
 |---|---|

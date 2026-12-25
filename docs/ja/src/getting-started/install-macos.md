@@ -1,20 +1,22 @@
 # macOS へのインストール
 
-対応: macOS 12 以降。リリースバイナリはまだ公開していないため、ソースからビルドします。成果物は Web UI を組み込んだ単一の `wpg` 実行ファイルです。macOS は libpcap を標準で持つので、追加のライブラリは不要です。macOS で送信できるのは libpcap バックエンド (`pcap` feature) だけなので、`scripts/build.sh` (と `just release`) は macOS では自動でこれを組み込みます (`--no-pcap` で外せます)。リリースアーカイブにも含まれます。
+対応環境: macOS 12 以降。リリースバイナリはまだ公開していないため、ソースからビルドします。ビルドすると、Web UI を組み込んだ単一の実行ファイル `wpg` ができます。
+
+macOS では、wpg は OS 標準の libpcap を使って送信します。ライブラリの追加は不要です。
 
 ## 1. 前提ソフトウェアを入れる
 
 ```sh
 xcode-select --install                     # コンパイラとリンカ
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-brew install wireshark                     # 任意: tshark と ChmodBPF (下記)
+brew install wireshark                     # 任意: tshark と ChmodBPF (手順 4)
 
 git clone https://github.com/SeiyaFunaokaJP/web-packet-generator.git
 cd web-packet-generator
 ./scripts/setup.sh                         # --just を付けるとタスクランナー just も入れる
 ```
 
-`scripts/setup.sh` は `rust-toolchain.toml` で固定した Rust ツールチェーンと WASM ターゲット、`scripts/versions.env` で固定したバージョンのビルド済み `trunk` を入れます。
+`scripts/setup.sh` は、バージョンを固定した Rust ツールチェーンと WASM ターゲット、ビルド済みの `trunk` (Web UI のバンドラ) を入れます。バージョンは `rust-toolchain.toml` と `scripts/versions.env` で固定しています。
 
 ## 2. ビルドする
 
@@ -24,7 +26,9 @@ cd web-packet-generator
 
 最後に `==> done: target/release/wpg` と表示されます。
 
-## 3. 権限なしで試す
+macOS では、スクリプトは libpcap バックエンド (`pcap` feature) を必ず組み込みます。このバックエンドがないと wpg は送信できません。`--no-pcap` を付けると、バックエンドを組み込みません。
+
+## 3. 権限なしでビルド結果を確認する
 
 ```sh
 ./target/release/wpg doctor
@@ -34,30 +38,39 @@ cd web-packet-generator
 
 ## 4. 送信を許可する
 
-送信は `/dev/bpf*` を通ります。`sudo` で wpg を実行するか、デバイスをアクセス可能にします。Wireshark を ChmodBPF ヘルパー付きでインストールすると、`access_bpf` グループのメンバーに対してそれが行われます。お使いのマシンに合った案内は `wpg doctor` が表示します。[権限設定](permissions.md) を参照してください。
+wpg は `/dev/bpf*` を通して送信します。次のどちらかを行います。
 
-## 5. サーバを起動する
+- `sudo` を付けて wpg を実行する。
+- デバイスにアクセスできるようにする。Wireshark の ChmodBPF ヘルパーを入れると、`access_bpf` グループのメンバーがアクセスできるようになります。
+
+お使いのマシンに合った対処方法は `wpg doctor` が表示します。[権限設定](permissions.md) を参照してください。
+
+## 5. サーバーを起動する
 
 ```sh
 ./target/release/wpg serve
 ```
 
-既定では `127.0.0.1:8080` で待ち受け、`./templates` のテンプレートを読み込みます。ブラウザで <http://127.0.0.1:8080> を開き、[初回ログイン](first-login.md) に進んでください。
+wpg は `127.0.0.1:8080` で待ち受け、`./templates` のテンプレートを読み込みます。<http://127.0.0.1:8080> を開き、[初回ログイン](first-login.md) に進んでください。
 
-## 最初のフレームを送る
+## 6. 最初のフレームを送る
 
 ```sh
 ./target/release/wpg ifaces
 sudo ./target/release/wpg send templates/examples/arp-sweep.wpg.yaml -i en0 --rate 1000pps
 ```
 
-送信してよいのは、自分が所有する、または試験を許可されたネットワークだけです。続けて [ARP スイープのチュートリアル](../tutorials/arp-sweep.md) に進んでください。
+`en0` は、`wpg ifaces` に表示された検証用インタフェースに置き換えてください。送信は、自分が所有するか、試験を許可されたネットワークでだけ行ってください。
 
-## リリースバイナリ: Gatekeeper と quarantine
+続けて [ARP スイープのチュートリアル](../tutorials/arp-sweep.md) に進んでください。
 
-リリースアーカイブ (Apple シリコン用の `wpg-<version>-aarch64-apple-darwin.tar.gz`、Intel 用の `...-x86_64-apple-darwin.tar.gz`) は**署名も公証もしていません**。ブラウザでダウンロードしたファイルには `com.apple.quarantine` 属性が付き、Gatekeeper が実行を拒否します (「Apple は悪質なソフトウェアかどうかを確認できないため、“wpg” を開けません」や「壊れているため開けません」と表示されます)。上の手順でソースからビルドすれば、この問題は起きません。
+## リリースアーカイブを Gatekeeper に許可させる
 
-まずダウンロードしたファイルを確認し、展開したファイルから属性を外します。
+リリースアーカイブは署名も公証もしていません。Apple シリコン用は `wpg-<version>-aarch64-apple-darwin.tar.gz`、Intel 用は `wpg-<version>-x86_64-apple-darwin.tar.gz` で、どちらも libpcap バックエンドを含みます。
+
+ブラウザでダウンロードしたファイルには `com.apple.quarantine` 属性が付きます。Gatekeeper はこのファイルの実行を拒否し、「Apple は悪質なソフトウェアかどうかを確認できないため、“wpg” を開けません」または「壊れているため開けません」と表示します。ソースからビルドした場合は影響を受けません。
+
+ダウンロードしたファイルを検証してから、展開したファイルの属性を外します。
 
 ```sh
 shasum -a 256 -c wpg-0.2.0-aarch64-apple-darwin.tar.gz.sha256   # または SHA256SUMS と比べる
@@ -68,8 +81,11 @@ xattr -dr com.apple.quarantine wpg-0.2.0-aarch64-apple-darwin
 
 別の方法:
 
-- ブラウザではなく `curl -LO` でダウンロードします。`curl` は quarantine 属性を付けません。
-- 一度実行してから、**システム設定 → プライバシーとセキュリティ** で許可します (「このまま開く」)。次の起動時にもう一度確認され、以後は記憶されます。
-- Finder の近道 (Control キーを押しながらクリック → 開く) は macOS 15 で廃止され、コマンドラインツールにはもともと使えません。`xattr` かシステム設定を使ってください。
+- ブラウザではなく `curl -LO` でダウンロードする。`curl` は quarantine 属性を付けません。
+- wpg を一度実行してから、**システム設定 → プライバシーとセキュリティ** で **このまま開く** を選ぶ。次の起動時にもう一度だけ確認されます。
 
-Gatekeeper 全体を無効にする (`spctl --master-disable`) ことはしないでください。新しくダウンロードしたファイルにはそのたびに属性が付くので、アップグレードのたびに外し直してください。起動時に wpg を動かす方法は [サービスとして動かす](../operations/services.md) を参照してください。
+Finder の「Control キーを押しながらクリック → 開く」は、コマンドラインツールには使えません。この操作は macOS 15 で廃止されました。
+
+Gatekeeper 全体を無効にしないでください (`spctl --master-disable`)。ダウンロードするたびに属性が付くため、アップグレードのたびに属性を外してください。
+
+起動時に wpg を動かす方法は [サービスとして動かす](../operations/services.md) を参照してください。

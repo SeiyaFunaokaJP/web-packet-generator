@@ -1,6 +1,8 @@
 # Linux へのインストール
 
-対応: Ubuntu 20.04 以降 (glibc 2.31) と同等のディストリビューション。リリースバイナリはまだ公開していないため、ソースからビルドします。成果物は Web UI を組み込んだ単一の `wpg` 実行ファイルです。
+対応環境: Ubuntu 20.04 以降 (glibc 2.31) と同等のディストリビューション。リリースバイナリはまだ公開していないため、ソースからビルドします。ビルドすると、Web UI を組み込んだ単一の実行ファイル `wpg` ができます。
+
+検証ホストにサービスとして入れる場合は、[`scripts/deploy.sh`](../operations/deploy.md) を使ってください。
 
 ## 1. 前提ソフトウェアを入れる
 
@@ -14,9 +16,14 @@ cd web-packet-generator
 ./scripts/setup.sh          # --just を付けるとタスクランナー just も入れる
 ```
 
-`scripts/setup.sh` は `rust-toolchain.toml` で固定した Rust ツールチェーンと Web UI 用の WASM ターゲット、`scripts/versions.env` で固定したバージョンのビルド済み `trunk` (Web UI のバンドラ) を入れ、最後に次に実行するコマンドを表示します。
+`scripts/setup.sh` は、バージョンを固定した Rust ツールチェーンと WASM ターゲット、ビルド済みの `trunk` (Web UI のバンドラ) を入れます。バージョンは `rust-toolchain.toml` と `scripts/versions.env` で固定しています。
 
-Linux は AF_PACKET で送信するので、追加のライブラリは不要です。任意の libpcap バックエンド (`--features pcap`) を使う場合だけ `sudo apt install libpcap-dev` が必要です。`tshark` (パッケージ名 `tshark`) は任意です。チュートリアルで生成したキャプチャの確認に使います。
+任意のパッケージ:
+
+| パッケージ | 用途 |
+|---|---|
+| `libpcap-dev` | libpcap バックエンド (`--features pcap`)。Linux は既定で AF_PACKET を使って送信するため、ライブラリの追加は不要です。 |
+| `tshark` | チュートリアルで生成したキャプチャの確認 |
 
 ## 2. ビルドする
 
@@ -24,11 +31,13 @@ Linux は AF_PACKET で送信するので、追加のライブラリは不要で
 ./scripts/build.sh --release        # または: just release
 ```
 
-スクリプトは `trunk` で Web UI を、続いて `cargo` で `wpg` バイナリをビルドして、`==> done: target/release/wpg` と表示します。オプションのバックエンドには `--features pcap`、`--features afxdp`、`--dpdk` を付けます。`trunk` が無い場合、バイナリはビルドされますが Web UI はスキップされます。
+スクリプトは `trunk` で Web UI をビルドし、続いて `cargo` で `wpg` バイナリをビルドします。最後に `==> done: target/release/wpg` と表示されます。
 
-## 3. 権限なしで試す
+オプションのバックエンドを加えるには、`--features pcap`、`--features afxdp`、`--dpdk` を付けます。`trunk` がない場合、スクリプトは Web UI なしでバイナリをビルドします。
 
-ファイルへの書き出しに特別な権限は不要なので、まず動作を確認できます。
+## 3. 権限なしでビルド結果を確認する
+
+ファイルへの書き出しに権限は不要です。
 
 ```sh
 ./target/release/wpg doctor
@@ -36,30 +45,36 @@ Linux は AF_PACKET で送信するので、追加のライブラリは不要で
 ./target/release/wpg render templates/examples/arp-sweep.wpg.yaml -o /tmp/arp.pcapng
 ```
 
-`wpg doctor` は送信に不足しているものを報告します ([権限設定](permissions.md))。次の手順を行うまでは `caps.raw_socket` が失敗して構いません。
+`wpg doctor` は、送信に不足しているものを報告します。次の手順を終えるまでは、`caps.raw_socket` が fail でも問題ありません。
 
-## 4. 生ソケット送信を許可する
+## 4. 送信を許可する
 
-root で実行するか、バイナリに一度だけ capability を付与します (ファイルを置き換えると失われます)。
+wpg を root で実行するか、バイナリに capability を付与します。
 
 ```sh
-sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg
+sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg
 ./target/release/wpg doctor
 ```
 
-## 5. サーバを起動する
+capability はファイルを置き換えると失われるため、ビルドのたびに `setcap` を実行し直してください。[権限設定](permissions.md) を参照してください。
+
+## 5. サーバーを起動する
 
 ```sh
-./target/release/wpg serve            # 開発用のホットリロードは: just run
+./target/release/wpg serve
 ```
 
-既定では `127.0.0.1:8080` で待ち受け、`./templates` のテンプレートを読み込みます。ブラウザで <http://127.0.0.1:8080> を開き、パスワードと最初の画面は次ページの [初回ログイン](first-login.md) を参照してください。別のマシンからアクセスするには、パスワードを設定したうえで `--bind 0.0.0.0:8080` (または `wpg config init` で作る `wpg.toml` の `bind`) を使います。[設定リファレンス](../reference/config.md) を参照してください。ラボのホストに常設するときは `scripts/deploy.sh` がバイナリのコピー、`setcap`、systemd ユニットの投入を行います。[CML2 での注意点](../operations/cml2.md) も参照してください。
+wpg は `127.0.0.1:8080` で待ち受け、`./templates` のテンプレートを読み込みます。<http://127.0.0.1:8080> を開き、[初回ログイン](first-login.md) に進んでください。
 
-## 最初のフレームを送る
+別のマシンからアクセスするには、パスワードを設定し、`--bind 0.0.0.0:8080` を付けて起動します。`wpg config init` で作成する `wpg.toml` の `bind` でも設定できます。[設定リファレンス](../reference/config.md) を参照してください。
+
+## 6. 最初のフレームを送る
 
 ```sh
 ./target/release/wpg ifaces
 ./target/release/wpg send templates/examples/arp-sweep.wpg.yaml -i eth1 --rate 1000pps
 ```
 
-送信してよいのは、自分が所有する、または試験を許可されたネットワークだけです。続けて [ARP スイープのチュートリアル](../tutorials/arp-sweep.md) に進んでください。
+`eth1` は、`wpg ifaces` に表示された検証用インタフェースに置き換えてください。送信は、自分が所有するか、試験を許可されたネットワークでだけ行ってください。
+
+続けて [ARP スイープのチュートリアル](../tutorials/arp-sweep.md) に進んでください。

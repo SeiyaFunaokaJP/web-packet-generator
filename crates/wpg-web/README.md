@@ -1,16 +1,17 @@
 # wpg-web
 
 The browser UI of wpg: **Leptos 0.8 (CSR) + Tailwind CSS v4**, compiled to
-`wasm32-unknown-unknown` with [Trunk](https://trunkrs.dev). The build output
-(`dist/`) is embedded into `wpg-server` with `rust-embed` and served at `/`
-(SPA fallback), so the released `wpg` binary needs no separate web server.
+`wasm32-unknown-unknown` with [Trunk](https://trunkrs.dev). `wpg-server` embeds
+the build output (`dist/`) with `rust-embed` and serves it at `/` with an SPA
+fallback, so the `wpg` binary needs no separate web server.
 
 ## Build
 
-```sh
-rustup target add wasm32-unknown-unknown
-cargo install trunk --locked            # 0.21+
+From the repository root, `./scripts/build.sh` (Windows: `.\scripts\build.ps1`)
+builds the UI and the binary. `./scripts/setup.sh` installs the WASM target and
+the pinned Trunk. To run the steps by hand:
 
+```sh
 cd crates/wpg-web
 trunk build --release                   # -> crates/wpg-web/dist (gitignored)
 cd ../.. && cargo build --release -p wpg-cli   # embeds dist/ into the binary
@@ -33,8 +34,8 @@ cd crates/wpg-web && trunk serve        # UI on :8081, /api and /api/ws proxied
 
 ### Tests and lints
 
-The crate also compiles natively: pure logic is unit tested on the host, browser
-calls are gated on `target_arch = "wasm32"`.
+The crate also compiles natively: pure logic is unit tested on the host, and
+browser calls are gated on `target_arch = "wasm32"`.
 
 ```sh
 cargo test -p wpg-web
@@ -45,8 +46,8 @@ Browser end-to-end tests (Playwright, against a real `wpg serve`) live in
 [`e2e/`](../../e2e/README.md): `just e2e`.
 
 `i18n::tests::ui_keys_exist` scans the sources for `"ui-…"` keys and fails when
-one is missing from `locales/{en,ja}/main.ftl` (and `wpg-i18n` checks that both
-locales have the same keys).
+one is missing from the locale files. `wpg-i18n` checks that every locale in
+`locales/*/main.ftl` has the same keys.
 
 ## Layout
 
@@ -59,8 +60,8 @@ locales have the same keys).
 | `src/auth.rs` | Session phase from `GET /api/auth/status`, redirects to `/setup` / `/login` |
 | `src/i18n.rs`, `src/prefs.rs`, `src/fmt.rs` | Fluent via `wpg-i18n`, theme / language in `localStorage`, `Intl` number / date formatting |
 | `src/components/` | Icons, buttons, modal / confirm / drawer, badges, toasts, logs panel |
-| `src/pages/` | Dashboard, jobs (list, form, detail drawer), templates, settings, login / setup, placeholders |
-| `src/builder/` | Packet builder — phase 2 (placeholder route; planned module layout in `mod.rs`) |
+| `src/pages/` | Dashboard, traffic test, jobs (list, form, detail drawer), templates, receive, SNMP tool, DHCP server, settings, login / setup |
+| `src/builder/` | Packet builder: protocol palette, layer stack with drag and drop, field editor, hex view, field tree, preview, out-of-spec checks |
 | `src/term/`, `src/pages/terminal.rs` | Web terminal (ADR-0011): xterm.js bindings and lazy loader, tab sessions over `/api/terminal/ws`, profiles / settings in `localStorage` |
 | `vendor/xterm/` | xterm.js 6 + fit / web-links / search add-ons (MIT), copied to `/xterm/` by Trunk; refresh with `scripts/vendor-xterm.sh` |
 | `src/validate.rs`, `src/shortcuts.rs`, `src/sparkline.rs`, `src/dom.rs` | Rate / duration validation, `g`-chord parser, SVG sparkline paths, browser helpers |
@@ -71,13 +72,15 @@ locales have the same keys).
 |---|---|---|
 | `/` | Dashboard | `g d` |
 | `/test` (`?template=<id>`) | Traffic test: ports, streams, sent / received / lost / latency | `g x` |
-| `/builder` (`?template=<id>`) | Packet builder (phase 2) | `g b` |
+| `/builder` (`?template=<id>`) | Packet builder | `g b` |
 | `/jobs` (`?new=1\|<template>`, `?job=<id>`) | Jobs, new-job form, detail drawer | `g j`, `n` |
 | `/templates` | Template library | `g t` |
-| `/rx` | Receive (M9) | `g r` |
+| `/rx` | Receive | `g r` |
 | `/terminal` | Web terminal (SSH / Telnet) | `g c` |
+| `/snmp` | SNMP tool | `g m` |
+| `/dhcp` | DHCP server | `g h` |
 | `/settings` | Settings, about, doctor | `g s` |
 | `/login`, `/setup` | Authentication | |
 
-`l` toggles the server log, `?` shows the shortcuts, `Esc` closes dialogs.
+`l` toggles the server log, `?` shows the shortcuts and `Esc` closes dialogs.
 Narrow screens (< 768 px) are view-only (spec §2.5).

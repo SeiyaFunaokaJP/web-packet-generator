@@ -61,7 +61,7 @@ pub(crate) struct CaptureArgs {
     /// Also count frames this host transmits.
     #[arg(long)]
     pub(crate) include_outgoing: bool,
-    /// Machine-readable output.
+    /// Print the result as JSON on stdout.
     #[arg(long)]
     pub(crate) json: bool,
 }

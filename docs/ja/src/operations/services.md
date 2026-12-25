@@ -2,11 +2,16 @@
 
 Status: draft
 
-サンプルはリポジトリと各リリースアーカイブの `packaging/` にあります。どれも、決まった場所の設定ファイル (`WPG_CONFIG`) と決まったデータディレクトリ (`WPG_DATA_DIR`) を使って `wpg serve` を実行します。先に `wpg config init --path <file>` で設定ファイルを作り、`wpg config set-password --config <file>` でパスワードを設定してください。ループバック以外のアドレスで待ち受けるサーバは、パスワードが無いと起動しません。
+systemd、launchd、Windows 用のサービス定義は、リポジトリと各リリースアーカイブの `packaging/` にあります。どれも、決まった場所の設定ファイル (`WPG_CONFIG`) とデータディレクトリ (`WPG_DATA_DIR`) を使って `wpg serve` を実行します。
+
+最初に起動する前に、次を行います。
+
+1. 設定ファイルを作る: `wpg config init --path <file>`
+2. パスワードを設定する: `wpg config set-password --config <file>`。ループバック以外のアドレスで待ち受けるサーバーは、パスワードが無いと起動しません。
 
 ## Linux: systemd
 
-`packaging/systemd/wpg.service` は [`scripts/deploy.sh --service`](deploy.md) がインストールするものです。手動で入れる場合:
+[`scripts/deploy.sh --service`](deploy.md) を使うと、`packaging/systemd/wpg.service` が自動でインストールされます。unit を手動で入れる場合:
 
 ```sh
 sudo useradd --system --home-dir /var/lib/wpg --shell /usr/sbin/nologin wpg
@@ -21,19 +26,19 @@ sudo systemctl enable --now wpg
 journalctl -u wpg -f
 ```
 
-unit のポイント:
+unit の動作:
 
-- 特権の無いユーザ `wpg` で動きます。raw ソケットは `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN` で得るので、サービス用にはバイナリへの `setcap` は不要です (`NoNewPrivileges=yes` の下ではファイルケーパビリティはどのみち無視されます)。
-- `StateDirectory=wpg` が `wpg` 所有の `/var/lib/wpg` を作ります。`ProtectSystem=strict` により、それ以外のファイルシステムはサーバから読み取り専用になります。
-- `EnvironmentFile=-/etc/wpg/wpg.env` でホストごとの `WPG_*` を上書きできます (deploy.sh が書きます)。
-- `LimitMEMLOCK=infinity` は AF_XDP バックエンド用です (5.11 より前のカーネルでは UMEM が `RLIMIT_MEMLOCK` に計上されます)。
-- `RestrictAddressFamilies` は IP と Unix ソケットに加えて `AF_PACKET` と `AF_XDP` を許可します。
+- 特権の無いユーザー `wpg` で動きます。raw ソケットは `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN` で使えるようにしているので、サービスではバイナリへの `setcap` は不要です。
+- `StateDirectory=wpg` が `wpg` 所有の `/var/lib/wpg` を作ります。`ProtectSystem=strict` により、それ以外のファイルシステムはサーバーから読み取り専用になります。
+- `EnvironmentFile=-/etc/wpg/wpg.env` に、ホストごとの `WPG_*` の上書きを書けます。このファイルは deploy.sh が書きます。
+- `LimitMEMLOCK=infinity` は AF_XDP バックエンド用です。
+- `RestrictAddressFamilies` は IP と Unix ソケットに加えて `AF_PACKET`、`AF_XDP`、`AF_NETLINK` を許可します。
 
-待ち受けアドレスは `wpg.toml` の `bind` か `wpg.env` の `WPG_SERVER__BIND=` で変更し、`sudo systemctl restart wpg` を実行します。
+待ち受けアドレスを変えるには、`wpg.toml` の `bind` か `wpg.env` の `WPG_SERVER__BIND=` を設定し、`sudo systemctl restart wpg` を実行します。
 
 ## macOS: launchd
 
-`packaging/launchd/io.github.seiyafunaokajp.wpg.plist` はシステムデーモンです (root で動きます。ChmodBPF を設定していなければ `/dev/bpf*` に必要です。[権限設定](../getting-started/permissions.md) を参照)。
+`packaging/launchd/io.github.seiyafunaokajp.wpg.plist` は root で動くシステムデーモンです。ChmodBPF を設定していない場合、`/dev/bpf*` を開くのに root が必要です。[権限設定](../getting-started/permissions.md) を参照してください。
 
 ```sh
 sudo install -m 0755 wpg /usr/local/bin/wpg
@@ -45,24 +50,37 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/io.github.seiyafunaokajp.
 tail -f /usr/local/var/log/wpg.log
 ```
 
-停止と削除は `sudo launchctl bootout system/io.github.seiyafunaokajp.wpg` です。`KeepAlive` により、サーバがエラーで終了すると再起動されます。ダウンロードしたバイナリは先に quarantine 属性を外してください。外さないと launchd が起動できません ([macOS へのインストール](../getting-started/install-macos.md) の「リリースバイナリ: Gatekeeper と quarantine」を参照)。
+- デーモンの停止と削除: `sudo launchctl bootout system/io.github.seiyafunaokajp.wpg`
+- `KeepAlive` により、サーバーがエラーで終了すると再起動します。
+- ダウンロードしたバイナリは、先に quarantine 属性を外してください。外さないと launchd がバイナリを起動できません。[リリースアーカイブを Gatekeeper に許可させる](../getting-started/install-macos.md#リリースアーカイブを-gatekeeper-に許可させる) を参照してください。
 
 ## Windows
 
-`wpg.exe` はコンソールプログラムで、サービスコントロールマネージャ (SCM) のプロトコルに対応していません。そのため、単純な `sc.exe create wpg binPath= "C:\...\wpg.exe serve"` で登録したサービスはエラー 1053 で起動に失敗します。代わりに次のどちらかを使ってください。
+下のタスクスケジューラかサービスラッパーを使ってください。どちらも Npcap が必要です。`wpg doctor` で確認できます。`sc.exe create` で `wpg.exe` を登録しないでください。`wpg.exe` はコンソールプログラムなので、このサービスはエラー 1053 で起動に失敗します。
 
 ### タスクスケジューラ (標準機能)
 
-`packaging/windows/wpg-service.ps1` は、起動時に `SYSTEM` として `wpg.exe serve` を実行し、停止したら 1 分ごとに再起動するタスクを登録します。管理者として開いた PowerShell で実行します。
+`packaging/windows/wpg-service.ps1` は、起動時に `SYSTEM` として `wpg.exe serve` を実行するタスクを登録します。サーバーが停止すると、タスクが 1 分後に再起動します。スクリプトは、管理者として開いた PowerShell で実行します。
 
 ```powershell
 .\packaging\windows\wpg-service.ps1 -Action Install -Exe "C:\Program Files\wpg\wpg.exe"
 .\packaging\windows\wpg-service.ps1 -Action Status
 .\packaging\windows\wpg-service.ps1 -Action Stop
+.\packaging\windows\wpg-service.ps1 -Action Start
 .\packaging\windows\wpg-service.ps1 -Action Uninstall
 ```
 
-`C:\ProgramData\wpg\wpg.toml` が無ければ (`wpg config init` で) 作り、データは `C:\ProgramData\wpg\data` に置きます。スクリプトが作るディレクトリは `SYSTEM` と Administrators だけが開けます。`C:\ProgramData` の下に新しく作ったフォルダはすべてのユーザが読めますが、ここにはパスワードのハッシュ、データベース、TLS 鍵が入るためです (既存のディレクトリの権限は変えません)。ループバック以外のアドレスで待ち受ける前に、管理者として開いた PowerShell で `& "C:\Program Files\wpg\wpg.exe" config set-password --config C:\ProgramData\wpg\wpg.toml` でパスワードを設定してください。Npcap が無いときはスクリプトが警告します。
+`-Action Install` は次を行います。
+
+- `C:\ProgramData\wpg\wpg.toml` が無ければ作り、データを `C:\ProgramData\wpg\data` に置きます。
+- スクリプトが作るディレクトリを、`SYSTEM` と Administrators だけが開けるようにします。パスワードのハッシュ、データベース、TLS 鍵が入るためです。既存のディレクトリの権限は変えません。
+- Npcap が無ければ警告します。
+
+ループバック以外のアドレスで待ち受ける前に、管理者として開いた PowerShell でパスワードを設定します。
+
+```powershell
+& "C:\Program Files\wpg\wpg.exe" config set-password --config C:\ProgramData\wpg\wpg.toml
+```
 
 ### ラッパーで本物のサービスにする
 
@@ -76,8 +94,12 @@ sc.exe start wpg
 sc.exe query wpg
 ```
 
-どちらの場合も Npcap が必要です (`wpg doctor` が確認します)。Windows Defender ファイアウォールで `wpg.exe` を許可するのは、ループバック以外で待ち受ける場合に限り、プライベートネットワークだけにしてください。
+### ファイアウォール
+
+Windows Defender ファイアウォールで `wpg.exe` を許可するのは、wpg がループバック以外のアドレスで待ち受ける場合だけにしてください。その場合も、許可するのはプライベートネットワークだけにします。
 
 ## 確認状況
 
-systemd unit は、systemd が動く Ubuntu 24.04 コンテナで `scripts/deploy.sh` から起動しました (サーバは `CAP_NET_RAW` と `CAP_NET_ADMIN` だけを持つユーザ `wpg` で動き、`/api/health` に応答しました)。`systemd-analyze verify` も通ります。リリースのワークフローは、macOS 14 ランナーで Apple silicon 向けアーカイブから launchd デーモンを、Windows Server ランナーで Windows 向けアーカイブからタスクスケジューラのタスクを上記の手順どおりに登録し、`/api/health` を確認してから停止・削除します。Windows では設定ディレクトリを `BUILTIN\Users` が読めないことも確認します ([リリース手順](../dev/release.md) の「CI で確認していること」)。どちらのジョブも通っています。再起動 (起動時トリガーと `RunAtLoad` そのもの)、NSSM / WinSW によるラップ、Windows での Npcap 経由の送信は確認していません。
+- **systemd:** systemd が動く Ubuntu 24.04 コンテナで、`scripts/deploy.sh` から unit を起動しました。サーバーは `CAP_NET_RAW` と `CAP_NET_ADMIN` だけを持つユーザー `wpg` で動き、`/api/health` に応答しました。`systemd-analyze verify` も通ります。
+- **launchd と Windows のタスク:** リリースのワークフローが、それぞれのリリースアーカイブから上記の手順どおりに登録し、`/api/health` を確認してから削除します。Windows では、設定ディレクトリを `BUILTIN\Users` が読めないことも確認します。[リリース手順](../dev/release.md) の「CI で確認していること」を参照してください。
+- **未確認:** OS の再起動 (起動時トリガーと `RunAtLoad` そのもの)、NSSM / WinSW によるラップ、Windows での Npcap 経由の送信。

@@ -13,7 +13,32 @@ use crate::components::{
 };
 use crate::i18n::{locale_label_key, tr, use_i18n};
 use crate::prefs::Theme;
-use crate::ws::use_live;
+use crate::ws::{use_live, WsStatus};
+
+/// Secondary text under a setting.
+const NOTE: &str = "text-xs text-slate-500 dark:text-slate-400";
+/// Name / value list.
+const DL: &str = "grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-1.5 text-sm";
+const DT: &str = "text-slate-500 dark:text-slate-400";
+
+/// Colour of the connection dot.
+fn ws_dot(status: WsStatus) -> &'static str {
+    match status {
+        WsStatus::Open => "bg-emerald-500",
+        WsStatus::Connecting => "bg-amber-400",
+        WsStatus::Closed => "bg-rose-500",
+    }
+}
+
+/// Sort order of a doctor check: failures, warnings, then the rest.
+fn doctor_rank(status: &str) -> u8 {
+    match status {
+        "fail" => 0,
+        "warn" => 1,
+        "ok" => 2,
+        _ => 3,
+    }
+}
 
 #[component]
 pub(crate) fn SettingsPage() -> impl IntoView {
@@ -23,7 +48,11 @@ pub(crate) fn SettingsPage() -> impl IntoView {
     let live = use_live();
     let toasts = use_toasts();
     let version = LocalResource::new(api::version);
-    let doctor = LocalResource::new(api::doctor);
+    let doctor = LocalResource::new(move || {
+        // The server translates the checks: ask again after a language switch.
+        api::set_locale(i18n.locale.get());
+        api::doctor()
+    });
 
     let logout = move |_| {
         leptos::task::spawn_local(async move {
@@ -40,10 +69,10 @@ pub(crate) fn SettingsPage() -> impl IntoView {
             <section aria-labelledby="set-appearance" class=format!("{CARD} {section}")>
                 <h2 id="set-appearance" class="font-semibold">{tr("ui-set-appearance")}</h2>
                 <div>
-                    <label for="set-lang" class="mb-1 block text-sm">{tr("ui-language")}</label>
+                    <label for="set-lang" class=LABEL>{tr("ui-language")}</label>
                     <select
                         id="set-lang"
-                        class="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+                        class=format!("{INPUT} max-w-xs")
                         on:change=move |ev| {
                             if let Ok(l) = event_target_value(&ev).parse() {
                                 i18n.locale.set(l);
@@ -54,7 +83,7 @@ pub(crate) fn SettingsPage() -> impl IntoView {
                             .into_iter()
                             .map(|l| {
                                 view! {
-                                    <option value=l.as_str() selected=move || i18n.locale.get() == l>
+                                    <option value=l.as_str() lang=l.as_str() selected=move || i18n.locale.get() == l>
                                         {move || i18n.t(locale_label_key(l))}
                                     </option>
                                 }
@@ -63,8 +92,8 @@ pub(crate) fn SettingsPage() -> impl IntoView {
                     </select>
                 </div>
                 <fieldset>
-                    <legend class="mb-1 text-sm">{tr("ui-theme")}</legend>
-                    <div class="flex gap-4">
+                    <legend class=LABEL>{tr("ui-theme")}</legend>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1">
                         {Theme::ALL
                             .into_iter()
                             .map(|t| {
@@ -84,6 +113,7 @@ pub(crate) fn SettingsPage() -> impl IntoView {
                             .collect_view()}
                     </div>
                 </fieldset>
+                <p class=NOTE>{tr("ui-set-client-note")}</p>
             </section>
 
             <section aria-labelledby="set-account" class=format!("{CARD} {section}")>
@@ -104,20 +134,17 @@ pub(crate) fn SettingsPage() -> impl IntoView {
 
             <section aria-labelledby="set-client" class=format!("{CARD} {section}")>
                 <h2 id="set-client" class="font-semibold">{tr("ui-set-client")}</h2>
-                <p class="text-xs text-slate-500">{tr("ui-set-client-note")}</p>
-                <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-                    <dt class="text-slate-500">{tr("ui-set-api")}</dt>
+                <dl class=DL>
+                    <dt class=DT>{tr("ui-set-api")}</dt>
                     <dd class="font-mono text-xs break-all">{crate::dom::ws_url("/api").replacen("ws", "http", 1)}</dd>
-                    <dt class="text-slate-500">{tr("ui-set-ws")}</dt>
-                    <dd class="font-mono text-xs break-all">
-                        {crate::dom::ws_url("/api/ws")} " · " {move || i18n.t(live.status.get().label_key())}
+                    <dt class=DT>{tr("ui-set-ws")}</dt>
+                    <dd>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class=move || format!("h-2 w-2 rounded-full {}", ws_dot(live.status.get()))></span>
+                            {move || i18n.t(live.status.get().label_key())}
+                        </span>
+                        <span class="block font-mono text-xs break-all text-slate-500 dark:text-slate-400">{crate::dom::ws_url("/api/ws")}</span>
                     </dd>
-                    <dt class="text-slate-500">{tr("ui-language")}</dt>
-                    <dd>{move || i18n.locale.get().as_str()}</dd>
-                    <dt class="text-slate-500">{tr("ui-theme")}</dt>
-                    <dd>{move || ui.theme.get().as_str()}</dd>
-                    <dt class="text-slate-500">{tr("ui-set-ui-version")}</dt>
-                    <dd>{env!("CARGO_PKG_VERSION")}</dd>
                 </dl>
                 <a href="/api/docs/" rel="external" target="_blank" class="inline-flex items-center gap-1 text-sm text-sky-700 underline dark:text-sky-400">
                     <Icon name=IconName::External class="h-4 w-4" />
@@ -131,15 +158,16 @@ pub(crate) fn SettingsPage() -> impl IntoView {
                     None => view! { <Loading /> }.into_any(),
                     Some(Err(e)) => view! { <ErrorBox error=e /> }.into_any(),
                     Some(Ok(v)) => view! {
-                        <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-                            <dt class="text-slate-500">{tr("ui-set-server-version")}</dt><dd class="font-mono">{v.version}</dd>
-                            <dt class="text-slate-500">{tr("ui-set-api-version")}</dt><dd class="font-mono">{v.api_version}</dd>
-                            <dt class="text-slate-500">{tr("ui-set-platform")}</dt><dd class="font-mono">{format!("{}/{}", v.os, v.arch)}</dd>
-                            <dt class="text-slate-500">{tr("ui-set-features")}</dt>
-                            <dd class="font-mono">{if v.features.is_empty() { "–".to_owned() } else { v.features.join(", ") }}</dd>
-                            <dt class="text-slate-500">{tr("ui-set-locales")}</dt><dd class="font-mono">{v.locales.join(", ")}</dd>
+                        <dl class=DL>
+                            <dt class=DT>{tr("ui-set-server-version")}</dt><dd class="font-mono">{v.version}</dd>
+                            <dt class=DT>{tr("ui-set-ui-version")}</dt><dd class="font-mono">{env!("CARGO_PKG_VERSION")}</dd>
+                            <dt class=DT>{tr("ui-set-api-version")}</dt><dd class="font-mono">{v.api_version}</dd>
+                            <dt class=DT>{tr("ui-set-platform")}</dt><dd class="font-mono">{format!("{}/{}", v.os, v.arch)}</dd>
+                            <dt class=DT>{tr("ui-set-features")}</dt>
+                            <dd class="font-mono break-words">{if v.features.is_empty() { "–".to_owned() } else { v.features.join(", ") }}</dd>
+                            <dt class=DT>{tr("ui-set-locales")}</dt><dd class="font-mono break-words">{v.locales.join(", ")}</dd>
                         </dl>
-                        <p class="text-xs text-slate-500">{tr("ui-set-license")}</p>
+                        <p class=NOTE>{tr("ui-set-license")}</p>
                     }.into_any(),
                 }}
             </section>
@@ -162,7 +190,10 @@ pub(crate) fn SettingsPage() -> impl IntoView {
             {move || match doctor.get() {
                 None => view! { <Loading /> }.into_any(),
                 Some(Err(e)) => view! { <ErrorBox error=e /> }.into_any(),
-                Some(Ok(r)) => view! {
+                Some(Ok(mut r)) => {
+                    // What needs attention comes first.
+                    r.checks.sort_by_key(|c| doctor_rank(&c.status));
+                    view! {
                     <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
                             <caption class="sr-only">{tr("ui-dash-doctor")}</caption>
@@ -182,11 +213,11 @@ pub(crate) fn SettingsPage() -> impl IntoView {
                                         _ => ("text-slate-500", "ui-doctor-status-skip"),
                                     };
                                     view! {
-                                        <tr>
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                                             <td class=format!("{TD} font-semibold whitespace-nowrap {cls}")>{move || i18n.t(key)}</td>
                                             <td class=TD>
                                                 <p>{c.summary.clone()}</p>
-                                                <p class="font-mono text-xs text-slate-400">{c.id.clone()}</p>
+                                                <p class="font-mono text-xs text-slate-500 dark:text-slate-400">{c.id.clone()}</p>
                                             </td>
                                             <td class=format!("{TD} text-xs")>
                                                 <p class="font-mono break-all text-slate-600 dark:text-slate-400">{c.detail.clone()}</p>
@@ -200,7 +231,8 @@ pub(crate) fn SettingsPage() -> impl IntoView {
                             </tbody>
                         </table>
                     </div>
-                }.into_any(),
+                }.into_any()
+                }
             }}
         </section>
     }
@@ -309,16 +341,17 @@ fn ApiTokens() -> impl IntoView {
             busy.set(false);
         });
     };
-    let when = move |secs: Option<i64>| match secs.and_then(|s| u64::try_from(s).ok()) {
+    // `none`: i18n key shown when there is no time.
+    let when = move |secs: Option<i64>, none: &str| match secs.and_then(|s| u64::try_from(s).ok()) {
         Some(s) => crate::fmt::datetime(i18n.locale.get(), s.saturating_mul(1000)),
-        None => i18n.t("ui-set-token-never"),
+        None => i18n.t(none),
     };
 
     view! {
         <section aria-labelledby="set-tokens" class=format!("{CARD} mt-6 space-y-4")>
             <div>
                 <h2 id="set-tokens" class="font-semibold">{tr("ui-set-tokens")}</h2>
-                <p class="text-sm text-slate-600 dark:text-slate-400">{tr("ui-set-tokens-intro")}</p>
+                <p class=format!("{NOTE} mt-1")>{tr("ui-set-tokens-intro")}</p>
             </div>
             <form class="flex flex-wrap items-end gap-3" on:submit=create>
                 <div class="min-w-48 flex-1">
@@ -392,7 +425,7 @@ fn ApiTokens() -> impl IntoView {
                 None => view! { <Loading /> }.into_any(),
                 Some(Err(e)) => view! { <ErrorBox error=e /> }.into_any(),
                 Some(Ok(tokens)) if tokens.is_empty() => view! {
-                    <p class="text-sm text-slate-500">{tr("ui-set-token-none")}</p>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">{tr("ui-set-token-none")}</p>
                 }.into_any(),
                 Some(Ok(tokens)) => view! {
                     <div class="overflow-x-auto">
@@ -414,19 +447,21 @@ fn ApiTokens() -> impl IntoView {
                                     let (created, used, expires) = (t.created, t.last_used, t.expires);
                                     let label = t.name.clone();
                                     let row = t.clone();
+                                    let revoke_label = move || i18n.ta("ui-set-token-revoke-named", &[("name", label.clone())]);
                                     view! {
-                                        <tr>
+                                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                                             <td class=TD>{t.name}</td>
                                             <td class=format!("{TD} font-mono text-xs")>{format!("{}…", t.prefix)}</td>
                                             <td class=TD>{t.user}</td>
-                                            <td class=format!("{TD} whitespace-nowrap")>{move || when(Some(created))}</td>
-                                            <td class=format!("{TD} whitespace-nowrap")>{move || when(used)}</td>
-                                            <td class=format!("{TD} whitespace-nowrap")>{move || when(expires)}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{move || when(Some(created), "ui-set-token-never")}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{move || when(used, "ui-set-token-unused")}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{move || when(expires, "ui-set-token-never")}</td>
                                             <td class=format!("{TD} text-right")>
                                                 <button
                                                     type="button"
                                                     class=BTN_GHOST
-                                                    aria-label=move || i18n.ta("ui-set-token-revoke-named", &[("name", label.clone())])
+                                                    aria-label=revoke_label.clone()
+                                                    title=revoke_label
                                                     on:click=move |_| revoking.set(Some(row.clone()))
                                                 >
                                                     <Icon name=IconName::Trash class="h-4 w-4" />

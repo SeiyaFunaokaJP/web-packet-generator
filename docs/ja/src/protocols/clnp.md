@@ -2,9 +2,9 @@
 
 Status: draft
 
-CLNP (ISO 8473-1) と ES-IS (ISO 9542) の補足です (M7)。定義は `crates/wpg-protocols/src/clnp.rs`、サンプルは `templates/protocols/l3/clnp-*.wpg.yaml` と `templates/protocols/routing/esis-*.wpg.yaml` にあります。どちらも [OSI カプセル化](osi.md) の上に直接載ります。
+CLNP (ISO 8473-1) と ES-IS (ISO 9542) の PDU を組み立てます。どちらも [OSI カプセル化](osi.md) の上に直接載ります。サンプル: `templates/protocols/l3/clnp-*.wpg.yaml` と `templates/protocols/routing/esis-*.wpg.yaml`。
 
-## PDU と到達経路、サンプル
+## PDU の選択とレイヤの積み方
 
 | id | PDU | サンプル |
 |---|---|---|
@@ -22,22 +22,26 @@ dot3 / llc / esis_ish              # 宛先 09:00:2b:00:00:04 (AllEndSystems)
 ppp / clnp / payload               # PPP protocol 0x0023
 ```
 
-LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は Auto です。解析時は NLPID `0x81` で `clnp`、`0x82` で汎用 `esis` が選ばれ、`esis` は `pdu_type` に応じて専用 PDU として読み直されます (未知の種別は `esis` のまま)。固定部より短い PDU (CLNP 11 オクテット、ES-IS 9 オクテット未満) は汎用 `osi` としてデコードされます。
+- `clnp` レイヤはヘッダだけです。データは次のレイヤ (通常は `payload` か `raw`) に置きます。DT ではトランスポート PDU、ER では破棄した PDU のヘッダ、ERQ / ERP ではエコーする PDU です。
 
-`clnp` レイヤはヘッダだけです。データ (DT: トランスポート PDU、ER: 破棄した PDU のヘッダ、ERQ / ERP: エコーする PDU) は次のレイヤ (通常 `payload` か `raw`) に置きます。
+## キャプチャのデコード
 
-## Auto フィールド
+- NLPID `0x81` では `clnp` が選ばれます。
+- NLPID `0x82` では汎用の `esis` が選ばれ、`pdu_type` に応じて `esis_esh`、`esis_ish`、`esis_rd` として読み直されます。未知の種別は `esis` のままです。
+- 固定部より短い PDU は汎用の `osi` としてデコードされます。固定部は CLNP が 11 オクテット、ES-IS が 9 オクテットです。
+
+## 自動計算フィールド
 
 | フィールド | 規則 |
 |---|---|
 | `length_indicator` | ヘッダ長 (オクテット)。CLNP はオプションの終わりまで、ES-IS は PDU 全体 |
 | `segment_length` (CLNP) | PDU 全体 (ヘッダ + データ) の長さ |
-| `checksum` | ヘッダ (CLNP) / PDU (ES-IS) の ISO 8473 Fletcher チェックサム。Manual の `0` は「チェックサム不使用」で、そのまま送出され Auto との不一致として報告されます (計算値が 0 になることはありません) |
+| `checksum` | ヘッダ (CLNP) または PDU 全体 (ES-IS) の ISO 8473 Fletcher チェックサム。手動の `0` は「チェックサム不使用」を表します。`0` はそのまま送信され、自動計算値との不一致として報告されます |
 | `sp` (CLNP) | `segmentation` に要素があれば 1、なければ 0 |
 | `number_of_source_addresses` (ESH) | `source_addresses` の数 |
 | `bsnpa_length` (RD) | `bsnpa` のサイズ |
 
-CLNP のセグメンテーション部は `{data_unit_identifier, segment_offset, total_length}` を最大 1 個持つリストです。`total_length` (セグメント化前の PDU 長) は計算しません。
+CLNP のセグメンテーション部は、要素が最大 1 個のリストです。`total_length` (セグメント化前の PDU 長) は計算されません。
 
 ```yaml
 - protocol: clnp
@@ -48,7 +52,7 @@ CLNP のセグメンテーション部は `{data_unit_identifier, segment_offset
 
 ## オプション
 
-オプションはアドレス (とセグメンテーション部) の後ろに並ぶ `{コード, 長さ, 値}` で、`length_indicator` の位置で終わります (`Length::UntilOffset`)。アドレスが可変長でも、ヘッダより後ろは次のレイヤになります。
+オプションはアドレスとセグメンテーション部の後ろに並び、それぞれ `{コード, 長さ, 値}` の形です。オプションは `length_indicator` が示すヘッダの終わりで終わるので、アドレスが可変長でも、ヘッダより後ろは次のレイヤになります。
 
 | コード | 名前 (`name`) | 値のフィールド | 対象 |
 |---|---|---|---|
@@ -65,9 +69,10 @@ CLNP のセグメンテーション部は `{data_unit_identifier, segment_offset
 
 ## 制約
 
-- セグメンテーション部の `total_length` は計算せず、大きな PDU を複数フレームに分割 / 再構成する機能もありません。
-- セキュリティ / QoS 維持の値はオクテット列で、グローバル一意 / 送信元アドレス固有などの形式は分解しません。
-- リダイレクトのサブネットワークアドレス (`bsnpa`) はオクテット列です (MAC アドレスは 6 オクテット: `"02 00 00 00 00 02"`)。`net` を空 (`""`) にするとエンドシステムへのリダイレクトになります。
+- セグメンテーション部の `total_length` は計算しません。大きな PDU の分割と再構成もしません。
+- セキュリティと QoS 維持の値はオクテット列で、形式ごとには分解しません。
+- リダイレクトのサブネットワークアドレス (`bsnpa`) はオクテット列です。MAC アドレスなら 6 オクテットで、`"02 00 00 00 00 02"` のように書きます。
+- `net` を空 (`""`) にすると、エンドシステムへのリダイレクトになります。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

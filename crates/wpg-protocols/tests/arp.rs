@@ -20,15 +20,15 @@ const ARP_REQUEST: &str = "ff ff ff ff ff ff 00 0b 82 01 fc 42 08 06 \
 
 fn request() -> Packet {
     Packet::from_layers(vec![
-            Layer::new("ethernet2")
-                .with("dst", FieldValue::Mac([0xff; 6]))
-                .with("src", FieldValue::Mac([0x00, 0x0b, 0x82, 0x01, 0xfc, 0x42])),
-            Layer::new("arp")
-                .with("sha", FieldValue::Mac([0x00, 0x0b, 0x82, 0x01, 0xfc, 0x42]))
-                .with("spa", Ipv4Addr::new(192, 168, 0, 1))
-                .with("tpa", Ipv4Addr::new(192, 168, 0, 10))
-                .with("tha", FieldValue::Mac([0; 6])),
-        ])
+        Layer::new("ethernet2")
+            .with("dst", FieldValue::Mac([0xff; 6]))
+            .with("src", FieldValue::Mac([0x00, 0x0b, 0x82, 0x01, 0xfc, 0x42])),
+        Layer::new("arp")
+            .with("sha", FieldValue::Mac([0x00, 0x0b, 0x82, 0x01, 0xfc, 0x42]))
+            .with("spa", Ipv4Addr::new(192, 168, 0, 1))
+            .with("tpa", Ipv4Addr::new(192, 168, 0, 10))
+            .with("tha", FieldValue::Mac([0; 6])),
+    ])
     // The sample was captured on the sending host, before minimum-frame padding.
     .unpadded()
 }

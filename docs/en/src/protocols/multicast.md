@@ -2,9 +2,9 @@
 
 Status: draft
 
-Notes on IGMPv1, v2, v3 / MLDv1 and v2 / PIM-SM v2. Definitions are in `crates/wpg-protocols/src/mcast.rs`, samples in `templates/protocols/mcast/`.
+wpg builds and decodes IGMPv1, v2 and v3, MLDv1 and v2, and PIM-SM v2. Samples are in `templates/protocols/mcast/`.
 
-## How they are reached, and samples
+## Protocols and samples
 
 | id | Protocol | Layer below | Sample |
 |---|---|---|---|
@@ -17,7 +17,9 @@ Notes on IGMPv1, v2, v3 / MLDv1 and v2 / PIM-SM v2. Definitions are in `crates/w
 | `pim` + `pim_hello` / `pim_join_prune` | PIM-SM v2 | IPv4 protocol 103 | `pim-hello.wpg.yaml`, `pim-join-prune.wpg.yaml` |
 | `pim_register` | PIM Register (standalone) | chosen when building (decodes as `pim`) | `pim-register.wpg.yaml` |
 
-Like ICMPv6, IGMP and PIM are two layers, a common header (`type`, checksum) and a body; the header `type` is Auto from the body. MLD bodies stack on `icmpv6`.
+### Stacking the layers
+
+IGMP and PIM are two layers, a common header and a body. MLD bodies stack on `icmpv6`.
 
 ```text
 ipv4 / igmp / igmpv3_report
@@ -26,19 +28,23 @@ ipv4 / pim / pim_join_prune
 ipv4 / pim_register / ipv4 / udp / payload
 ```
 
+IGMP and MLD need the Router Alert option. The samples set it in the `options` of `ipv4` and in the `ipv6_hopopts` layer.
+
 ## Auto fields
 
 - IGMP / PIM header `type` and `checksum`. The MLD checksum is computed by `icmpv6`, including the IPv6 pseudo header.
-- Counts: `num_sources` of IGMPv3 / MLDv2 queries, `num_group_records` / `num_records` of reports, `num_sources` inside a group record, and PIM Join/Prune `num_groups` / `num_joined` / `num_pruned`. Adding or removing list elements keeps them right.
-- `pim_register.checksum`: covers only the 8 octets of PIM header + Register flags (RFC 7761).
+- Counts. Adding or removing list elements keeps them correct:
+  - `num_sources` of IGMPv3 / MLDv2 queries
+  - `num_group_records` / `num_records` of reports, and `num_sources` inside a group record
+  - PIM Join/Prune `num_groups` / `num_joined` / `num_pruned`
+- `pim_register.checksum`: covers only the 8 octets of the PIM header and the Register flags (RFC 7761).
 
 ## Limits and approximations
 
-- **v2 and v3 queries** differ only in length: with at least 8 (IGMPv3) or 24 (MLDv2) octets left, a query decodes as the v3 / v2 query body, otherwise as `igmpv2` / `mld`.
-- **PIM Register**'s checksum does not cover the encapsulated packet, so `pim_register` is a standalone definition that repeats the PIM header. IP protocol 103 decodes as `pim`, so the body of a received Register decodes as `raw`. The inner packet is IPv4 or IPv6 by its first nibble.
-- **PIM over IPv6** needs the IPv6 pseudo header in its checksum, but a checksum kind cannot depend on the lower layer, so `pim` is reached from IPv4 only and uses the plain Internet checksum.
-- PIM encoded addresses are typed for IPv4 (address family 1) only.
-- IGMP / MLD need the Router Alert option; the samples put it in the `ipv4` `options` / the `ipv6_hopopts` layer.
+- **v2 and v3 queries** differ only in length. A query with at least 8 (IGMPv3) or 24 (MLDv2) octets left decodes as the IGMPv3 / MLDv2 query body. A shorter query decodes as `igmpv2` / `mld`.
+- **PIM Register**: `pim_register` is a standalone definition that repeats the PIM header, because the Register checksum does not cover the encapsulated packet. IP protocol 103 decodes as `pim`, so the body of a received Register decodes as `raw`. The inner packet is IPv4 or IPv6 by its first nibble.
+- **PIM over IPv6**: `pim` is reached from IPv4 only and uses the plain Internet checksum. PIM over IPv6 needs the IPv6 pseudo header in its checksum, but a checksum kind cannot depend on the lower layer.
+- **PIM encoded addresses** are typed for IPv4 (address family 1) only.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

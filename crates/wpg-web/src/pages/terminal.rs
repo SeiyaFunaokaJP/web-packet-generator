@@ -10,7 +10,7 @@ use crate::api::terminal::{self as tapi, KnownHost, LogInfo, TerminalStatus};
 use crate::app::use_ui;
 use crate::components::{
     use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading, Modal, PageHeader, BTN,
-    BTN_DANGER, BTN_GHOST, BTN_PRIMARY, CARD, INPUT, LABEL, TD, TH,
+    BTN_DANGER, BTN_GHOST, BTN_PRIMARY, CARD, INPUT, INPUT_INVALID, LABEL, TD, TD_NUM, TH,
 };
 use crate::i18n::{tr, use_i18n, I18n};
 use crate::term::{
@@ -162,6 +162,15 @@ fn dot_class(phase: &Phase) -> &'static str {
 fn TabBar() -> impl IntoView {
     let store = crate::term::use_term();
     let i18n = use_i18n();
+    // Tab whose session is still open, waiting for the close to be confirmed.
+    let closing = RwSignal::new(None::<u32>);
+    let closing_title = move || {
+        closing
+            .get()
+            .and_then(|id| tab_of(store, id))
+            .map(|t| t.title)
+            .unwrap_or_default()
+    };
     view! {
         <div class="mb-2 flex flex-wrap items-center gap-1" role="tablist" aria-label=tr("ui-term-tabs")>
             <For each=move || store.tabs.get() key=|t| t.id let:t>
@@ -204,7 +213,13 @@ fn TabBar() -> impl IntoView {
                                 class=BTN_GHOST
                                 aria-label=move || i18n.ta("ui-term-close-tab", &[("target", tab().map(|t| t.title).unwrap_or_default())])
                                 title=tr("ui-term-close")
-                                on:click=move |_| session::close(store, id)
+                                on:click=move |_| {
+                                    if tab().is_some_and(|t| t.phase.is_live()) {
+                                        closing.set(Some(id));
+                                    } else {
+                                        session::close(store, id);
+                                    }
+                                }
                             >
                                 <Icon name=IconName::Close class="h-3.5 w-3.5" />
                             </button>
@@ -214,7 +229,16 @@ fn TabBar() -> impl IntoView {
             </For>
             <button
                 type="button"
-                class=move || if store.show_form.get() { BTN_PRIMARY } else { BTN }
+                class=move || {
+                    // Without a session the form below is all there is.
+                    if store.tabs.with(Vec::is_empty) && store.show_form.get() {
+                        "hidden"
+                    } else if store.show_form.get() {
+                        BTN_PRIMARY
+                    } else {
+                        BTN
+                    }
+                }
                 aria-pressed=move || store.show_form.get().to_string()
                 on:click=move |_| store.show_form.set(true)
             >
@@ -222,6 +246,22 @@ fn TabBar() -> impl IntoView {
                 {tr("ui-term-new")}
             </button>
         </div>
+        <Show when=move || closing.with(Option::is_some)>
+            <Confirm
+                title=tr("ui-term-close-title")
+                confirm_label=tr("ui-term-close")
+                danger=true
+                on_confirm=move || {
+                    if let Some(id) = closing.get_untracked() {
+                        session::close(store, id);
+                    }
+                    closing.set(None);
+                }
+                on_cancel=move || closing.set(None)
+            >
+                <p>{move || i18n.ta("ui-term-close-body", &[("target", closing_title())])}</p>
+            </Confirm>
+        </Show>
     }
 }
 
@@ -290,7 +330,9 @@ fn ConnectForm(status: TerminalStatus) -> impl IntoView {
             .with_untracked(|l| crate::term::save_profiles(l));
         toasts.ok(i18n.ta("ui-term-profile-saved", &[("target", name)]));
     };
-    let delete_profile = move |_| {
+    let deleting = RwSignal::new(false);
+    let delete_profile = move || {
+        deleting.set(false);
         let name = profile.get_untracked().name;
         store.profiles.update(|l| l.retain(|p| p.name != name));
         store
@@ -356,7 +398,7 @@ fn ConnectForm(status: TerminalStatus) -> impl IntoView {
                         </select>
                     </div>
                     <Show when=move || { let n = profile.with(|p| p.name.clone()); store.profiles.with(|l| l.iter().any(|p| p.name == n)) }>
-                        <button type="button" class=BTN on:click=delete_profile>
+                        <button type="button" class=BTN on:click=move |_| deleting.set(true)>
                             <Icon name=IconName::Trash class="h-4 w-4" />
                             {tr("ui-term-profile-delete")}
                         </button>
@@ -384,7 +426,7 @@ fn ConnectForm(status: TerminalStatus) -> impl IntoView {
                     <label for="term-host" class=LABEL>{tr("ui-term-host")}</label>
                     <input
                         id="term-host"
-                        class=INPUT
+                        class=move || if invalid("ui-term-err-host") { INPUT_INVALID } else { INPUT }
                         required
                         autocomplete="off"
                         spellcheck="false"
@@ -412,7 +454,7 @@ fn ConnectForm(status: TerminalStatus) -> impl IntoView {
                         <label for="term-user" class=LABEL>{tr("ui-term-username")}</label>
                         <input
                             id="term-user"
-                            class=INPUT
+                            class=move || if invalid("ui-term-err-username") { INPUT_INVALID } else { INPUT }
                             autocomplete="username"
                             spellcheck="false"
                             aria-invalid=move || invalid("ui-term-err-username").to_string()
@@ -461,7 +503,7 @@ fn ConnectForm(status: TerminalStatus) -> impl IntoView {
                             </div>
                             <textarea
                                 id="term-key"
-                                class=format!("{INPUT} font-mono text-xs")
+                                class=move || format!("{} font-mono text-xs", if invalid("ui-term-err-key") { INPUT_INVALID } else { INPUT })
                                 rows="4"
                                 spellcheck="false"
                                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
@@ -550,6 +592,17 @@ fn ConnectForm(status: TerminalStatus) -> impl IntoView {
                 </button>
             </div>
         </form>
+        <Show when=move || deleting.get()>
+            <Confirm
+                title=tr("ui-term-profile-delete-title")
+                confirm_label=tr("ui-delete")
+                danger=true
+                on_confirm=move || delete_profile()
+                on_cancel=move || deleting.set(false)
+            >
+                <p class="font-mono break-all">{move || profile.with(|p| p.name.clone())}</p>
+            </Confirm>
+        </Show>
     }
 }
 
@@ -719,7 +772,9 @@ fn JumpHosts(
     view! {
         <fieldset class="space-y-2">
             <legend class="text-sm font-semibold">{tr("ui-term-jump")}</legend>
-            <p class="text-xs text-slate-500">{tr("ui-term-jump-hint")}</p>
+            <Show when=move || { count.get() > 0 }>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{tr("ui-term-jump-hint")}</p>
+            </Show>
             <ol class="space-y-2">
                 {move || (0..count.get()).map(row).collect_view()}
             </ol>
@@ -1299,7 +1354,7 @@ fn LogsPanel() -> impl IntoView {
                             <thead>
                                 <tr>
                                     <th scope="col" class=TH>{tr("ui-term-log-file")}</th>
-                                    <th scope="col" class=TH>{tr("ui-term-log-size")}</th>
+                                    <th scope="col" class=format!("{TH} text-right")>{tr("ui-term-log-size")}</th>
                                     <th scope="col" class=TH><span class="sr-only">{tr("ui-term-actions")}</span></th>
                                 </tr>
                             </thead>
@@ -1313,7 +1368,7 @@ fn LogsPanel() -> impl IntoView {
                                                 {log.active.then(|| view! { <span class="ml-2 rounded bg-rose-600 px-1 text-[10px] font-bold text-white">"REC"</span> })}
                                                 <div class="text-slate-400">{crate::fmt::datetime(i18n.current(), log.modified * 1000)}</div>
                                             </td>
-                                            <td class=format!("{TD} whitespace-nowrap")>{crate::fmt::bytes(log.size)}</td>
+                                            <td class=format!("{TD_NUM} whitespace-nowrap")>{crate::fmt::bytes(log.size)}</td>
                                             <td class=format!("{TD} whitespace-nowrap text-right")>
                                                 <a class=BTN_GHOST href=tapi::log_url(&log.name) download=log.name.clone()
                                                     aria-label=move || i18n.ta("ui-term-log-download-named", &[("file", log.name.clone())])

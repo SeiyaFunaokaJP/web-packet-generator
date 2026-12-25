@@ -2,31 +2,36 @@
 
 Status: draft
 
-Besides generating packets, wpg contains an SNMP manager (the "SNMP" screen of the web UI; API [`/api/snmp`](../reference/api.md)). Reading device counters while you load a link, or checking that a trap is sent, no longer needs a second tool. See [ADR-0010](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/docs/adr/0010-snmp-manager.md) for the design.
+wpg includes an SNMP manager. Read a device's counters while you load a link, or check that a trap is sent, without a second tool. Open **SNMP** in the web UI, or use the API under [`/api/snmp`](../reference/api.md).
 
-- Get / GetNext / GetBulk / Walk / Set (SNMPv1 / v2c / v3)
-- SNMPv3 USM: noAuthNoPriv / authNoPriv / authPriv, authentication MD5 / SHA-1 / SHA-224 / SHA-256 / SHA-384 / SHA-512, privacy DES / AES-128 / AES-192 / AES-256; the agent's engine ID is discovered automatically
-- sending and receiving traps / informs
-- MIB upload, and readable values using names, enumerations, display hints and units
-- pcap / pcapng recording of the exchanged SNMP datagrams
+- Get, GetNext, GetBulk, Walk and Set over SNMPv1, v2c and v3
+- SNMPv3 USM with authentication (MD5, SHA-1, SHA-224, SHA-256, SHA-384, SHA-512) and privacy (DES, AES-128, AES-192, AES-256). The agent's engine ID is discovered automatically
+- Sending and receiving traps and informs
+- MIB upload, with values shown by name, enumeration, display hint and unit
+- pcap recording of the exchanged SNMP datagrams
 
-## The screen
+The screen has three tabs. The **Record pcap** switch in the header applies to all of them.
 
-The screen has three tabs; the "Record pcap" switch in the header applies to all of them.
+## Query a device (Operations tab)
 
-### Operations
+1. Fill in the **Target**: host, port and version, then the community (v1, v2c) or the user, security level, protocols and passphrases (v3).
+2. Under **OIDs / object names**, type names or OIDs separated by spaces, such as `ifDescr.1`, `IF-MIB::ifTable`, `sysUpTime.0` or `1.3.6.1.2.1.1`. Names from the loaded MIBs are completed.
+3. Press a request button.
 
-1. Fill in the target (host, port, version; the community for v1 / v2c; user, security level, protocols and pass phrases for v3). "Save profile" keeps a target in the browser. **Communities and pass phrases are never stored, neither in profiles nor on the server.**
-2. Type object names or OIDs; names from the loaded MIBs are completed (`ifDescr.1`, `IF-MIB::ifTable`, `sysUpTime.0`, `1.3.6.1.2.1.1`). Separate several with spaces. "Pick from the MIB tree" opens the tree (whole, or one module) with check boxes that add OIDs to the field and remove them; scalars get `.0`.
-3. Press Get / GetNext / GetBulk / Walk. What each one does is listed below the buttons:
-   - Get: the value of the given instances: `sysDescr.0` for a scalar, `ifDescr.1` with the INDEX for a table column. `sysDescr` or `ifTable` alone return `noSuchObject` (the result says so).
-   - GetNext: the one instance after each OID.
-   - GetBulk (v2c / v3): up to "Max repetitions" instances after each OID in one request. It does not stop at the end of the subtree, so values outside the requested OIDs are included.
-   - Walk: the whole subtree of each OID, in the order given. It uses GetBulk on v2c / v3 and GetNext on v1 and stops at the end of the subtree, at `endOfMibView` or at an OID that does not increase. An instance such as `sysDescr.0` gives the Get result. "Walk limit" counts all OIDs together.
+| Button | Returns |
+|---|---|
+| **Get** | The value of each instance. Give `sysDescr.0` for a scalar and `ifDescr.1`, with the INDEX, for a table column. `sysDescr` or `ifTable` alone returns `noSuchObject` |
+| **GetNext** | The one instance after each OID |
+| **GetBulk** (v2c / v3) | Up to **Max-repetitions** instances after each OID. GetBulk does not stop at the end of the subtree, so values outside the requested OIDs can be included |
+| **Walk** | The whole subtree of each OID, with GetBulk on v2c / v3 and GetNext on v1. **Walk limit** counts all OIDs together |
 
-The result names the OIDs that were requested.
+- **Pick from the MIB tree** adds and removes OIDs with check boxes. Scalars get `.0`.
+- **Save profile** keeps a target in the browser. **Communities and passphrases are never stored, neither in profiles nor on the server.**
+- **Auto refresh** repeats the last read operation at the chosen interval. Counter32 and Counter64 values then show a per-second rate and a sparkline.
 
-Results are shown as name / type / value, formatted with the MIBs:
+### How results are shown
+
+Each value is listed with its name and type, formatted with the MIBs:
 
 | Raw | Shown |
 |---|---|
@@ -37,36 +42,48 @@ Results are shown as name / type / value, formatted with the MIBs:
 | `hrMemorySize` 8048 | `8048 KBytes` (UNITS) |
 | OID value | `IF-MIB::ifIndex` |
 
-"Raw values" shows the values without MIB knowledge. When a walk contains a conceptual table (ifTable, ...) it is also shown as rows × columns keyed by its INDEX ("Table view"). Values outside the tables (`ifNumber.0` when walking `interfaces`, ...) are listed above them.
+**Raw values** turns the formatting off. **Table view** shows a table from a walk, such as ifTable, as rows and columns keyed by the INDEX. Values outside the tables are listed above them.
 
-"Auto refresh" repeats the last read operation at the chosen interval. Counter32 / Counter64 values get a per-second rate from the previous poll and a sparkline (Counter32 wraps are handled).
+### Set values
 
-Set takes rows of OID / type / value. Type `auto` takes the type from the MIB and accepts enumeration labels such as `down`; for objects no MIB knows, choose a type (net-snmp's `i` `u` `c` `C` `t` `a` `o` `s` `x` `d` `n`). Agent errors (`notWritable`, `wrongType`, ...) are shown with the result.
+**Set** takes rows of OID, type and value. Type `auto` takes the type from the MIB and accepts enumeration labels such as `down`. For an object that no loaded MIB knows, choose the type by its net-snmp letter: `i` `u` `c` `C` `t` `a` `o` `s` `x` `d` `n`. Agent errors such as `notWritable` are shown with the result.
 
-### Traps
+## Receive and send traps (Traps tab)
 
-- **Receive**: choose the listen address (default `0.0.0.0:162`), the accepted communities (empty = any) and v3 users, then "Start". Notifications appear at once (WebSocket `snmp_trap` events) with the trap OID and bindings named by the MIBs. Informs are acknowledged automatically. Messages with a wrong community or failed authentication are listed too, with the error.
-- **Send**: with the target of the Operations tab, send a trap OID (`linkDown`, ...) and bindings (one per line: "object value" or "object type value"). On v1 the notification is converted to a Trap-PDU (RFC 3584). "Inform" waits for the acknowledgement. For v3 traps wpg is the authoritative engine.
+**Receive**: set the **Listen address** (default `0.0.0.0:162`, see [Listen on UDP 162](#listen-on-udp-162)) and press **Start**. To restrict the senders, list the **Accepted communities** and add SNMPv3 users first.
 
-### MIBs
+Notifications appear as they arrive, with the trap OID and bindings named by the MIBs. Informs are acknowledged automatically. Messages with a wrong community or failed authentication are listed with the error.
 
-Drop MIB files (`.mib` `.txt` `.my`) on the upload area or use "Choose files". They are stored under `<data_dir>/mibs` (setting `snmp.mib_dir`) and loaded at once. The module list shows the load state:
+**Send**: enter the trap OID, for example `linkDown`, and one binding per line as "object value" or "object type value". Then press **Send**. The trap goes to the target of the Operations tab. Tick **Inform (wait for the acknowledgement)** to send an inform instead. On v1, wpg converts the notification to a Trap-PDU (RFC 3584). For v3 traps, wpg is the authoritative engine.
 
-- **loaded**: everything resolved
-- **loaded with problems**: some definitions do not resolve or an imported module is missing; the missing modules are named, upload them too (vendor MIBs usually need common modules such as `CISCO-SMI`)
-- **not usable**: nothing resolved
+## Load MIBs (MIBs tab)
 
-The quirks of vendor MIBs (comment banners, unknown macros, missing imports, broken definitions) become warnings; the rest stays usable. Uploaded modules can be deleted (with every module of the same file). Bundled modules cannot be deleted, but uploading a newer version with the same name replaces them.
+Drop MIB files on the upload area, or press **Choose files**. Accepted extensions are `.mib`, `.txt`, `.my`, `.smi`, `.asn` and `.asn1`. The files are stored under `<data_dir>/mibs` and loaded at once.
 
-The MIB tree shows descriptions, syntax, access, enumerations, INDEX and more. "Module to show" narrows it to one uploaded (or bundled) MIB module: only the objects that module defines, starting at its top nodes instead of 1.3.6.1. The magnifier button in the module list does the same. "Use in a request" copies the name to the Operations tab (scalars with `.0`); the Get (scalars only) / GetNext / Walk buttons switch to the Operations tab, run the request at once and scroll to the result.
+| State | Meaning |
+|---|---|
+| **loaded** | Everything resolved |
+| **loaded with problems** | Some definitions do not resolve, or an imported module is missing. Upload the missing modules that are named. Vendor MIBs usually need common modules such as `CISCO-SMI` |
+| **not usable** | Nothing resolved |
 
-Bundled MIBs: SNMPv2-SMI / TC / CONF / MIB, RFC1155-SMI, RFC-1212, RFC-1215, RFC1213-MIB, IANAifType-MIB, IF-MIB, INET-ADDRESS-MIB, IP-MIB, HOST-RESOURCES-MIB, SNMP-FRAMEWORK-MIB, SNMP-USER-BASED-SM-MIB, UUID-TC-MIB, IANA-ENTITY-MIB, ENTITY-MIB (IETF MIB modules extracted from the RFCs).
+Typical flaws of vendor MIBs, such as unknown macros or broken definitions, become warnings, and the rest of the module stays usable.
 
-## pcap recording
+Deleting an uploaded module deletes its file, with every module in that file. Bundled modules cannot be deleted, but uploading a newer version with the same name replaces them.
 
-With "Record pcap" on, every SNMP datagram wpg sends or receives (requests, responses, traps, informs) is recorded; download it as `.pcap` or `.pcapng` and open it in Wireshark. The datagrams travel over ordinary UDP sockets, so the Ethernet / IP / UDP headers are synthesised with the real addresses and ports and placeholder MACs (`02:00:00:00:00:01` for wpg, `02:00:00:00:00:02` for the peer). At most 100,000 frames are kept in memory.
+In the **MIB tree**, **Module** narrows the tree to one module, and **Use in a request** copies an object's name to the Operations tab. The Get, GetNext and Walk buttons run the request there directly.
+
+Bundled MIBs: SNMPv2-SMI, SNMPv2-TC, SNMPv2-CONF, SNMPv2-MIB, RFC1155-SMI, RFC-1212, RFC-1215, RFC1213-MIB, IANAifType-MIB, IF-MIB, INET-ADDRESS-MIB, IP-MIB, HOST-RESOURCES-MIB, SNMP-FRAMEWORK-MIB, SNMP-USER-BASED-SM-MIB, UUID-TC-MIB, IANA-ENTITY-MIB and ENTITY-MIB.
+
+## Record the SNMP packets as pcap
+
+Turn on **Record pcap** to record every SNMP datagram wpg sends or receives. Download the recording as `.pcap` or `.pcapng` and open it in Wireshark.
+
+- IP addresses and ports are the real ones. The MAC addresses are placeholders: `02:00:00:00:00:01` for wpg and `02:00:00:00:00:02` for the peer.
+- At most 100,000 frames are kept, in memory.
 
 ## Configuration
+
+The SNMP tool is enabled by default.
 
 ```toml
 [snmp]
@@ -75,9 +92,9 @@ trap_listen = ""      # e.g. "0.0.0.0:162"; empty = trap receiver not started at
 mib_dir = ""          # default <data_dir>/mibs
 ```
 
-With `trap_listen` set, the receiver starts at boot (accepting any community and no v3 users; restart it from the screen to change that).
+With `trap_listen` set, the trap receiver starts with the server. That receiver accepts any community and has no v3 users. To change that, restart the receiver from the Traps tab.
 
-## Permissions for UDP 162
+## Listen on UDP 162
 
 Ports below 1024 need root or `CAP_NET_BIND_SERVICE`:
 
@@ -85,10 +102,11 @@ Ports below 1024 need root or `CAP_NET_BIND_SERVICE`:
 sudo setcap cap_net_bind_service=+ep "$(command -v wpg)"
 ```
 
-Otherwise listen on e.g. `0.0.0.0:1162` and point the devices' trap destination port there. A start without the permission fails with an explanatory error.
+Alternatively, listen on a port such as `0.0.0.0:1162` and point the devices' trap destination port there.
 
 ## Limits
 
-- The receiver does not enforce the SNMPv3 time window (notInTimeWindow) so that late messages are still shown; noAuthNoPriv v3 messages are accepted from any user name.
-- v3 pass phrases need at least 8 characters (RFC 3414's recommendation, enforced by most devices).
-- The MIB parser looks up names and types; it is not a strict SMI validator.
+- The trap receiver does not enforce the SNMPv3 time window, so late messages are still shown.
+- The trap receiver accepts noAuthNoPriv v3 messages from any user name.
+- v3 passphrases need at least 8 characters.
+- The MIB parser looks up names and types. It is not a strict SMI validator.

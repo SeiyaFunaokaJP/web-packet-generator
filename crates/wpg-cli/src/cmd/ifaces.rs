@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use wpg_i18n::{t, t_args, FluentArgs, Locale};
 use wpg_sys::ifaces::{self, Iface};
 
-use crate::cmd::cli_locale;
+use crate::cmd::{cli_locale, display_width};
 
 /// Runs `wpg ifaces`.
 pub(crate) fn run(args: &crate::IfacesArgs) -> ExitCode {
@@ -35,11 +35,15 @@ pub(crate) fn run(args: &crate::IfacesArgs) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Terminal cell width: CJK / kana count as two columns.
-fn display_width(s: &str) -> usize {
-    s.chars()
-        .map(|c| if u32::from(c) >= 0x2e80 { 2 } else { 1 })
-        .sum()
+/// Link speed with the unit `--rate` takes: `100 Mbps`, `2.5 Gbps`, `10 Gbps`.
+fn speed_text(mbps: u64) -> String {
+    if mbps < 1000 {
+        format!("{mbps} Mbps")
+    } else if mbps.is_multiple_of(1000) {
+        format!("{} Gbps", mbps / 1000)
+    } else {
+        format!("{} Gbps", mbps as f64 / 1000.0)
+    }
 }
 
 fn state_text(locale: Locale, i: &Iface) -> String {
@@ -81,8 +85,7 @@ fn row(locale: Locale, i: &Iface) -> Vec<String> {
         join(i.ipv6.iter().map(ToString::to_string).collect()),
         i.mtu.map_or_else(|| "-".to_owned(), |m| m.to_string()),
         state_text(locale, i),
-        i.speed_mbps
-            .map_or_else(|| "-".to_owned(), |s| format!("{s} Mbit/s")),
+        i.speed_mbps.map_or_else(|| "-".to_owned(), speed_text),
         i.driver.clone().unwrap_or_else(|| "-".to_owned()),
     ]
 }
@@ -153,7 +156,7 @@ mod tests {
         assert!(lines[0].starts_with("NAME"));
         assert!(lines[1].starts_with("eth0"));
         assert!(lines[1].contains("02:42:ac:11:00:02"));
-        assert!(lines[1].contains("10000 Mbit/s"));
+        assert!(lines[1].contains("10 Gbps"));
         assert!(lines[1].contains("virtio_net"));
     }
 
@@ -176,8 +179,9 @@ mod tests {
     }
 
     #[test]
-    fn width_counts_cjk_double() {
-        assert_eq!(display_width("abc"), 3);
-        assert_eq!(display_width("状態"), 4);
+    fn speed_uses_the_largest_unit() {
+        assert_eq!(speed_text(100), "100 Mbps");
+        assert_eq!(speed_text(2500), "2.5 Gbps");
+        assert_eq!(speed_text(100_000), "100 Gbps");
     }
 }

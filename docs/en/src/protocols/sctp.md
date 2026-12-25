@@ -2,9 +2,9 @@
 
 Status: draft
 
-Notes on SCTP (RFC 9260) (M7). The definition is in `crates/wpg-protocols/src/sctp.rs`, the samples in `templates/protocols/l4/sctp-*.wpg.yaml`.
+Build SCTP packets (RFC 9260) with any mix of chunks. Samples: `templates/protocols/l4/sctp-*.wpg.yaml`.
 
-## How it is reached, and samples
+## Stack the layers
 
 ```text
 ethernet2 / ipv4 / sctp            # IPv4 protocol 132 (Auto)
@@ -23,13 +23,13 @@ ethernet2 / ipv4 / udp / sctp      # SCTP over UDP, port 9899 (RFC 6951)
 | `sctp-shutdown` | SHUTDOWN over IPv6 |
 | `sctp-over-udp` | COOKIE ECHO bundled with DATA over UDP 9899 |
 
-The UDP destination port is not Auto: set it to 9899 for SCTP over UDP (the parser also accepts 9899 as the source port).
+For SCTP over UDP, set the UDP destination port to 9899 yourself: the port is not Auto. When a capture is parsed, source port 9899 is recognised too.
 
-## One layer, chunks as items
+## Write the chunks
 
-The `sctp` layer is the common header (`src_port`, `dst_port`, `verification_tag`, `checksum`) and every chunk of the packet in `chunks`. Several chunks can be bundled; there is no layer after `sctp`. The user data of DATA / I-DATA is the `user_data` octets of the chunk; it is not demultiplexed on the payload protocol identifier.
+The `sctp` layer holds the common header (`src_port`, `dst_port`, `verification_tag`, `checksum`) and every chunk of the packet in `chunks`. You can bundle several chunks. No layer follows `sctp`: the user data of DATA and I-DATA is the `user_data` octets of the chunk, and wpg does not decode the user data by payload protocol identifier.
 
-Chunks are items of 8-bit type, 8-bit flags and 16-bit length; the length counts the 4-octet chunk header but not the zero padding to a multiple of 4 octets, which is always added. Every chunk has a `flags` field (written between the type and the length):
+Each chunk is an item with an 8-bit type, 8-bit flags and a 16-bit length. The length counts the 4-octet chunk header but not the zero padding to a multiple of 4 octets. Every chunk has a `flags` field:
 
 ```yaml
 - protocol: sctp
@@ -66,11 +66,11 @@ Chunks are items of 8-bit type, 8-bit flags and 16-bit length; the length counts
 | 0x84 | `pad` (RFC 4820) | `padding` |
 | 0xc0 | `forward_tsn` (RFC 3758) | `new_cumulative_tsn`, `streams` (`{stream, stream_sequence}`) |
 
-Other chunk types are kept as `{ type: N, data: "..." }`; the first `data` octet is the flags.
+Other chunk types are kept as `{ type: N, data: "..." }`. The first `data` octet is the flags.
 
 ## Parameters and error causes
 
-Parameters (INIT, INIT ACK, HEARTBEAT, ASCONF, RE-CONFIG) and error causes (ABORT, ERROR) are items of 16-bit type and 16-bit length, padded to 4 octets. As RFC 9260 §3.2 requires, the padding of the **last** parameter / cause is not counted in the chunk length: the chunk padding covers it.
+Parameters (INIT, INIT ACK, HEARTBEAT, ASCONF, RE-CONFIG) and error causes (ABORT, ERROR) are items with a 16-bit type and a 16-bit length, padded to 4 octets. As RFC 9260 §3.2 requires, the chunk length does not count the padding of the **last** parameter or cause: the chunk padding covers it.
 
 | Parameters | Error causes |
 |---|---|
@@ -81,15 +81,15 @@ Parameters (INIT, INIT ACK, HEARTBEAT, ASCONF, RE-CONFIG) and error causes (ABOR
 | Field | Rule |
 |---|---|
 | `checksum` | CRC32c of the whole SCTP packet with the field zeroed (RFC 9260 appendix A), sent least significant octet first |
-| chunk / parameter / cause `length` | Size without the padding; the zero padding itself |
+| chunk / parameter / cause `length` | Size without the padding. The zero padding is added automatically too |
 | `number_of_gap_ack_blocks`, `number_of_duplicate_tsns` (SACK) | Size of the lists |
 | `number_of_missing_parameters` | Size of `missing_parameters` |
 
 ## Limits
 
-- A received chunk whose length also counts the padding of its last parameter (some implementations do) decodes the same, with an empty item after that parameter that keeps the padding where it was.
-- No association state: TSNs, stream sequence numbers and tags are values (use generators to vary them).
-- Unknown chunk types decode with their flags as the first `data` octet; the "action" bits of the type are not interpreted.
+- Some implementations count the padding of the last parameter in the chunk length. Such a chunk decodes the same way, with an empty item after that parameter that keeps the padding in place.
+- No association state: TSNs, stream sequence numbers and tags are plain values. Use generators to vary them.
+- The "action" bits of an unknown chunk type are not interpreted.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

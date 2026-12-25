@@ -1,45 +1,72 @@
 # 権限設定
 
-raw フレームの送出は特権操作であり、必要な権限は OS ごとに異なります。wpg は起動時と `wpg doctor` の実行時に自己診断を行い、OS 別の対処方法を表示します。管理者設定で、許可インタフェースや最大レートを制限することもできます。
+raw フレームの送信には権限が必要で、権限の与え方は OS ごとに異なります。`wpg doctor` を実行すると、不足しているものと、お使いのマシンに合った対処方法が表示されます。
+
+Web UI と、テンプレートのファイルへの書き出しに権限は不要です。
 
 ## Linux
 
-`afpacket` バックエンドには `CAP_NET_RAW` が必要です (`CAP_NET_ADMIN` も併せて付与します)。root で実行するか、バイナリに capability を付与します。
+wpg を root で実行するか、バイナリに capability を付与します。
 
 ```sh
 sudo setcap cap_net_raw,cap_net_admin+eip /path/to/wpg
 ```
 
-これは `wpg doctor` が、実行中のバイナリの実パスで表示するヒントです。バックエンドが EPERM/EACCES で拒否された場合、エラーは次のように案内します。
+`wpg doctor` は、このコマンドをバイナリの実際のパスで表示します。`afpacket` バックエンドには `CAP_NET_RAW` が必要です。
+
+- file capability はバイナリを置き換えると失われます。ビルドやアップグレードのたびに `setcap` を実行し直してください。
+- `nosuid` でマウントされた場所では、file capability は無視されます。
+- systemd では、代わりにユニットで `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN` を指定します。
+
+capability がない場合、送信は次のエラーで止まります。
 
 ```text
 AF_PACKET needs CAP_NET_RAW: run as root or grant it with `sudo setcap cap_net_raw,cap_net_admin+ep $(command -v wpg)`
 ```
 
-file capability はバイナリを置き換えると失われ、`nosuid` マウント上では無視されます。systemd では `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN` を使います。[CML2 での注意点](../operations/cml2.md)も参照してください。
+[CML2 での注意点](../operations/cml2.md) も参照してください。
 
 ## macOS
 
-`/dev/bpf*` への読み書きアクセスが必要です。`sudo` で実行するか、デバイスをアクセス可能にします (例: Wireshark の ChmodBPF)。`wpg doctor` のヒントは `sudo /path/to/wpg …   (or make /dev/bpf* accessible, e.g. via Wireshark's ChmodBPF)` です。
+wpg には `/dev/bpf*` の読み書き権限が必要です。次のどちらかを行います。
+
+- `sudo` を付けて wpg を実行する。
+- デバイスにアクセスできるようにする (Wireshark の ChmodBPF など)。
+
+`wpg doctor` は、ヒントとして `sudo /path/to/wpg …   (or make /dev/bpf* accessible, e.g. via Wireshark's ChmodBPF)` を表示します。
 
 ## Windows
 
-Npcap が必要です (インストールモードは問いません。wpg が `System32\Npcap` の `wpcap.dll` を自分で見つけます)。管理者ターミナルが必要なのは、Npcap を管理者専用モードで入れた場合だけです。`wpg doctor` はその設定 (`HKLM\SYSTEM\CurrentControlSet\Services\npcap\Parameters` の `AdminOnly`) を読み、既定のインストールなら管理者権限なしでも `caps.raw_socket` を ok (`npcap_admin_only=no`) に、管理者専用モードなら fail にしてヒント `Run from an elevated (Administrator) terminal, or reinstall Npcap ... without "Restrict Npcap driver's access to Administrators only"` (管理者ターミナルで実行するか、この選択を外して Npcap を入れ直す) を表示します。設定を読めないときは警告です。Npcap がない場合は `https://npcap.com/#download` を案内します。
+wpg には [Npcap](https://npcap.com/#download) が必要です。WinPcap API 互換モードの有無は問いません。
 
-## `wpg doctor` による確認
-
-`wpg doctor` は 1 チェック 1 行で、角括弧内に安定した id を表示します。`wpg doctor --json` はスクリプト向けに同じ内容を返します。チェックが fail のとき終了ステータスは 0 以外です。
-
-| チェック id | 未達のときの状態 | 意味 |
+| Npcap のインストール | `wpg doctor` の `caps.raw_socket` | 対処 |
 |---|---|---|
-| `caps.raw_socket` | fail (Windows は Npcap の管理者専用モードしだい) | raw ソケットの権限: CAP_NET_RAW / root / BPF アクセス / 昇格 |
-| `iface.any_up` | warn | loopback 以外のインタフェースが carrier 付きで up |
-| `kernel.af_xdp` | warn | AF_XDP バックエンド用にカーネル 5.10 以降 |
-| `kernel.tpacket_v3` | warn | カーネル 3.2 以降。なければ afpacket は `sendmmsg` にフォールバック |
-| `hugepages` | warn | Hugepages の設定。DPDK バックエンドでのみ必要 |
-| `npcap` | fail / warn (Windows のみ) | Npcap が導入され、`wpcap.dll` が `System32\Npcap` か `System32` にあること。他の OS では skip |
-| `backend.pcap` | fail (Windows、macOS) | `pcap` バックエンドが組み込まれていること。Windows と macOS で送信できるのはこのバックエンドだけ。Linux では skip |
-| `pcap_lib` | warn | libpcap が見つかること (`pcap` バックエンドで必要)。Windows と、バックエンドを組み込んでいないときは skip |
-| `webui.embedded` | warn | このバイナリに Web UI が組み込まれていること |
+| 既定のオプション | ok (`npcap_admin_only=no`) | 不要です。通常のターミナルから送信できます。 |
+| 「Restrict Npcap driver's access to Administrators only」付き | fail | 管理者のターミナルから wpg を実行するか、このオプションを外して Npcap を入れ直します。 |
+| 設定を読み取れない | warn | そのまま送信できる場合があります。失敗したら管理者のターミナルを使います。 |
+| 未インストール | `npcap` のチェックが fail | Npcap をインストールします。 |
 
-各チェックの結果は `ok`、`warn`、`fail`、`skip` (この OS では対象外) のいずれかです。
+`wpg doctor` は、この設定を `HKLM\SYSTEM\CurrentControlSet\Services\npcap\Parameters` の `AdminOnly` から読み取ります。
+
+## `wpg doctor` で確認する
+
+```sh
+wpg doctor            # 1 チェック 1 行。fail には対処方法が付く
+wpg doctor --json     # スクリプト向けの同じ内容
+```
+
+fail のチェックがあると、終了ステータスは 0 以外になります。Web UI では、ダッシュボードに同じ結果が表示されます。
+
+送信できるかどうかを決めるチェックは次の 3 つです。
+
+| チェック id | fail になる条件 |
+|---|---|
+| `caps.raw_socket` | このページで説明した raw ソケットの権限がプロセスにない |
+| `npcap` | Windows: Npcap がインストールされていない |
+| `backend.pcap` | Windows / macOS: バイナリが `pcap` バックエンドなしでビルドされている。この 2 つの OS では、`pcap` バックエンドでしか送信できません。 |
+
+すべてのチェックと対処方法は [FAQ / トラブルシュート](../faq/troubleshooting.md) にあります。
+
+## 送信できる範囲を制限する
+
+管理者は、`wpg.toml` の `[tx] max_rate` と `allowed_ifaces` で、レートの上限と送信できるインタフェースを制限できます。[設定リファレンス](../reference/config.md) を参照してください。

@@ -2,9 +2,9 @@
 
 Status: draft
 
-Notes on CLNP (ISO 8473-1) and ES-IS (ISO 9542) (M7). The definitions are in `crates/wpg-protocols/src/clnp.rs`, the samples in `templates/protocols/l3/clnp-*.wpg.yaml` and `templates/protocols/routing/esis-*.wpg.yaml`. Both run directly over the [OSI encapsulation](osi.md).
+Build CLNP (ISO 8473-1) and ES-IS (ISO 9542) PDUs. Both run directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/l3/clnp-*.wpg.yaml` and `templates/protocols/routing/esis-*.wpg.yaml`.
 
-## PDUs, how they are reached, and samples
+## Pick a PDU and stack the layers
 
 | id | PDU | Samples |
 |---|---|---|
@@ -22,9 +22,13 @@ dot3 / llc / esis_ish              # to 09:00:2b:00:00:04 (AllEndSystems)
 ppp / clnp / payload               # PPP protocol 0x0023
 ```
 
-The LLC DSAP / SSAP (`0xfe`) and the PPP protocol (`0x0023`) are Auto. When parsing, the NLPID `0x81` selects `clnp` and `0x82` the generic `esis`, whose `pdu_type` then re-decodes the layer as the dedicated PDU; unknown ES-IS types stay `esis`. PDUs shorter than the fixed part (CLNP 11 octets, ES-IS 9) decode as the generic `osi`.
+- The `clnp` layer is the header only. Put the data in the next layer, usually `payload` or `raw`: the transport PDU for DT, the header of the discarded PDU for ER, the echoed PDU for ERQ / ERP.
 
-The `clnp` layer is the header only. Its data (DT: the transport PDU; ER: the header of the discarded PDU; ERQ / ERP: the echoed PDU) is the next layer, typically `payload` or `raw`.
+## How a capture is decoded
+
+- NLPID `0x81` selects `clnp`.
+- NLPID `0x82` selects the generic `esis`. Its `pdu_type` then selects `esis_esh`, `esis_ish` or `esis_rd`. An unknown type stays `esis`.
+- A PDU shorter than the fixed part decodes as the generic `osi`. The fixed part is 11 octets for CLNP and 9 for ES-IS.
 
 ## Auto fields
 
@@ -32,12 +36,12 @@ The `clnp` layer is the header only. Its data (DT: the transport PDU; ER: the he
 |---|---|
 | `length_indicator` | Header length in octets (CLNP: up to the end of the options; ES-IS: the whole PDU) |
 | `segment_length` (CLNP) | Length of the whole PDU (header + data) |
-| `checksum` | ISO 8473 Fletcher checksum of the header (CLNP) / of the PDU (ES-IS). A Manual `0` means "checksum not used"; it is sent as is and reported as differing from Auto (a computed checksum is never 0) |
+| `checksum` | ISO 8473 Fletcher checksum of the header (CLNP) or of the whole PDU (ES-IS). A Manual `0` means "checksum not used": wpg sends the `0` unchanged and reports that the value differs from Auto |
 | `sp` (CLNP) | 1 when the `segmentation` part has an element, else 0 |
 | `number_of_source_addresses` (ESH) | Number of `source_addresses` |
 | `bsnpa_length` (RD) | Size of `bsnpa` |
 
-The CLNP segmentation part is a list of at most one `{data_unit_identifier, segment_offset, total_length}`; `total_length` (the length of the unsegmented PDU) is not computed:
+The CLNP segmentation part is a list with at most one element. wpg does not compute `total_length`, the length of the PDU before segmentation:
 
 ```yaml
 - protocol: clnp
@@ -48,7 +52,7 @@ The CLNP segmentation part is a list of at most one `{data_unit_identifier, segm
 
 ## Options
 
-Options are `{code, length, value}` items after the addresses (and the segmentation part); they end at the `length_indicator` (`Length::UntilOffset`), so whatever follows the header is the next layer even though the addresses have variable size.
+Options follow the addresses and the segmentation part. Each option is `{code, length, value}`. The options end where `length_indicator` says the header ends, so everything after the header is the next layer, even though the addresses vary in size.
 
 | Code | Name (`name`) | Value fields | In |
 |---|---|---|---|
@@ -65,9 +69,10 @@ Other options are kept as `{ type: N, data: "..." }`.
 
 ## Limits
 
-- The segmentation `total_length` is not computed, and no segmentation / reassembly of a large PDU into several frames is done.
-- Security and quality of service maintenance values are octets; the globally unique / source address specific formats are not split.
-- A Redirect's subnetwork address (`bsnpa`) is octets (a MAC address is 6 octets: `"02 00 00 00 00 02"`). An empty `net` (`""`) redirects to an end system.
+- wpg does not compute the segmentation `total_length`. wpg also does not segment a large PDU or reassemble segments.
+- Security and QoS maintenance values are octets. wpg does not parse their formats.
+- The subnetwork address of a Redirect (`bsnpa`) is octets. A MAC address is 6 octets: `"02 00 00 00 00 02"`.
+- An empty `net` (`""`) makes the Redirect point to an end system.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

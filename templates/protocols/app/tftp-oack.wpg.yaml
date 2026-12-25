@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: tftp-oack
   descriptions:
-    ja: "TFTP OACK (RFC 2347 / 2348): サーバが転送用ポート (TID) から blksize と tsize オプションを承認"
+    ja: "TFTP OACK (RFC 2347 / 2348): サーバーが転送用ポート (TID) から blksize と tsize オプションを承認"
     en: "TFTP OACK (RFC 2347 / 2348): the server accepts the blksize and tsize options from its transfer port (TID)"
   # The reply comes from a new server port (TID), so nothing after UDP decodes back.
   tags: ["protocol:tftp_oack", "layer:l4", app, sample, "opaque-inner:udp"]

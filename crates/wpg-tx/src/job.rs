@@ -442,7 +442,7 @@ impl Shared {
                 1.0,
             ),
         };
-        (expected >= min_frames * per_frame).then(|| done / expected)
+        (expected >= min_frames * per_frame).then_some(done / expected)
     }
 }
 

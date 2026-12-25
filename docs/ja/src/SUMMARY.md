@@ -2,7 +2,7 @@
 
 - [はじめに](intro.md)
 
-# はじめに (Getting Started)
+# インストールと初期設定
 
 - [インストール方法を選ぶ](getting-started/overview.md)
 - [Linux へのインストール](getting-started/install-linux.md)
@@ -14,13 +14,21 @@
 
 # チュートリアル
 
-- [チュートリアル: ARP スイープ](tutorials/arp-sweep.md)
-- [チュートリアル: VLAN タグ付き TCP SYN 大量送信](tutorials/vlan-syn-flood.md)
-- [チュートリアル: IPv6 と近隣探索 (NDP)](tutorials/ipv6-ndp.md)
-- [チュートリアル: 負荷とレート制御](tutorials/rate-control.md)
-- [チュートリアル: pcap からテンプレートへ変換して再生](tutorials/pcap-replay.md)
-- [チュートリアル: DHCP サーバの負荷試験](tutorials/dhcp-load.md)
-- [チュートリアル: IS-IS Hello で隣接を Up にする](tutorials/isis-adjacency.md)
+- [ARP スイープ](tutorials/arp-sweep.md)
+- [VLAN タグ付き TCP SYN 大量送信](tutorials/vlan-syn-flood.md)
+- [IPv6 と近隣探索 (NDP)](tutorials/ipv6-ndp.md)
+- [負荷とレート制御](tutorials/rate-control.md)
+- [pcap からテンプレートへ変換して再生](tutorials/pcap-replay.md)
+- [DHCP サーバーの負荷試験](tutorials/dhcp-load.md)
+- [IS-IS Hello で隣接を Up にする](tutorials/isis-adjacency.md)
+
+# 機能ガイド
+
+- [トラフィックテスト](operations/traffic-test.md)
+- [受信と検証](operations/rx-verify.md)
+- [Web ターミナル (SSH / Telnet)](operations/terminal.md)
+- [SNMP ツール](operations/snmp.md)
+- [DHCP サーバー](operations/dhcp.md)
 
 # リファレンス
 
@@ -231,7 +239,7 @@
   - [SRv6 SRH / SR-MPLS (P2)](protocols/srv6.md)
   - [PTP / ESMC / CFM / R-APS / 802.3ah OAM (P2)](protocols/timing-oam.md)
   - [MACsec / GTPv2-C / Diameter / SIP / RTP (P2)](protocols/mobile-voip.md)
-  - [ユーザ定義プロトコル (protocols.d)](protocols/user-defined.md)
+  - [ユーザー定義プロトコル (protocols.d)](protocols/user-defined.md)
 - [テンプレートスキーマ](reference/template-schema.md)
 - [API リファレンス](reference/api.md)
 - [CLI リファレンス](reference/cli.md)
@@ -248,11 +256,6 @@
 - [相互接続確認](operations/interop.md)
 - [性能チューニング](operations/tuning.md)
 - [認証と TLS](operations/security.md)
-- [Web ターミナル (SSH / Telnet)](operations/terminal.md)
-- [トラフィックテスト](operations/traffic-test.md)
-- [受信と検証](operations/rx-verify.md)
-- [SNMP ツール](operations/snmp.md)
-- [DHCP サーバー](operations/dhcp.md)
 
 # 開発者ガイド
 
@@ -261,7 +264,7 @@
 - [i18n 文字列の追加手順](dev/add-i18n.md)
 - [リリース手順](dev/release.md)
 
-# FAQ / トラブルシュート
+# トラブルシュート
 
 - [FAQ / トラブルシュート](faq/troubleshooting.md)
 
