@@ -6,7 +6,7 @@ use leptos::prelude::*;
 
 use super::{Icon, IconName};
 use crate::api::{ApiError, JobStatus};
-use crate::i18n::{tr, use_i18n};
+use crate::i18n::{tr, use_i18n, I18n};
 use crate::ws::Live;
 
 /// i18n key of a job state name.
@@ -32,6 +32,23 @@ pub(crate) fn reason_key(detail: &str) -> Option<&'static str> {
         "end_of_input" => "ui-reason-end-of-input",
         _ => return None,
     })
+}
+
+/// The server's English note on a backend, in the UI language. Notes without a
+/// translation are shown as they are.
+pub(crate) fn backend_note(i18n: I18n, note: &str) -> String {
+    let key = match note {
+        "discards frames (benchmarks, tests)" => "ui-backend-discards",
+        "writes pcapng (.pcap: classic pcap); the interface is the output path" => {
+            "ui-backend-writes-file"
+        }
+        "receives nothing (tests)" => "ui-backend-receives-nothing",
+        "replays a pcap / pcapng file; the interface is the file path" => "ui-backend-replays-file",
+        "Linux only" => "ui-backend-linux-only",
+        n if n.starts_with("not compiled in") => "ui-backend-not-built",
+        n => return n.to_owned(),
+    };
+    i18n.t(key)
 }
 
 /// Coloured job-state pill (with the finish reason / error as tooltip).

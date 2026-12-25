@@ -229,7 +229,16 @@ fn TabBar() -> impl IntoView {
             </For>
             <button
                 type="button"
-                class=move || if store.show_form.get() { BTN_PRIMARY } else { BTN }
+                class=move || {
+                    // Without a session the form below is all there is.
+                    if store.tabs.with(Vec::is_empty) && store.show_form.get() {
+                        "hidden"
+                    } else if store.show_form.get() {
+                        BTN_PRIMARY
+                    } else {
+                        BTN
+                    }
+                }
                 aria-pressed=move || store.show_form.get().to_string()
                 on:click=move |_| store.show_form.set(true)
             >

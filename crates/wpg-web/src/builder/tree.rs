@@ -47,7 +47,7 @@ pub(crate) fn TreeView() -> impl IntoView {
                         <li>
                             <button type="button" class="font-sans text-sm font-medium hover:text-sky-700 dark:hover:text-sky-400"
                                 on:click=move |_| builder.select_layer(Some(li))
-                            >{name} <span class="font-mono text-[10px] text-slate-400">{proto.clone()}</span></button>
+                            >{name}<span class="ml-1.5 font-mono text-[10px] text-slate-400">{proto.clone()}</span></button>
                             <ul class="mt-0.5 space-y-px border-l border-slate-200 pl-2 dark:border-slate-700">
                                 {layer.fields.iter().map(|f| field_node(i18n, builder, &proto, li, f, sel)).collect_view()}
                             </ul>

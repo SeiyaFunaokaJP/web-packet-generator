@@ -6,8 +6,8 @@ use leptos::prelude::*;
 
 use crate::api::{self, ApiError, BackendItem, CreateJob, JobSpec, JobStream, TemplateQuery};
 use crate::components::{
-    use_toasts, Confirm, ErrorBox, Icon, IconName, Loading, Modal, BTN, BTN_GHOST, BTN_PRIMARY,
-    INPUT, INPUT_INVALID, LABEL,
+    backend_note, use_toasts, Confirm, ErrorBox, Icon, IconName, Loading, Modal, BTN, BTN_GHOST,
+    BTN_PRIMARY, INPUT, INPUT_INVALID, LABEL,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n, I18n};
@@ -656,16 +656,17 @@ pub(crate) fn JobForm(
                                             .map(|x| {
                                                 let n = x.name.clone();
                                                 let n2 = x.name.clone();
+                                                let reason = backend_note(i18n, x.reason.as_deref().unwrap_or_default());
                                                 let label = if x.available {
                                                     x.name.clone()
                                                 } else {
-                                                    format!("{} — {}", x.name, x.reason.clone().unwrap_or_default())
+                                                    format!("{} — {reason}", x.name)
                                                 };
                                                 view! {
                                                     <option
                                                         value=n
                                                         disabled=!x.available
-                                                        title=x.reason.clone().unwrap_or_default()
+                                                        title=reason
                                                         selected=move || backend.get() == n2
                                                     >
                                                         {label}
@@ -679,7 +680,7 @@ pub(crate) fn JobForm(
                             }
                         }}
                         <p class="mt-1 text-xs text-slate-500">
-                            {move || backend_item().and_then(|b| b.reason)}
+                            {move || backend_item().and_then(|b| b.reason).map(|r| backend_note(i18n, &r))}
                         </p>
                     </div>
                     <div>

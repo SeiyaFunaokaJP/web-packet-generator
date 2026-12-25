@@ -15,8 +15,9 @@ use crate::api::{
 use crate::builder::preview::range_at_byte;
 use crate::builder::proto;
 use crate::components::{
-    reason_key, use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading, PageHeader, Stat,
-    StateBadge, BTN, BTN_GHOST, BTN_PRIMARY, CARD, INPUT, INPUT_INVALID, LABEL, TD, TD_NUM, TH,
+    backend_note, reason_key, use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading,
+    PageHeader, Stat, StateBadge, BTN, BTN_GHOST, BTN_PRIMARY, CARD, INPUT, INPUT_INVALID, LABEL,
+    TD, TD_NUM, TH,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n, I18n};
@@ -613,7 +614,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                                         .map(|x| {
                                             let n = x.name.clone();
                                             let n2 = x.name.clone();
-                                            let reason = x.reason.clone().unwrap_or_default();
+                                            let reason = backend_note(i18n, x.reason.as_deref().unwrap_or_default());
                                             let label = if x.available {
                                                 x.name.clone()
                                             } else {
@@ -638,6 +639,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                                     .and_then(Result::ok)
                                     .and_then(|l| l.into_iter().find(|x| x.name == b))
                                     .and_then(|x| x.reason)
+                                    .map(|r| backend_note(i18n, &r))
                             }}
                         </p>
                     </div>
@@ -1238,9 +1240,9 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
                     view! {
                         <span
                             class=move || if in_range(i, range.get()) {
-                                "inline-block w-[1.35rem] cursor-pointer rounded px-0.5 text-center bg-sky-200 text-sky-900 dark:bg-sky-500/40 dark:text-sky-100"
+                                "inline-block w-[1.65em] cursor-pointer rounded px-0.5 text-center bg-sky-200 text-sky-900 dark:bg-sky-500/40 dark:text-sky-100"
                             } else {
-                                "inline-block w-[1.35rem] cursor-pointer rounded px-0.5 text-center hover:bg-slate-200 dark:hover:bg-slate-700"
+                                "inline-block w-[1.65em] cursor-pointer rounded px-0.5 text-center hover:bg-slate-200 dark:hover:bg-slate-700"
                             }
                             on:click=move |_| range.set(layout_sv.with_value(|l| range_at_byte(l, i)))
                         >
@@ -1254,10 +1256,10 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
                 .map(|&c| if (0x20..0x7f).contains(&c) { char::from(c) } else { '.' })
                 .collect();
             view! {
-                <div class="flex items-center gap-3 font-mono text-xs leading-5">
-                    <span class="w-10 shrink-0 text-right text-slate-400 tabular-nums">{format!("{start:04x}")}</span>
+                <div class="flex items-center gap-2 font-mono text-[11px] leading-5 2xl:text-xs">
+                    <span class="w-9 shrink-0 text-right text-slate-400 tabular-nums">{format!("{start:04x}")}</span>
                     <span class="flex gap-px">{cells}</span>
-                    <span class="ml-2 whitespace-pre text-slate-500">{ascii}</span>
+                    <span class="whitespace-pre text-slate-500">{ascii}</span>
                 </div>
             }
         })

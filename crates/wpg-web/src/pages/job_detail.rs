@@ -9,7 +9,7 @@ use leptos_router::NavigateOptions;
 use crate::api::{self, CreateJob, JobAction, JobInfo, JobStatus, Stats};
 use crate::components::{
     reason_key, use_toasts, Confirm, Drawer, ErrorBox, Icon, IconName, Loading, Stat, StateBadge,
-    BTN, BTN_DANGER, BTN_PRIMARY, TD, TD_NUM, TH,
+    BTN, BTN_PRIMARY, TD, TD_NUM, TH,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n};
@@ -219,7 +219,7 @@ fn JobBody(
                                 </button>
                             }
                         })}
-                    <button type="button" class=BTN_DANGER disabled=move || busy.get() on:click=move |_| confirm_delete.set(true)>
+                    <button type="button" class=BTN disabled=move || busy.get() on:click=move |_| confirm_delete.set(true)>
                         <Icon name=IconName::Trash class="h-4 w-4" />
                         {tr("ui-delete")}
                     </button>

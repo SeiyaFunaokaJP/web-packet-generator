@@ -215,8 +215,16 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                     {tr("ui-tpl-favorites-only")}
                 </label>
             </div>
-            <div class=move || if tags().is_empty() { "hidden" } else { "flex flex-wrap items-center gap-1.5" } role="group" aria-label=tr("ui-tpl-tags")>
-                <span class="text-xs text-slate-500">{tr("ui-tpl-tags")}</span>
+            // Collapsed: the library has well over a hundred tags, which would push the
+            // templates off the screen. The selected tag stays visible in the summary.
+            <details class=move || if tags().is_empty() { "hidden" } else { "" }>
+                <summary class="w-fit cursor-pointer text-sm text-slate-600 dark:text-slate-300">
+                    {tr("ui-tpl-tags")}
+                    {move || tag.get().map(|t| view! {
+                        <span class="ml-2 rounded-full bg-sky-600 px-2 py-0.5 text-xs text-white">{"#"}{t}</span>
+                    })}
+                </summary>
+                <div class="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label=tr("ui-tpl-tags")>
                 {move || {
                     tags()
                         .into_iter()
@@ -240,7 +248,8 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                         })
                         .collect_view()
                 }}
-            </div>
+                </div>
+            </details>
             <Show when=move || !recent().is_empty()>
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="text-slate-500">{tr("ui-tpl-recent")}</span>

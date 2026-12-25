@@ -49,7 +49,11 @@ pub(crate) fn DashboardPage() -> impl IntoView {
     });
     let ifaces_refresh = RwSignal::new(false);
     let ifaces = LocalResource::new(move || api::ifaces(ifaces_refresh.get()));
-    let doctor = LocalResource::new(api::doctor);
+    let doctor = LocalResource::new(move || {
+        // The server translates the checks: ask again after a language switch.
+        api::set_locale(i18n.locale.get());
+        api::doctor()
+    });
     let example = LocalResource::new(move || async move {
         api::templates(TemplateQuery::default())
             .await

@@ -8,6 +8,8 @@
 import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
+const server = base.webServer as { command: string; url: string };
+
 export default defineConfig({
   ...base,
   testDir: './screenshots',
@@ -16,5 +18,7 @@ export default defineConfig({
   // The GIF frames are written here before ffmpeg assembles them.
   outputDir: './test-results/screenshots',
   use: { ...base.use, trace: 'off' },
+  // A relative data directory: the job details show the path of the written file.
+  webServer: { ...server, command: server.command.replace(/--data-dir "[^"]*"/, '--data-dir .data') },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
 });

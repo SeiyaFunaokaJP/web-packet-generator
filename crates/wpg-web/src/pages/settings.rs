@@ -48,7 +48,11 @@ pub(crate) fn SettingsPage() -> impl IntoView {
     let live = use_live();
     let toasts = use_toasts();
     let version = LocalResource::new(api::version);
-    let doctor = LocalResource::new(api::doctor);
+    let doctor = LocalResource::new(move || {
+        // The server translates the checks: ask again after a language switch.
+        api::set_locale(i18n.locale.get());
+        api::doctor()
+    });
 
     let logout = move |_| {
         leptos::task::spawn_local(async move {
