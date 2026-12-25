@@ -59,7 +59,7 @@ Windows (PowerShell)。送信に必要な [Npcap](https://npcap.com/#download) �
 
 | OS | 送信に必要なもの |
 |---|---|
-| Linux | root で実行、または `sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg` |
+| Linux | root で実行、または `sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg` |
 | macOS | `sudo` で実行、または `/dev/bpf*` へのアクセス権 |
 | Windows | Npcap。管理者のターミナルが必要なのは、Npcap を管理者専用モードで入れた場合だけです。 |
 

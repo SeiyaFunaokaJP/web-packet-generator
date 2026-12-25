@@ -9,7 +9,7 @@ wpg (web-packet-generator) は、Web GUI でパケットを組み立て、高レ
 ## 最初に読むページ
 
 1. [インストール方法を選ぶ](getting-started/overview.md): ソースからビルドする、SSH で Linux の検証ホストにデプロイする、Docker で動かす、の 3 通りがあります。
-2. 選んだ方法のインストールページを、最初のフレームの送信まで進めます。
+2. 選んだ方法のインストールページに沿って進めます。ビルドから最初のフレームの送信までを扱います。
 3. [初回ログイン](getting-started/first-login.md): パスワードを設定し、各画面の役割を確認します。
 4. チュートリアルを [ARP スイープ](tutorials/arp-sweep.md) から進めます。
 

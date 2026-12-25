@@ -12,7 +12,7 @@ wpg is a single `wpg` executable with the web UI embedded. Release binaries are 
 
 Before you choose:
 
-- **High rates need Linux.** AF_PACKET, AF_XDP and DPDK are Linux only. Windows sends through Npcap and macOS through BPF, which suits GUI use at low to medium rates.
+- **High rates need Linux.** AF_PACKET, AF_XDP and DPDK are Linux only. Windows sends through Npcap and macOS through libpcap. Both suit GUI use at low to medium rates.
 - **Use Docker on Linux hosts only.** Docker Desktop on macOS and Windows runs containers in a VM, so frames never reach your physical NIC.
 - **You can start without privileges.** The web UI and rendering templates to pcapng files work everywhere. Only sending needs [permissions](permissions.md).
 
@@ -26,7 +26,7 @@ Before you choose:
 
 The next steps are the same for every method:
 
-1. Run `wpg doctor` and fix what it reports for sending. See [Permissions](permissions.md).
+1. Run `wpg doctor` and fix any sending problems it reports. See [Permissions](permissions.md).
 2. Start the server with `wpg serve` and open <http://127.0.0.1:8080>. The deploy script and Docker start the server for you.
 3. Set the password and learn the screens in [First login](first-login.md).
 4. Send your first frames in the [ARP sweep tutorial](../tutorials/arp-sweep.md). The tutorial starts with a dry run that writes a pcapng file instead of sending.

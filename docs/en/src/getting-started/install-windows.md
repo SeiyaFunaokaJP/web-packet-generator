@@ -4,7 +4,7 @@ Supported: Windows 10 21H2 or later. Release binaries are not published yet, so 
 
 Windows sends through Npcap, which suits GUI use at low to medium rates. Use Linux for high rates.
 
-> **Installing wpg on a Linux lab host from Windows?** You do not need to build anything on Windows. Get the repository (`git clone`, or **Download ZIP** on GitHub), then double-click `scripts\deploy.bat`. A wizard builds wpg on the host over SSH and installs wpg as a service. Only the OpenSSH client included in Windows 10 and 11 is needed. See [Deploying](../operations/deploy.md).
+> **Installing wpg on a Linux lab host from Windows?** You do not need to build anything on Windows. Get the repository (`git clone`, or **Download ZIP** on GitHub), then double-click `scripts\deploy.bat`. A wizard builds wpg on the host over SSH and installs wpg as a service. You only need the OpenSSH client included in Windows 10 and 11. See [Deploying](../operations/deploy.md).
 
 ## 1. Install the prerequisites
 
@@ -41,7 +41,7 @@ The script prints `==> Npcap SDK: LIBPCAP_LIBDIR=...` when it finds the SDK, and
 
 Two things to watch for:
 
-- **No Npcap SDK.** The build succeeds with a warning, but that `wpg.exe` cannot send. The Npcap backend (the `pcap` feature) is the only way to send on Windows, and linking it needs the SDK.
+- **No Npcap SDK.** The build succeeds with a warning, but the resulting `wpg.exe` cannot send. The Npcap backend (the `pcap` feature) is the only way to send on Windows, and linking it needs the SDK.
 - **No trunk.** The build skips the web UI with a warning. The server then shows an old web UI, or none.
 
 `build.ps1` looks for the SDK in these places:
@@ -70,7 +70,7 @@ Check these lines in the `wpg doctor` output:
 | `backend.pcap` | `build.ps1` did not find the Npcap SDK. Run `.\scripts\setup.ps1`, then build again. |
 | `caps.raw_socket` | Npcap was installed with "Restrict Npcap driver's access to Administrators only". Open PowerShell as Administrator to send, or reinstall Npcap without that option. |
 
-With Npcap's default options an ordinary PowerShell window can send. See [Permissions](permissions.md).
+With Npcap's default options, a regular PowerShell window can send. See [Permissions](permissions.md).
 
 ## 5. Start the server
 

@@ -37,7 +37,7 @@ cd web-packet-generator
 
 ## 3. 権限なしでビルド結果を確認する
 
-ファイルへの書き出しに特別な権限は不要です。
+ファイルへの書き出しに権限は不要です。
 
 ```sh
 ./target/release/wpg doctor
@@ -52,7 +52,7 @@ cd web-packet-generator
 wpg を root で実行するか、バイナリに capability を付与します。
 
 ```sh
-sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg
+sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg
 ./target/release/wpg doctor
 ```
 

@@ -34,8 +34,8 @@ cd crates/wpg-web && trunk serve        # UI on :8081, /api and /api/ws proxied
 
 ### Tests and lints
 
-The crate also compiles natively: pure logic is unit tested on the host, browser
-calls are gated on `target_arch = "wasm32"`.
+The crate also compiles natively: pure logic is unit tested on the host, and
+browser calls are gated on `target_arch = "wasm32"`.
 
 ```sh
 cargo test -p wpg-web

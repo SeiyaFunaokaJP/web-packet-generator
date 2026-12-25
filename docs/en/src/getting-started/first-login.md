@@ -8,11 +8,11 @@ wpg serve                       # listens on 127.0.0.1:8080
 
 ## Set the administrator password
 
-With no password configured, the first visit shows the **Set the administrator password** screen. Choose a password and click **Set password**.
+If no password is set, the first visit opens the **Set the administrator password** screen. Choose a password and click **Set password**.
 
 ![The login screen](../images/login.png)
 
-You can also set the password before starting. When several sources are set, the first one in this table wins:
+You can also set the password before starting the server. When several sources are set, the first one in this table wins:
 
 | Source | Notes |
 |---|---|
@@ -21,7 +21,7 @@ You can also set the password before starting. When several sources are set, the
 | The `WPG_PASSWORD` environment variable | |
 | `wpg config set-password` | Prompts for the password and stores its argon2id hash as `[auth] password_hash` in `wpg.toml` |
 
-Until a password exists, wpg refuses to listen on a non-local address.
+Until a password is set, wpg refuses to listen on a non-local address.
 
 ### Access from another machine
 
@@ -33,7 +33,7 @@ See [Authentication and TLS](../operations/security.md).
 
 ## Learn the screens
 
-After login you land on the **Dashboard**. It shows totals, running jobs, the `wpg doctor` summary and the interfaces.
+After you log in, the **Dashboard** opens. It shows totals, running jobs, the `wpg doctor` summary and the interfaces.
 
 ![The dashboard: totals, running jobs, the self-check summary and the interfaces](../images/dashboard.png)
 
@@ -61,7 +61,7 @@ The bundled library (`examples`, `protocols`, `scenarios`, `malformed`, `interop
 
 Stack layers, edit fields, and watch the hex dump and the field tree update. An empty builder offers common stacks such as "Ethernet II / IPv4 / UDP" under **Start from a common stack**.
 
-Every field starts with its default value. Type to set a manual value, and click ↺ to go back to the default. A field can also take a generator, such as a range of addresses.
+Every field starts with its default value. Type to set a manual value, and click ↺ to restore the default. A field can also take a generator, such as a range of addresses.
 
 ![The builder: layer stack, field editor with a generator on the IPv4 source address, hex dump and field tree](../images/builder.png)
 
@@ -75,15 +75,15 @@ To build malformed test traffic, turn on **Allow malformed packets** in the tool
 - Computed fields get an **Override** button.
 - Out-of-spec values become warnings.
 
-The browser remembers the switch. The switch also turns on automatically when you open a template that is already out of spec, such as the `malformed` ones.
+The browser remembers this setting. The switch also turns on automatically when you open a template that is already out of spec, such as the `malformed` ones.
 
 ### Jobs
 
 Click **New job**, pick a template, an interface, a rate and a count, and start the job.
 
-- **Write to a file instead of sending** makes a dry run that writes a pcapng file.
+- **Write to a file instead of sending** makes the job a dry run that writes a pcapng file.
 - Burst, workers and the verification signature are under **Advanced**.
-- **Run again** restarts a finished job. **Edit as new job** copies its settings into the form.
+- **Run again** restarts a finished job. **Edit as new job** copies the job's settings into the form.
 
 ![The new-job form: template, backend, dry-run file, rate, count and the verification signature](../images/job-new.png)
 

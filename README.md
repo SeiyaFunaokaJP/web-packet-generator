@@ -59,14 +59,14 @@ Sending needs privileges. `wpg doctor` shows what is missing and how to fix it:
 
 | OS | What sending needs |
 |---|---|
-| Linux | Run as root, or `sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg` |
-| macOS | Run with `sudo`, or get access to `/dev/bpf*` |
+| Linux | Run as root, or `sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg` |
+| macOS | Run with `sudo`, or make `/dev/bpf*` accessible |
 | Windows | Npcap. An Administrator terminal is needed only if Npcap was installed in administrator-only mode. |
 
 Notes on the build:
 
 - The setup script installs the pinned Rust toolchain with the WASM target and [trunk](https://trunkrs.dev), and on
-  Windows the Npcap SDK. It lists the system packages it cannot install for you.
+  Windows the Npcap SDK. The script also lists the system packages you must install yourself.
 - `./scripts/run.sh` (Windows: `.\scripts\run.ps1`) builds and starts the server in one step.
 - Linux sends through AF_PACKET and needs no extra library. macOS and Windows send through libpcap / Npcap, and
   the build scripts add that backend automatically.
@@ -100,7 +100,7 @@ guide for each OS.
 - UI and messages in Japanese, English, Chinese (Simplified / Traditional), Korean, German, French and Spanish.
   The manual is in Japanese and English.
 
-Not goals for v1: a capture and analysis tool (wpg does not replace Wireshark), stateful sessions such as full TCP
+Out of scope for v1: a capture and analysis tool (wpg does not replace Wireshark), stateful sessions such as full TCP
 handshakes, and optimisation for attack tooling.
 
 ## Architecture

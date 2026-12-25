@@ -16,7 +16,7 @@ cd web-packet-generator
 ./scripts/setup.sh          # add --just to also install the just task runner
 ```
 
-`scripts/setup.sh` installs the pinned Rust toolchain with the WASM target, and a prebuilt `trunk`, the web UI bundler. The versions are pinned in `rust-toolchain.toml` and `scripts/versions.env`.
+`scripts/setup.sh` installs the pinned Rust toolchain with the WASM target and a prebuilt `trunk` (the web UI bundler). The versions are pinned in `rust-toolchain.toml` and `scripts/versions.env`.
 
 Optional packages:
 
@@ -37,7 +37,7 @@ Add `--features pcap`, `--features afxdp` or `--dpdk` for the optional backends.
 
 ## 3. Check the build without privileges
 
-Rendering to a file needs no special rights:
+Rendering to a file needs no privileges:
 
 ```sh
 ./target/release/wpg doctor
@@ -52,7 +52,7 @@ Rendering to a file needs no special rights:
 Run wpg as root, or grant the capabilities to the binary:
 
 ```sh
-sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg
+sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg
 ./target/release/wpg doctor
 ```
 
@@ -75,6 +75,6 @@ To reach the server from another machine, set a password and start with `--bind 
 ./target/release/wpg send templates/examples/arp-sweep.wpg.yaml -i eth1 --rate 1000pps
 ```
 
-Replace `eth1` with a lab interface from `wpg ifaces`. Only send on networks you own or are authorised to test.
+Replace `eth1` with a lab interface listed by `wpg ifaces`. Only send on networks you own or are authorised to test.
 
 Continue with the [ARP sweep tutorial](../tutorials/arp-sweep.md).

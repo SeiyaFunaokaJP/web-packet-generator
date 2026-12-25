@@ -1,8 +1,8 @@
 # Permissions
 
-Sending raw frames needs privileges, and each OS grants them differently. Run `wpg doctor` to see what is missing. It prints the fix for your machine.
+Sending raw frames needs privileges, and each OS grants them differently. `wpg doctor` shows what is missing and prints the fix for your machine.
 
-Rendering templates to files and the web UI need no privileges.
+The web UI and rendering templates to files need no privileges.
 
 ## Linux
 
@@ -41,7 +41,7 @@ wpg needs [Npcap](https://npcap.com/#download). Npcap works with or without its 
 
 | Npcap installation | `caps.raw_socket` in `wpg doctor` | What to do |
 |---|---|---|
-| Default options | ok (`npcap_admin_only=no`) | Nothing. An ordinary terminal can send. |
+| Default options | ok (`npcap_admin_only=no`) | Nothing. A regular terminal can send. |
 | "Restrict Npcap driver's access to Administrators only" | fail | Run wpg from an Administrator terminal, or reinstall Npcap without that option. |
 | The setting cannot be read | warn | Sending may still work. If it fails, use an Administrator terminal. |
 | Not installed | The `npcap` check fails | Install Npcap. |

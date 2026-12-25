@@ -15,7 +15,7 @@ Each check reports `ok`, `warn`, `fail` or `skip` (not applicable on this OS).
 
 | Check id | When unmet | Meaning and fix |
 |---|---|---|
-| `caps.raw_socket` | fail | The process may open raw sockets. Linux needs `CAP_NET_RAW` or root. macOS needs access to `/dev/bpf*`. Windows needs an Administrator terminal only when Npcap is in administrator-only mode. See [Permissions](../getting-started/permissions.md). |
+| `caps.raw_socket` | fail | The process can open raw sockets. Linux needs `CAP_NET_RAW` or root. macOS needs access to `/dev/bpf*`. Windows needs an Administrator terminal only when Npcap is in administrator-only mode. See [Permissions](../getting-started/permissions.md). |
 | `iface.any_up` | warn | A non-loopback interface is up with carrier. Check the cable or link. |
 | `kernel.af_xdp` | warn | The kernel is 5.10 or later, which the AF_XDP backend needs. |
 | `kernel.tpacket_v3` | warn | The kernel is 3.2 or later. On older kernels `afpacket` falls back to `sendmmsg`. |
@@ -29,13 +29,13 @@ Each check reports `ok`, `warn`, `fail` or `skip` (not applicable on this OS).
 
 ### Sending is refused with "permission denied"
 
-Sending raw frames needs privileges. Run `wpg doctor` and apply the command on the `caps.raw_socket` line. On Linux the command looks like this:
+Sending raw frames needs privileges. Run `wpg doctor` and run the command shown on the `caps.raw_socket` line. On Linux the command looks like this:
 
 ```sh
 sudo setcap cap_net_raw,cap_net_admin+eip /path/to/wpg
 ```
 
-The capability is lost when the binary is replaced, so apply it again after every build or upgrade. See [Permissions](../getting-started/permissions.md).
+The capability is lost when the binary is replaced, so grant it again after every build or upgrade. See [Permissions](../getting-started/permissions.md).
 
 ### The rate falls short of the target
 

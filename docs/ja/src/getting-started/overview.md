@@ -12,7 +12,7 @@ wpg は、Web UI を組み込んだ単一の実行ファイル `wpg` です。�
 
 選ぶ前に確認すること:
 
-- **高レートの送信には Linux が必要です。** AF_PACKET、AF_XDP、DPDK は Linux 専用です。Windows は Npcap、macOS は BPF で送信するため、GUI での低〜中レートの利用に向いています。
+- **高レートの送信には Linux が必要です。** AF_PACKET、AF_XDP、DPDK は Linux 専用です。Windows は Npcap、macOS は libpcap で送信するため、GUI での低〜中レートの利用に向いています。
 - **Docker は Linux ホストでだけ使ってください。** macOS / Windows の Docker Desktop はコンテナを VM の中で動かすため、フレームが物理 NIC に届きません。
 - **権限がなくても始められます。** Web UI と、テンプレートの pcapng ファイルへの書き出しはどの環境でも使えます。[権限](permissions.md) が必要なのは送信だけです。
 

@@ -9,7 +9,7 @@ Only send on networks you own or are authorised to test. See the [legal notice](
 ## Start here
 
 1. [Choose how to install](getting-started/overview.md): build from source, deploy to a Linux lab host over SSH, or run with Docker.
-2. Follow the install page for your choice, up to sending your first frames.
+2. Follow the install page for that method. It takes you from the build to your first frames on the wire.
 3. [First login](getting-started/first-login.md): set the password and learn the screens.
 4. Work through the tutorials, starting with the [ARP sweep](tutorials/arp-sweep.md).
 

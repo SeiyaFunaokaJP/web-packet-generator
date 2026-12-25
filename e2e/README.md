@@ -34,13 +34,13 @@ npx playwright test
 
 `playwright.config.ts` starts `target/debug/wpg serve` on `127.0.0.1:18765`
 with a fixed admin password, the repository's `templates/` as the library and
-a fresh `e2e/.data/` data directory, and stops it afterwards. Environment
+a fresh `e2e/.data/` data directory, and stops the server afterwards. Environment
 variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `WPG_BIN` | `../target/debug/wpg` | Server binary to start |
-| `WPG_E2E_PORT` | `18765` | Port it listens on |
+| `WPG_E2E_PORT` | `18765` | Port the server listens on |
 
 The specs share one server and run one after another (`workers: 1`). Use
 unique names (`helpers.unique`) for anything a spec creates. Prefer role and
@@ -54,7 +54,7 @@ On failure, traces are kept under `test-results/`
 
 `screenshots/capture.spec.ts` takes the screenshots and the builder GIF used in
 the README and the user guide (`docs/{en,ja}/src/images/`), each screen in
-English and Japanese from the same run. It has its own config, so
+English and Japanese from the same run. This spec has its own config, so
 `npx playwright test` does not run it:
 
 ```sh
@@ -63,7 +63,7 @@ just screenshots
 cd e2e && npx playwright test -c screenshots.config.ts
 ```
 
-The GIF is assembled by `ffmpeg` (skipped with a message when it is not
-installed). Shots show the machine they were taken on (interfaces, `wpg doctor`
-warnings), so take them on a Linux host and look through the diff before
+`ffmpeg` assembles the GIF. Without `ffmpeg`, the run skips the GIF with a
+message. Screenshots show details of the machine they were taken on (interfaces,
+`wpg doctor` warnings), so take them on a Linux host and review the diff before
 committing.

@@ -16,7 +16,7 @@ cd web-packet-generator
 ./scripts/setup.sh                         # add --just to also install the just task runner
 ```
 
-`scripts/setup.sh` installs the pinned Rust toolchain with the WASM target, and a prebuilt `trunk`, the web UI bundler. The versions are pinned in `rust-toolchain.toml` and `scripts/versions.env`.
+`scripts/setup.sh` installs the pinned Rust toolchain with the WASM target and a prebuilt `trunk` (the web UI bundler). The versions are pinned in `rust-toolchain.toml` and `scripts/versions.env`.
 
 ## 2. Build
 
@@ -60,7 +60,7 @@ wpg listens on `127.0.0.1:8080` and loads the templates under `./templates`. Ope
 sudo ./target/release/wpg send templates/examples/arp-sweep.wpg.yaml -i en0 --rate 1000pps
 ```
 
-Replace `en0` with a lab interface from `wpg ifaces`. Only send on networks you own or are authorised to test.
+Replace `en0` with a lab interface listed by `wpg ifaces`. Only send on networks you own or are authorised to test.
 
 Continue with the [ARP sweep tutorial](../tutorials/arp-sweep.md).
 
