@@ -168,8 +168,8 @@ doctor-summary = 정상 { $ok }개, 경고 { $warn }개, 실패 { $fail }개
 doctor-skip = 이 운영 체제에는 해당되지 않습니다
 doctor-caps-ok = 원시 소켓을 사용할 수 있습니다
 doctor-caps-missing = 원시 패킷 송신 권한이 없습니다(CAP_NET_RAW / root / Administrator)
-doctor-caps-npcap-user = 관리자 권한이 아니지만 Npcap이 관리자가 아닌 사용자에게도 캡처와 전송을 허용합니다
-doctor-caps-npcap-admin = Npcap이 관리자 전용으로 제한되어 있습니다. 전송하려면 관리자 권한으로 연 터미널에서 wpg를 실행하세요
+doctor-caps-npcap-user = 관리자 권한으로 실행하지 않았지만 Npcap이 모든 사용자에게 캡처와 송신을 허용합니다
+doctor-caps-npcap-admin = Npcap이 관리자 전용으로 제한되어 있습니다. 송신하려면 관리자 권한으로 연 터미널에서 wpg를 실행하십시오
 doctor-fix-caps = 권한을 부여하십시오: { $hint }
 doctor-iface-ok = 사용 가능한 네트워크 인터페이스가 하나 이상 up 상태입니다
 doctor-iface-none = 캐리어가 있는 up 상태의 비루프백 인터페이스가 없습니다
@@ -193,12 +193,12 @@ doctor-pcaplib-ok = libpcap을 사용할 수 있습니다
 doctor-pcaplib-missing = libpcap을 찾을 수 없습니다. pcap 백엔드를 사용할 수 없습니다
 doctor-fix-pcaplib = libpcap을 설치하십시오: { $hint }
 # 웹 UI 포함 여부와 Windows 이외의 pcap 백엔드 (wpg serve / wpg doctor)
-serve-banner-webui-missing = 웹 UI           포함되지 않음: crates/wpg-web에서 `trunk build`를 실행한 다음 wpg를 다시 빌드하십시오
+serve-banner-webui-missing = 웹 UI            포함되지 않음: crates/wpg-web에서 `trunk build`를 실행한 다음 wpg를 다시 빌드하십시오
 doctor-webui-ok = 웹 UI가 포함되어 있습니다
 doctor-webui-missing = 웹 UI가 포함되어 있지 않습니다. wpg serve는 임시 페이지를 표시합니다
 doctor-fix-webui = 웹 UI를 포함하여 wpg를 다시 빌드하십시오: { $hint }
 doctor-pcap-backend-ok-macos = 이 wpg에는 pcap 백엔드가 포함되어 있습니다
-doctor-pcap-backend-missing-macos = 이 wpg는 pcap 백엔드 없이 빌드되어 macOS에서 전송할 수 없습니다
+doctor-pcap-backend-missing-macos = 이 wpg는 pcap 백엔드 없이 빌드되어 macOS에서 송신할 수 없습니다
 doctor-fix-pcap-backend-macos = pcap 백엔드를 포함하여 다시 빌드하십시오: { $hint }
 doctor-pcaplib-unused = 필요 없음: 이 wpg는 pcap 백엔드 없이 빌드되었습니다
 
@@ -217,11 +217,11 @@ lint-missing-variable = 변수 `{ $value }`에 기본값이 없고 값도 지정
 lint-unused-variable = 변수 `{ $value }`는 사용되지 않습니다.
 lint-duplicate-variable = 변수 `{ $value }`가 두 번 이상 선언되었습니다.
 lint-var-syntax = `{ $value }`에 닫히지 않은 변수 플레이스홀더가 있습니다.
-lint-override-unknown = 알 수 없는 변수 재정의 `{ $value }`입니다.
+lint-override-unknown = 템플릿에 변수 `{ $value }`이(가) 없습니다.
 lint-var-bad-type = 변수 `{ $name }`: `{ $value }`은(는) 올바른 { $expected }이(가) 아닙니다.
 lint-var-out-of-range = 변수 `{ $name }`: { $value }이(가) 범위 { $expected }을(를) 벗어났습니다.
 lint-var-not-a-choice = 변수 `{ $name }`: `{ $value }`은(는) { $expected } 중 하나가 아닙니다.
-lint-var-required = 변수 `{ $name }`은(는) 필수입니다. 값을 지정하세요.
+lint-var-required = 변수 `{ $name }`은(는) 필수입니다. 값을 지정하십시오.
 lint-var-required-default = 변수 `{ $name }`은(는) 필수이므로 기본값을 가질 수 없습니다.
 lint-var-range-type = 변수 `{ $name }`: min과 max에는 uint 또는 int 유형이 필요합니다.
 lint-var-empty-range = 변수 `{ $name }`: min { $min }이(가) max { $max }보다 큽니다.
@@ -251,7 +251,7 @@ cli-bad-var = 잘못된 --var `{ $value }`입니다. NAME=VALUE 형식이어야 
 cli-bad-override = 잘못된 { $flag } `{ $value }`입니다. LAYER.FIELD=VALUE 형식이어야 합니다.
 cli-bad-gen = 잘못된 --gen `{ $value }`입니다: { $error }
 cli-vars-file-error = 변수 파일 { $value }을(를) 읽을 수 없습니다: { $error }
-lint-override-layer = 템플릿에 레이어 `{ $value }`가 없습니다. 레이어: { $protocols }
+lint-override-layer = 템플릿에 계층 `{ $value }`이(가) 없습니다. 계층: { $protocols }
 lint-override-field = 프로토콜 `{ $protocol }`에 필드 `{ $field }`가 없습니다. 후보: { $fields }
 
 ## wpg send / wpg bench (진행 상황, 요약, 오류)
@@ -456,7 +456,7 @@ remote-error-decode = 서버 응답을 해석할 수 없습니다: { $error }
 remote-error-template = { $file }: { $error }
 remote-jobs-none = 작업이 없습니다.
 remote-job-started = 작업 { $id }({ $name })을(를) 시작했습니다.
-remote-job-stopping = 작업 { $id }을(를) 중지하는 중입니다.
+remote-job-stopping = 작업 { $id }을(를) 정지하는 중입니다.
 remote-wait-timeout = 작업 { $id }이(가) 아직 끝나지 않았습니다. 대기를 중단했습니다.
 remote-template-pushed = { $file }을(를) { $id }(으)로 업로드했습니다.
 docgen-cli-note-remote = API 토큰으로 실행 중인 서버를 API를 통해 조작합니다. [인증과 TLS](../operations/security.md#api-tokens)를 참조하십시오. 종료 상태: 0 성공, 1 작업 실패(`jobs wait`, `jobs start --wait`), 2 그 밖의 오류.
@@ -485,7 +485,7 @@ ui-set-token-revoked = 토큰을 폐기했습니다
 
 ## wpg serve
 serve-banner-title = { $app } { $version }
-serve-banner-listen = 수신 대기       { $url }/
+serve-banner-listen = 수신 대기        { $url }/
 serve-banner-docs = API 문서         { $url }/api/docs/
 serve-banner-config = 구성             { $source }
 serve-banner-data = 데이터 디렉터리  { $path }
