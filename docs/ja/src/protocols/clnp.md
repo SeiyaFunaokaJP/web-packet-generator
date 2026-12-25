@@ -2,7 +2,7 @@
 
 Status: draft
 
-CLNP (ISO 8473-1) と ES-IS (ISO 9542) の PDU を組み立てます。どちらも [OSI カプセル化](osi.md) の上に直接載ります。サンプル: `templates/protocols/l3/clnp-*.wpg.yaml` と `templates/protocols/routing/esis-*.wpg.yaml`。ソース: `crates/wpg-protocols/src/clnp.rs`。
+CLNP (ISO 8473-1) と ES-IS (ISO 9542) の PDU を組み立てます。どちらも [OSI カプセル化](osi.md) の上に直接載ります。サンプル: `templates/protocols/l3/clnp-*.wpg.yaml` と `templates/protocols/routing/esis-*.wpg.yaml`。
 
 ## PDU の選択とレイヤの積み方
 
@@ -22,7 +22,6 @@ dot3 / llc / esis_ish              # 宛先 09:00:2b:00:00:04 (AllEndSystems)
 ppp / clnp / payload               # PPP protocol 0x0023
 ```
 
-- LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は自動で設定されます。
 - `clnp` レイヤはヘッダだけです。データは次のレイヤ (通常は `payload` か `raw`) に置きます。DT ではトランスポート PDU、ER では破棄した PDU のヘッダ、ERQ / ERP ではエコーする PDU です。
 
 ## キャプチャのデコード
@@ -37,7 +36,7 @@ ppp / clnp / payload               # PPP protocol 0x0023
 |---|---|
 | `length_indicator` | ヘッダ長 (オクテット)。CLNP はオプションの終わりまで、ES-IS は PDU 全体 |
 | `segment_length` (CLNP) | PDU 全体 (ヘッダ + データ) の長さ |
-| `checksum` | ヘッダ (CLNP) または PDU 全体 (ES-IS) の ISO 8473 Fletcher チェックサム。手動の `0` は「チェックサム不使用」を表します。`0` はそのまま送出され、自動計算値との不一致として報告されます (計算値が 0 になることはありません) |
+| `checksum` | ヘッダ (CLNP) または PDU 全体 (ES-IS) の ISO 8473 Fletcher チェックサム。手動の `0` は「チェックサム不使用」を表します。`0` はそのまま送信され、自動計算値との不一致として報告されます |
 | `sp` (CLNP) | `segmentation` に要素があれば 1、なければ 0 |
 | `number_of_source_addresses` (ESH) | `source_addresses` の数 |
 | `bsnpa_length` (RD) | `bsnpa` のサイズ |
@@ -70,8 +69,8 @@ CLNP のセグメンテーション部は、要素が最大 1 個のリストで
 
 ## 制約
 
-- セグメンテーション部の `total_length` は計算しません。大きな PDU を複数フレームに分割する機能も、再構成する機能もありません。
-- セキュリティと QoS 維持の値はオクテット列です。グローバル一意、送信元アドレス固有などの形式ごとには分解しません。
+- セグメンテーション部の `total_length` は計算しません。大きな PDU の分割と再構成もしません。
+- セキュリティと QoS 維持の値はオクテット列で、形式ごとには分解しません。
 - リダイレクトのサブネットワークアドレス (`bsnpa`) はオクテット列です。MAC アドレスなら 6 オクテットで、`"02 00 00 00 00 02"` のように書きます。
 - `net` を空 (`""`) にすると、エンドシステムへのリダイレクトになります。
 

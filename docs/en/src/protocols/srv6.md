@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build SRv6 packets with a Segment Routing Header (RFC 8754) and SR-MPLS label stacks (RFC 8660). Samples: `templates/protocols/srv6/`, `templates/protocols/mpls/sr-mpls-entropy` and `templates/scenarios/sr-mpls-prefix-sid-sweep`. Source: `crates/wpg-protocols/src/ipv6.rs` (`ipv6_srh`) and `encap.rs` (`mpls`).
+Build SRv6 packets with a Segment Routing Header (RFC 8754) and SR-MPLS label stacks (RFC 8660). Samples: `templates/protocols/srv6/`, `templates/protocols/mpls/sr-mpls-entropy` and `templates/scenarios/sr-mpls-prefix-sid-sweep`.
 
 ## Stack the layers
 

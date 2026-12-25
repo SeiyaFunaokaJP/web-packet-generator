@@ -36,9 +36,9 @@ In the API, set `"continuous": true` on a job to get the same behaviour.
 | Out of order / Duplicates | Frames that arrived in the wrong order / twice |
 | Latency / Jitter | Receive time minus transmit time, and how much it varies |
 
-With the receive port set to "None", the page shows the transmit side only.
+With the receive port set to "None (transmit only)", the page shows the transmit side only.
 
-The receive side identifies the frames of a test by the [signature](rx-verify.md#signatures) written into the last 24 octets of every frame. Keep the following in mind:
+The receive side identifies the frames of a test by the [signature](rx-verify.md#signatures) written into the last 24 octets of every frame. Note:
 
 - A frame with fewer than 24 octets of payload cannot carry a signature. The receive side does not count these frames. The page shows their number below the result.
 - Latency is meaningful only when both ports are on the same host, or on hosts with synchronised clocks.
@@ -48,4 +48,4 @@ The receive side identifies the frames of a test by the [signature](rx-verify.md
 
 Some servers have no backend that can send on a real interface, for example a Windows build without Npcap. On such a server, a message at the top of the page says so, and the frames are discarded. The self-diagnosis on the "Settings" page shows the reason.
 
-You can also choose the backend under "Advanced". "Automatic" works in most cases.
+"Advanced" lets you choose the backend. The automatic choice works in most cases.

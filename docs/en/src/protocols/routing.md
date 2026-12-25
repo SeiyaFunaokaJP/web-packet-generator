@@ -2,13 +2,11 @@
 
 Status: draft
 
-wpg builds and decodes OSPFv2, OSPFv3, BGP-4, RIPv1 and v2, RIPng and EIGRP. Samples are in `templates/protocols/routing/`. The definitions are in `crates/wpg-protocols/src/routing.rs`.
+wpg builds and decodes OSPFv2, OSPFv3, BGP-4, RIPv1 and v2, RIPng and EIGRP. Samples are in `templates/protocols/routing/`.
 
 OSPFv2 Opaque LSAs with Segment Routing and the BGP multiprotocol NLRI (IPv6, VPN, EVPN) are on the [OSPF Opaque / SR, BGP MP / VPN / EVPN](routing-ext.md) page.
 
 ## Protocols and samples
-
-Sample names are given without the `.wpg.yaml` extension.
 
 | id | Protocol | Layer below | Samples |
 |---|---|---|---|
@@ -18,12 +16,6 @@ Sample names are given without the `.wpg.yaml` extension.
 | `rip` | RIPv1 / v2 | UDP 520 | `ripv1-request`, `ripv2-response` |
 | `ripng` | RIPng | UDP 521 | `ripng-response` |
 | `eigrp` | EIGRP (basic TLVs) | IP protocol 88 (IPv4 / IPv6) | `eigrp-hello`, `eigrp-update` |
-
-To try a sample, render it to a capture file:
-
-```sh
-wpg render templates/protocols/routing/ospfv2-hello.wpg.yaml -o ospf.pcapng
-```
 
 ### Stacking the layers
 
@@ -50,19 +42,19 @@ ipv4 / tcp / bgp                 # a KEEPALIVE is the header alone (type 4 is th
 
 ## Fields you set by hand
 
-- `num_lsas` of `ospfv2_lsu` / `ospfv3_lsu`. The value is normally 1, because an LSU carries one typed LSA.
+- `num_lsas` of `ospfv2_lsu` / `ospfv3_lsu`, normally 1.
 - `ls_checksum` of the LSA headers listed inside DBD / LSAck.
 
 ## Limits and approximations
 
-- **OSPFv2 authentication**: the checksum leaves out the 64-bit authentication field, so it is exact for null and simple-password authentication. With cryptographic authentication (AuType 2), set the checksum to 0 by hand. In the builder, turn on “Allow malformed packets” to override the checksum. The cryptographic authentication trailer after the packet is not modelled.
-- **One typed LSA per LSU**: no further LSA can follow a typed LSA body, because there is no repeated-layer construct.
-- **LS types that share a body**: OSPFv2 types 3 / 4 and 5 / 7, and OSPFv3 `0x4005` / `0x2007`, have the same body layout, so Auto announces the first type of each pair. For the other type, set `ls_type` by hand. wpg then warns about a next-protocol mismatch, but the packet can be sent.
-- **OSPF TOS entries and prefix lists**: OSPFv2 TOS entries and the OSPFv3 prefix lists are not typed. They stay opaque `prefixes` / `address_prefix` octets. The TOS entries are those of a router link with `num_tos` > 0 and the summary / external TOS metrics.
-- **BGP routes (NLRI / withdrawn routes)**: lists of `{length, prefix}`. The length is in bits and the prefix has `ceil(length / 8)` octets. A hex string is still accepted as verbatim octets.
+- **OSPFv2 authentication**: the checksum leaves out the 64-bit authentication field, so it is exact for null and simple-password authentication. With cryptographic authentication (AuType 2), set the checksum to 0 by hand (in the Builder, turn on **Allow malformed packets**). The cryptographic authentication trailer is not modelled.
+- **One typed LSA per LSU**: no further LSA can follow a typed LSA body.
+- **LS types that share a body**: OSPFv2 types 3 / 4 and 5 / 7, and OSPFv3 `0x4005` / `0x2007`, have the same body layout, so Auto sets the first type of each pair. For the other type, set `ls_type` by hand. wpg warns about a next-protocol mismatch, but still sends the packet.
+- OSPFv2 TOS entries (router-link `num_tos` > 0, summary / external TOS metrics) and the OSPFv3 prefix lists are not typed. They stay opaque `prefixes` / `address_prefix` octets.
+- **BGP routes (NLRI / withdrawn routes)**: lists of `{length, prefix}`. The length is in bits and the prefix has `ceil(length / 8)` octets. A hex string is also accepted, as verbatim octets.
 - **BGP path attributes**: a TLV with a 16-bit type (flags << 8 | type code). The length is 8 bits, or 16 bits with the Extended Length flag (`0x10`). The flag is set automatically above 255 octets and is kept when you give it in an explicit `type`. `AS_PATH` and `AGGREGATOR` use 4-octet AS numbers (RFC 6793). Extended optional parameters (RFC 9072) are not supported.
-- **BGP decoding**: only the first BGP message in a segment is decoded.
-- **EIGRP**: route TLVs end in a variable-length destination of `ceil(prefix_length / 8)` octets. The destination is kept as `destination` octets that run to the end of the TLV value, so a multi-destination TLV stays in that one field.
+- Only the first BGP message in a segment is decoded.
+- **EIGRP**: route TLVs keep their variable-length destination as `destination` octets that run to the end of the TLV value. A multi-destination TLV stays in that one field.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

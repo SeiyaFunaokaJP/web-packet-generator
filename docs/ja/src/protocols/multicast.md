@@ -2,7 +2,7 @@
 
 Status: draft
 
-wpg は IGMPv1・v2・v3、MLDv1・v2、PIM-SM v2 のビルドとデコードに対応しています。サンプルは `templates/protocols/mcast/` に、定義は `crates/wpg-protocols/src/mcast.rs` にあります。
+wpg は IGMPv1・v2・v3、MLDv1・v2、PIM-SM v2 をビルド、デコードできます。サンプルは `templates/protocols/mcast/` にあります。
 
 ## 対応プロトコルとサンプル
 
@@ -17,15 +17,9 @@ wpg は IGMPv1・v2・v3、MLDv1・v2、PIM-SM v2 のビルドとデコードに
 | `pim` + `pim_hello` / `pim_join_prune` | PIM-SM v2 | IPv4 protocol 103 | `pim-hello.wpg.yaml`、`pim-join-prune.wpg.yaml` |
 | `pim_register` | PIM Register (単独定義) | ビルド時に選択 (デコードは `pim`) | `pim-register.wpg.yaml` |
 
-サンプルを試すには、キャプチャファイルに書き出します。
-
-```sh
-wpg render templates/protocols/mcast/igmpv3-report.wpg.yaml -o igmp.pcapng
-```
-
 ### レイヤの積み方
 
-IGMP と PIM は、ICMPv6 と同じく 2 レイヤです。`type` とチェックサムを持つ共通ヘッダと、本体に分かれます。ヘッダの `type` は本体から Auto で決まります。MLD の本体は `icmpv6` の上に積みます。
+IGMP と PIM は、共通ヘッダと本体の 2 レイヤです。MLD の本体は `icmpv6` の上に積みます。
 
 ```text
 ipv4 / igmp / igmpv3_report
@@ -47,8 +41,8 @@ IGMP と MLD には Router Alert オプションが必要です。サンプル�
 
 ## 制約と近似
 
-- **v2 と v3 のクエリ** は、長さでしか区別できません。残りが 8 オクテット以上 (IGMPv3) または 24 オクテット以上 (MLDv2) のクエリは、IGMPv3 / MLDv2 のクエリ本体としてデコードします。それより短いクエリは `igmpv2` / `mld` としてデコードします。
-- **PIM Register**: `pim_register` は、PIM ヘッダを繰り返した単独の定義です。Register のチェックサムが、カプセル化したパケットを対象にしないためです。IP protocol 103 は `pim` としてデコードされるので、受信した Register の本体は `raw` になります。内側のパケットは、先頭ニブルで IPv4 か IPv6 かを判別します。
+- **v2 と v3 のクエリ** は、長さでしか区別できません。残りが 8 オクテット以上 (IGMPv3) または 24 オクテット以上 (MLDv2) のクエリは、IGMPv3 / MLDv2 のクエリ本体としてデコードします。それより短ければ `igmpv2` / `mld` になります。
+- **PIM Register**: `pim_register` は、PIM ヘッダを繰り返した単独の定義です。Register のチェックサムが、カプセル化したパケットを対象にしないためです。IP protocol 103 は `pim` としてデコードされるので、受信した Register の本体は `raw` になります。内側のパケットは先頭ニブルで IPv4 / IPv6 を判別します。
 - **PIM over IPv6**: `pim` は IPv4 からだけ到達し、通常のインターネットチェックサムを使います。PIM over IPv6 のチェックサムには IPv6 疑似ヘッダが必要ですが、チェックサムの種類を下位レイヤで切り替えられないためです。
 - **PIM のエンコード済みアドレス** は、IPv4 (アドレスファミリ 1) だけが型付けされています。
 

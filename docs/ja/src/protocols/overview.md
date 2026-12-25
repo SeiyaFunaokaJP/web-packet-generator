@@ -4,7 +4,7 @@ Status: draft
 
 この章では、プロトコル群ごとに「wpg でそのパケットを作れるか」と「フィールド一覧だけでは分からない注意点」をまとめます。
 
-フィールド一覧は、自動生成の [プロトコルリファレンス](../reference/protocols.md) にプロトコルごとのページがあります。この章の各ページの末尾には、扱うプロトコルのリファレンスページへのリンクがあります。
+フィールド一覧は、自動生成の [プロトコルリファレンス](../reference/protocols.md) のプロトコルごとのページにあります。各ページの末尾には、扱うプロトコルのリファレンスページへのリンクがあります。
 
 各ページの内容:
 
@@ -13,7 +13,7 @@ Status: draft
 - 実機と異なる近似と、表現できない部分
 - 同梱のサンプルテンプレート (`templates/protocols/`)
 
-フィールドごとの説明は、ビルダーのフィールド編集と `GET /api/protocols` でも確認できます。制約の一次情報は `crates/wpg-protocols/src/` の各モジュールのドキュメントです。この章と食い違う場合は、コードが正です。
+フィールドごとの説明は、ビルダーの **フィールド編集** と `GET /api/protocols` でも確認できます。
 
 | ページ | プロトコル |
 |---|---|
@@ -41,7 +41,7 @@ $ wpg render templates/protocols/routing/ospfv2-hello.wpg.yaml -o /tmp/ospf.pcap
 $ tshark -r /tmp/ospf.pcapng -V
 ```
 
-すべてのサンプルは、`crates/wpg-template/tests/samples.rs` で lint と render を検査しています。P1 の golden バイトテストは `crates/wpg-protocols/tests/p1_*.rs` にあります。`WPG_TSHARK=1` を付けて実行すると、tshark が各プロトコルを認識し、malformed と判定しないことも確認します。
+ほかのページのサンプルも同じ方法で試せます。同梱のサンプルは、すべてテストで lint と render を検査しています。
 
 ## 共通の考え方
 

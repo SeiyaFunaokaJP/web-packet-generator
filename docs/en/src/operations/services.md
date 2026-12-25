@@ -2,9 +2,9 @@
 
 Status: draft
 
-Service definitions for systemd, launchd and Windows are in `packaging/`, both in the repository and in every release archive. Each one runs `wpg serve` with a fixed configuration file (`WPG_CONFIG`) and a fixed data directory (`WPG_DATA_DIR`).
+Service definitions for systemd, launchd and Windows are in `packaging/`, in the repository and in every release archive. Each one runs `wpg serve` with a fixed configuration file (`WPG_CONFIG`) and data directory (`WPG_DATA_DIR`).
 
-On every platform, do these two things before the first start:
+Before the first start:
 
 1. Create the configuration: `wpg config init --path <file>`.
 2. Set a password: `wpg config set-password --config <file>`. A server that listens on a non-loopback address refuses to start without a password.
@@ -28,12 +28,11 @@ journalctl -u wpg -f
 
 What the unit does:
 
-- Runs as the unprivileged user `wpg`. Raw sockets come from `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN`, so the binary needs no `setcap` for the service. File capabilities are ignored under `NoNewPrivileges=yes` anyway.
+- Runs as the unprivileged user `wpg`. Raw sockets come from `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN`, so the binary needs no `setcap` for the service.
 - `StateDirectory=wpg` creates `/var/lib/wpg` owned by `wpg`. `ProtectSystem=strict` makes the rest of the file system read-only for the server.
 - `EnvironmentFile=-/etc/wpg/wpg.env` holds per-host `WPG_*` overrides. deploy.sh writes this file.
-- `LimitMEMLOCK=infinity` is for the AF_XDP backend: kernels before 5.11 charge UMEM to `RLIMIT_MEMLOCK`.
+- `LimitMEMLOCK=infinity` is for the AF_XDP backend.
 - `RestrictAddressFamilies` allows `AF_PACKET`, `AF_XDP` and `AF_NETLINK` besides IP and Unix sockets.
-- `Restart=on-failure` restarts the server 2 seconds after a crash.
 
 To change the listen address, set `bind` in `wpg.toml` or `WPG_SERVER__BIND=` in `wpg.env`, then run `sudo systemctl restart wpg`.
 
@@ -53,13 +52,11 @@ tail -f /usr/local/var/log/wpg.log
 
 - Stop and remove the daemon: `sudo launchctl bootout system/io.github.seiyafunaokajp.wpg`.
 - `KeepAlive` restarts the server when it exits with an error.
-- Remove the quarantine attribute from a downloaded binary first, or launchd cannot start the binary. See [Install on macOS](../getting-started/install-macos.md#release-binaries-gatekeeper-and-quarantine).
+- Remove the quarantine attribute from a downloaded binary first, or launchd cannot start the binary. See [Install on macOS](../getting-started/install-macos.md#run-a-release-archive-past-gatekeeper).
 
 ## Windows
 
-Use the scheduled task or a service wrapper below. Do not register `wpg.exe` directly with `sc.exe create wpg binPath= "C:\...\wpg.exe serve"`: `wpg.exe` is a console program and does not speak the Service Control Manager protocol, so that service fails to start with error 1053.
-
-Npcap must be installed in either case; `wpg doctor` checks for it.
+Use the scheduled task or a service wrapper below. Both need Npcap; `wpg doctor` checks for it. Do not register `wpg.exe` with `sc.exe create`: `wpg.exe` is a console program, so that service fails to start with error 1053.
 
 ### Scheduled task (built in)
 
@@ -75,9 +72,8 @@ Npcap must be installed in either case; `wpg doctor` checks for it.
 
 `-Action Install` does the following:
 
-- Creates `C:\ProgramData\wpg\wpg.toml` with `wpg config init` when the file is missing. `-ConfigFile` and `-DataDir` change the locations.
-- Keeps the data in `C:\ProgramData\wpg\data`.
-- Restricts the directories it creates to `SYSTEM` and Administrators. By default every user may read new folders under `C:\ProgramData`, and these folders hold the password hash, the database and the TLS key. Existing directories keep their permissions.
+- Creates `C:\ProgramData\wpg\wpg.toml` when the file is missing, and keeps the data in `C:\ProgramData\wpg\data`.
+- Restricts the directories it creates to `SYSTEM` and Administrators, because they hold the password hash, the database and the TLS key. Existing directories keep their permissions.
 - Warns when Npcap is missing.
 
 Before binding to a non-loopback address, set the password from an elevated PowerShell:
@@ -105,7 +101,5 @@ Allow `wpg.exe` through Windows Defender Firewall only if wpg listens on a non-l
 ## Verification status
 
 - **systemd:** `scripts/deploy.sh` started the unit in an Ubuntu 24.04 container running systemd. The server ran as `wpg` with only `CAP_NET_RAW` and `CAP_NET_ADMIN` and answered `/api/health`. `systemd-analyze verify` accepts the unit.
-- **launchd:** the release workflow installs the daemon from the Apple silicon archive on a macOS 14 runner as described above, checks `/api/health`, then stops and removes the daemon.
-- **Windows scheduled task:** the release workflow does the same with the Windows archive on a Windows Server runner. It also checks that `BUILTIN\Users` cannot read the configuration directory.
-- Both release jobs pass. See "What CI checks" in [Release process](../dev/release.md).
+- **launchd and the Windows scheduled task:** the release workflow installs each from its release archive as described above, checks `/api/health`, then removes it. On Windows it also checks that `BUILTIN\Users` cannot read the configuration directory. See "What CI checks" in [Release process](../dev/release.md).
 - **Not covered:** a reboot (the boot trigger and `RunAtLoad` themselves), the NSSM / WinSW wrappers, and sending through Npcap on Windows.

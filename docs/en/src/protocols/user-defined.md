@@ -1,6 +1,6 @@
 # User-defined protocols (protocols.d)
 
-Add proprietary or in-house protocols as YAML files, without writing Rust. A user-defined protocol works like a built-in one: building with Auto lengths and checksums, parsing (`wpg import` and the packet tree on the Receive page), generators, and the Builder with its preview.
+Add proprietary or in-house protocols as YAML files, without writing Rust. A user-defined protocol works like a built-in one in building, parsing, generators and the Builder.
 
 ## Load the files
 
@@ -13,7 +13,7 @@ Add proprietary or in-house protocols as YAML files, without writing Rust. A use
 
 - `--protocols-dir` is repeatable. The `WPG_PROTOCOLS_DIR` environment variable sets one directory.
 - wpg loads the `*.yaml` / `*.yml` files directly in each directory, in file name order. Subdirectories are not read.
-- On an invalid definition the command stops with exit status 2 and prints the file and the reason.
+- If a definition is invalid, the command prints the file and the reason and exits with status 2.
 - `wpg config validate` checks `protocols.dirs` too.
 
 ```sh
@@ -23,19 +23,19 @@ wpg import acme.pcapng -o acme.wpg.yaml --protocols-dir examples/protocols.d
 
 ### Reload a running server
 
-`wpg serve` reads the directories at startup. After you add, change or remove files, reload them without a restart:
+After you change the files, reload them without a restart:
 
 - Web UI: **Settings → User-defined protocols → Reload**.
-- API: `POST /api/protocols/reload`. Like other changes, the request needs an admin session and `X-CSRF-Token`. The response lists the directories and the files now in use.
+- API: `POST /api/protocols/reload`. The request needs an admin session and `X-CSRF-Token`. The response lists the directories and the files now in use.
 
-What a reload does:
+A reload reads the same directories again.
 
-- wpg reads the same directories again. A changed `[protocols] dirs` in `wpg.toml` needs a restart.
+- A changed `[protocols] dirs` in `wpg.toml` needs a restart.
 - Connected browsers get a `protocols_changed` event and fetch the definitions again.
 - Running jobs keep the definitions they started with.
 - If a file does not load, the response is `422 invalid_protocols` with `details.file` and `details.reason`, and the protocols in use stay unchanged.
 
-Every distinct set of definitions stays in memory until the server exits, because running jobs may still use it. Reloading a set that was loaded before reuses it. The memory used is small, but restart the server now and then if you reload very often during development.
+Each distinct set of definitions stays in memory until the server exits. If you reload very often during development, restart the server now and then.
 
 ## Check and inspect: `wpg protocols`
 
@@ -62,7 +62,7 @@ wpg protocols check protocols.d/my-proto.yaml
 
 ## File format
 
-A file has `protocols`, the new protocol definitions, and `bind`, entries added to the next-layer tables of existing protocols. Either may be omitted. The repository has a full example: [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml).
+A file has two keys: `protocols` holds the new protocol definitions, and `bind` adds entries to the next-layer tables of existing protocols. Either may be omitted. The repository has a full example: [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml).
 
 ```yaml
 protocols:
@@ -95,7 +95,7 @@ bind:
 
 ### Protocol definitions
 
-A definition has the same shape as the JSON returned by `GET /api/protocols/{id}`. `wpg protocols show <id>` prints an existing protocol in this format.
+A definition has the same shape as the JSON returned by `GET /api/protocols/{id}`.
 
 - Field types (`type.kind`): `uint` / `int` (`bits`), `enum` (`bits`, `variants`), `flags` (`bits`, `flags`), `bytes` (`len`), `mac`, `ipv4`, `ipv6`, `nsap`, `cstring`, `tlv`, `list`, `padding`, `raw`.
 - Defaults (`default`) are single-key maps naming the value type: `{ uint: 1 }`, `{ bytes: [0, 1] }`.

@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build IS-IS PDUs (ISO/IEC 10589, RFC 1195 and the RFCs of the TLVs below). IS-IS runs directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/routing/isis-*.wpg.yaml`. Source: `crates/wpg-protocols/src/isis.rs`.
+Build IS-IS PDUs (ISO/IEC 10589, RFC 1195 and the RFCs of the TLVs below). IS-IS runs directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/routing/isis-*.wpg.yaml`.
 
 ## Pick a PDU and stack the layers
 
@@ -23,15 +23,15 @@ dot3 / llc / isis_p2p_hello         # to 09:00:2b:00:00:05 (AllISs) on Ethernet
 ppp / isis_l2_lsp                   # PPP protocol 0x0023
 ```
 
-wpg sets the LLC DSAP / SSAP (`0xfe`) and the PPP protocol (`0x0023`). When a capture is parsed, NLPID `0x83` selects the generic `isis`, and its `pdu_type` then selects the dedicated PDU. An unknown PDU type stays `isis`.
+When a capture is parsed, NLPID `0x83` selects the generic `isis`, and its `pdu_type` then selects the dedicated PDU. An unknown PDU type stays `isis`.
 
 ## Auto fields
 
 | Field | Rule |
 |---|---|
 | `pdu_length` | Length of the whole PDU |
-| LSP `checksum` | ISO 8473 Fletcher checksum from the LSP ID to the end of the PDU. The fields before the LSP ID (common header, PDU length, remaining lifetime) are excluded, so it stays correct for any lifetime |
-| Hello padding | Set `pdu_length` of a Hello to a Manual value and wpg appends Padding TLVs (type 8, up to 255 octets each) until the PDU is exactly that long. For an Ethernet MTU of 1500, use `pdu_length: 1497`, which leaves room for the 3-octet LLC header. With `pdu_length` on Auto, no padding is added. wpg warns when the missing size cannot be filled with TLVs, which happens when one octet is missing |
+| LSP `checksum` | ISO 8473 Fletcher checksum from the LSP ID to the end of the PDU. The fields before the LSP ID (common header, PDU length, remaining lifetime) are excluded, so the checksum stays correct for any lifetime |
+| Hello padding | Set `pdu_length` of a Hello to a Manual value and wpg appends Padding TLVs (type 8, up to 255 octets each) until the PDU is exactly that long. For an Ethernet MTU of 1500, use `pdu_length: 1497`, which leaves room for the 3-octet LLC header. With `pdu_length` on Auto, no padding is added. wpg warns when the PDU is one octet short, because no TLV fits in one octet |
 | `sub_tlvs_length` (extended IS / IP / IPv6 reachability) | Size of the `sub_tlvs` that follow |
 | `sub_tlvs_present` (S bit, TLV 135 / 236) | 1 when the entry has a `sub_tlv_block`, else 0 |
 

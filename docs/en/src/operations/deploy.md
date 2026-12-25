@@ -11,19 +11,18 @@ The deploy scripts install wpg on a Linux host over SSH and start it as a system
 | Install with the wizard | Double-click `scripts\deploy.bat` | `scripts/deploy.sh` |
 | Upgrade | Run the wizard again and press Enter at "Use the previous settings?" | Same |
 | Roll back to the previous binary | `.\scripts\deploy.ps1 -HostName 192.0.2.10 -User ubuntu -Rollback` | `scripts/deploy.sh ubuntu@192.0.2.10 --rollback` |
-| Deploy without questions | `.\scripts\deploy.ps1 -ConfigFile .\deploy.wpg.conf -Yes` | `scripts/deploy.sh --config deploy.wpg.conf --yes` |
+| [Deploy without questions](#unattended-deploy) | `.\scripts\deploy.ps1 -ConfigFile .\deploy.wpg.conf -Yes` | `scripts/deploy.sh --config deploy.wpg.conf --yes` |
 | Check a setup without changing the host | add `-DryRun` | add `--dry-run` |
 
-The wizard asks one question at a time, in English or Japanese depending on the system language. Press Enter to accept the default shown in `[ ]`. At the end, the wizard offers to save an answer file that repeats the deploy without questions. See [Unattended deploy](#unattended-deploy).
+The wizard asks one question at a time, in English or Japanese depending on the system language. Press Enter to accept the default shown in `[ ]`. An upgrade keeps the configuration and data; see [Upgrading](upgrade.md) for backups and migrations. A rollback swaps `wpg` and `wpg.prev`, so a second rollback undoes the first.
 
 ### Requirements
 
 | Where | What |
 |---|---|
-| Host | Ubuntu 20.04 to 24.04 or Debian, an SSH user that may use `sudo`. The first target is an Ubuntu node on CML2. |
-| Host, when it builds wpg | Internet access (apt, rustup, crates.io, GitHub), 2 GiB of memory or swap, about 5 GiB of free disk. |
+| Host | Ubuntu 20.04 to 24.04 or Debian, and an SSH user that can use `sudo`. The main target is an Ubuntu node on CML2. A host that builds wpg needs more: see [Choose how to get the binary](#choose-how-to-get-the-binary). |
 | Windows | The OpenSSH client (`ssh`, `scp`, `ssh-keygen`) and `tar.exe`. Both ship with Windows 10 1809 and later and with Windows 11. Rust and Git are not needed. |
-| Linux / macOS | `ssh` and `scp`. `sshpass` is optional: the script uses it for the SSH password when it is installed. |
+| Linux / macOS | `ssh` and `scp`. `sshpass` is optional. |
 
 If the OpenSSH client is missing on Windows, add it under Settings > Apps > Optional features.
 
@@ -31,7 +30,7 @@ If the OpenSSH client is missing on Windows, add it under Settings > Apps > Opti
 
 ### Windows
 
-Open the `scripts` folder of the repository in Explorer and **double-click `deploy.bat`**. From PowerShell:
+Open the repository's `scripts` folder in Explorer and **double-click `deploy.bat`**. From PowerShell:
 
 ```powershell
 .\scripts\deploy.bat           # or: powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1
@@ -45,7 +44,7 @@ scripts/deploy.sh              # no arguments = the wizard (or: just deploy-wiza
 
 ### Example session
 
-A first run on Windows PowerShell 5.1 with an English system. Input at `********` is not shown.
+A first run on Windows PowerShell 5.1 with an English system. `********` marks hidden input.
 
 ```text
 wpg deploy wizard (Enter accepts the default in [ ]; Ctrl+C aborts)
@@ -121,22 +120,20 @@ Done. Open in a browser:
   http://192.0.2.10:8080/
 ```
 
-The `deploy.sh` wizard asks the same questions, with two differences. The binary menu also offers "Build on this machine and upload", and the sudo password is asked right after connecting.
+The `deploy.sh` wizard asks the same questions. Its binary menu also offers "Build on this machine and upload".
 
 ### The questions
 
 | Question | Default | Notes |
 |---|---|---|
-| Target host | last value | IP address or name. |
-| SSH port | 22 | |
-| SSH user | ubuntu | A user that may use `sudo`. |
-| Authentication | password | The password is used once to install a deploy key. An existing key file works too. Not asked when a key login already works. See [Security](#security). |
-| sudo password | same as the SSH password | Not asked with `NOPASSWD` sudo or a root login. Asked up to 3 times when wrong. |
-| Binary | build on the host | The default changes when the host cannot reach the internet. See [Choose how to get the binary](#choose-how-to-get-the-binary). |
+| Target host, SSH port, SSH user | last value, 22, ubuntu | The user must be allowed to use `sudo`. |
+| Authentication | password | Used once to install a deploy key; see [Security](#security). An existing key file works too. Not asked when a key login already works. |
+| sudo password | same as the SSH password | Not asked with `NOPASSWD` sudo or a root login. Asked again up to 3 times if wrong. |
+| Binary | build on the host | The default changes when the host cannot reach the internet. |
 | Install as a service | yes | systemd `wpg.service`. |
 | Listen address | `0.0.0.0:8080` | With `127.0.0.1:8080` the UI is only reachable through an SSH tunnel. |
-| TX interfaces | all but the management one | The host's `ip -br addr`, numbered. The interface that carries the SSH session is marked "management". `all` = no restriction. |
-| Web terminal / SNMP traps | no | Only enabled when the installed wpg supports them. See [Web terminal and SNMP trap receiver](#web-terminal-and-snmp-trap-receiver). |
+| TX interfaces | all but the management one | The interface that carries the SSH session is marked "management". `all` = no restriction. |
+| Web terminal / SNMP traps | no | See [Web terminal and SNMP trap receiver](#web-terminal-and-snmp-trap-receiver). |
 | DHCP server interface, static addresses | empty | Same as `--dhcp-iface` and `--dhcp-iface-addr`. |
 | Admin password | (required) | Web UI login for the user `admin`, typed twice. When wpg is already installed, Enter keeps the current password. |
 
@@ -147,7 +144,7 @@ The wizard saves the answers, never the passwords:
 - Windows: `%APPDATA%\wpg\deploy.conf`
 - Linux / macOS: `~/.config/wpg/deploy.conf`
 
-The next run starts with "Use the previous settings?". Press Enter to repeat the last deployment. Only the sudo and admin passwords are asked, because SSH now uses the deploy key.
+The next run starts with "Use the previous settings?". Press Enter to repeat the last deployment. You enter only the sudo and admin passwords.
 
 When wpg is installed and a `wpg.prev` exists, a menu comes first:
 
@@ -165,14 +162,14 @@ wpg is installed (wpg 0.1.0). What do you want to do?
 | Build from source on the host (default) | Almost always: the binary matches the host's glibc. | Internet access from the host (apt, rustup, crates.io, GitHub), 2 GiB of memory or swap, about 5 GiB of free disk. |
 | Upload a Linux binary | You already built one on another Linux machine. | A `wpg` ELF file. `wpg.exe` from Windows does not work, and neither does a binary built against a newer glibc than the host's. |
 | Download a GitHub Release | Once releases are published. | Internet access from your machine. **There are no releases yet**; the wizard says "no release yet". |
-| Build on this machine (deploy.sh only) | Your machine runs Linux on the same CPU architecture as the host. | Rust and trunk. This is the original `deploy.sh` behaviour. |
+| Build on this machine (deploy.sh only) | Your machine runs Linux on the same CPU architecture as the host. | Rust and trunk. |
 
 A build on the host runs these steps:
 
-1. As root, `apt-get` installs build-essential, pkg-config, libpcap-dev, curl, git and ca-certificates. On dnf-based distributions the script installs the equivalent packages, best effort.
-2. As the SSH user, the script installs rustup (stable, minimal profile, `~/.cargo`), the `wasm32-unknown-unknown` target and a prebuilt trunk. If the prebuilt trunk cannot be downloaded, `cargo install trunk` builds it.
+1. As root, `apt-get` installs build-essential, pkg-config, libpcap-dev, curl, git and ca-certificates. On dnf-based distributions the script tries to install the equivalent packages.
+2. As the SSH user, the script installs rustup (`~/.cargo`), the `wasm32-unknown-unknown` target and trunk.
 3. The source goes into `~/wpg-build/src`. By default the script uploads this checkout. With `source=git` the host clones a branch or tag from GitHub.
-4. `scripts/build.sh --release` builds wpg. `~/wpg-build/target` is kept, so later builds are incremental. On hosts with little memory the script lowers the number of parallel jobs.
+4. `scripts/build.sh --release` builds wpg. `~/wpg-build/target` is kept, so later builds are incremental.
 
 How the checkout is uploaded:
 
@@ -181,23 +178,23 @@ How the checkout is uploaded:
 
 ## What one run does
 
-1. Connects over SSH, installs the deploy key if needed, and reads the host facts: OS, CPU, sudo, interfaces, installed wpg, internet access.
+1. Connects over SSH, installs the deploy key if needed, and reads the host facts.
 2. Uploads to a temporary directory on the host (`/tmp/wpg-deploy.*`), which is removed at the end.
 3. When building on the host: installs the dependencies and builds.
-4. Installs as root with `scripts/lib/deploy-remote.sh`:
+4. Installs as root:
    - Copies the binary to `/usr/local/bin/wpg` and keeps the previous one as `wpg.prev`.
-   - Runs `setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip` on the binary. If `setcap` is missing and `apt-get` exists, `libcap2-bin` is installed first.
+   - Runs `setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip` on the binary, installing `libcap2-bin` first if `setcap` is missing.
    - For the service: creates the `wpg` system user, `/etc/wpg/wpg.toml` (only if missing), `/etc/wpg/wpg.env` and `/etc/wpg/password`, then (re)starts `wpg.service`.
    - If ufw or firewalld is active and the port is closed, prints the command that opens the port. The scripts never change the firewall.
-5. Prints `wpg doctor` from the host and waits up to 30 seconds for `GET /api/health`. If the server does not answer, the last journal lines are shown.
+5. Prints the host's `wpg doctor` output and waits up to 30 seconds for `GET /api/health`. If the server does not answer, prints the last journal lines.
 6. Prints the URL to open.
 
-Steps are numbered (`[3/6]`) and coloured. All output also goes to a log file:
+All output also goes to a log file:
 
 - Windows: `%LOCALAPPDATA%\wpg\deploy-logs\`
 - `deploy.sh` (wizard and unattended runs): `~/.local/state/wpg/`
 
-On a failure the scripts name the failing step, show the last lines of output and suggest a fix.
+When a step fails, the scripts name the step, show the last lines of output and suggest a fix.
 
 ## Run from the command line
 
@@ -229,7 +226,7 @@ Connection:
 | `--identity <file>` | SSH private key to use. |
 | `--ssh-opt <opt>` | Extra `-o` option for ssh and scp, repeatable. Example: `--ssh-opt IdentityFile=~/.ssh/lab`. |
 | `--ask-password` | Ask for the SSH password once and install the deploy key `~/.ssh/wpg_deploy_ed25519` on the host. |
-| `--sudo-password` | Ask for the sudo password up front and pass it to `sudo -S` on stdin. By default sudo asks on the SSH terminal. |
+| `--sudo-password` | Ask for the sudo password up front. By default sudo asks on the SSH terminal. |
 
 Binary:
 
@@ -253,42 +250,36 @@ Service and features:
 | `--iface <name>` | Interface jobs may send on, repeatable. Written as `WPG_TX__ALLOWED_IFACES`. Leave the management interface out. |
 | `--password-file <file>` | Admin password for the service: a local file whose first line is the password in plain text or its argon2id hash. |
 | `--allow-insecure` | Start without a password on a non-loopback address. Adds a drop-in that runs `wpg serve --allow-insecure`. |
-| `--terminal`, `--snmp-trap` | Enable the web terminal / the SNMP trap receiver. See [Web terminal and SNMP trap receiver](#web-terminal-and-snmp-trap-receiver). |
+| `--terminal`, `--snmp-trap` | Enable the [web terminal / the SNMP trap receiver](#web-terminal-and-snmp-trap-receiver). |
 | `--dhcp-iface <name>` | Pin the interface the DHCP server answers on. Written as `WPG_DHCP__IFACE` in `/etc/wpg/wpg.env`; needs `--service`. See [DHCP server](dhcp.md). |
 | `--dhcp-iface-addr <addr/len>` | Static addresses for `--dhcp-iface`, repeatable or comma separated, e.g. `192.168.100.1/24,2001:db8:1::1/64`. Written to `/etc/netplan/90-wpg-<iface>.yaml` and applied with `netplan apply`. Refused for an interface that carries the default route. |
 | `--no-templates` | Do not copy the sample templates to `/usr/local/share/wpg/templates`. |
 | `--no-healthcheck` | Skip the health check. |
-| `--dpdk`, `--hugepages <n>` | Prepare the host for DPDK. See [`--dpdk`: host preparation only](#--dpdk-host-preparation-only). |
+| `--dpdk`, `--hugepages <n>` | [Prepare the host for DPDK](#--dpdk-host-preparation-only). |
 
 Run control:
 
 | Option | Meaning |
 |---|---|
-| `--rollback` | Swap `/usr/local/bin/wpg` with `wpg.prev` and restart the service. Running it twice undoes the rollback. |
+| `--rollback` | Swap `/usr/local/bin/wpg` with `wpg.prev` and restart the service. |
 | `--dry-run` | Print the commands instead of running them. |
 | `--profile <file>` | Wizard answers file. Default `~/.config/wpg/deploy.conf`. |
 | `--lang <ja\|en>` | Message language. Default: from `LANG`. |
 | `--log <file>` | Log file. |
-| `--config`, `--yes`, `--json`, `--skip-if-current`, `--check-config`, `--targets`, `--section`, `--parallel`, `--set` | Unattended runs. See [Options for unattended runs](#options-for-unattended-runs). |
+| `--config`, `--yes`, `--json`, … | See [Options for unattended runs](#options-for-unattended-runs). |
 
 #### The admin password and the listen address
 
-The password from `--password-file` lands on the host as `/etc/wpg/password` (mode `0640`, group `wpg`).
+The password from `--password-file` is stored on the host as `/etc/wpg/password` (mode `0640`, group `wpg`).
 
-Without `--password-file`, the script refuses to start the server on a non-loopback address unless the host already has a password. A password counts as present when any of these exist:
-
-- `/etc/wpg/password`
-- `password_hash` or `password_file` in `/etc/wpg/wpg.toml`
-- a user database
-
-To deploy without a password, choose one of these:
+Without `--password-file`, the script refuses to start the server on a non-loopback address unless the host already has a password: `/etc/wpg/password`, `password_hash` or `password_file` in `/etc/wpg/wpg.toml`, or a user database. To deploy without a password, choose one of these:
 
 - Listen on loopback and use an SSH tunnel: `--bind 127.0.0.1:8080`, then `ssh -L 8080:127.0.0.1:8080 ubuntu@192.0.2.10`.
 - On an isolated lab network only: `--allow-insecure`.
 
 ### deploy.ps1
 
-Everything the wizard asks can be passed as a parameter. With `-HostName` the wizard does not start and only missing passwords are asked. With `-Yes` nothing is asked, and a missing password fails at once.
+Everything the wizard asks can be passed as a parameter. With `-HostName` the wizard does not start and only missing passwords are asked for. With `-Yes` nothing is asked, and a missing password ends the run at once.
 
 ```powershell
 # Build on the host and install the service, without questions (sudo password from WPG_DEPLOY_SUDO_PASSWORD, ...)
@@ -307,24 +298,22 @@ Everything the wizard asks can be passed as a parameter. With `-HostName` the wi
 | Parameter | Meaning |
 |---|---|
 | `-HostName`, `-User`, `-Port`, `-Identity` | Host, SSH user (default `ubuntu`), SSH port, existing private key. |
-| `-SshPassword`, `-SudoPassword`, `-AdminPassword` | `SecureString` values, e.g. `(Read-Host -AsSecureString)`. Asked when needed if omitted. |
+| `-SshPassword`, `-SudoPassword`, `-AdminPassword` | `SecureString` values, e.g. `(Read-Host -AsSecureString)`. If omitted, asked for when needed. |
 | `-BinarySource build\|file\|release` | Build on the host (default), upload the file given with `-Binary`, or download the GitHub Release given with `-ReleaseTag`. |
 | `-Source local\|git`, `-GitUrl`, `-GitRef` | Source to build. |
 | `-Bind`, `-Iface` | Listen address, interfaces jobs may send on. |
 | `-NoService` | Do not install the service. The service is installed by default. |
 | `-Terminal`, `-SnmpTrap` | Web terminal / SNMP trap receiver. |
-| `-DhcpIface`, `-DhcpIfaceAddr` | DHCP server interface and static addresses. Same as `--dhcp-iface` and `--dhcp-iface-addr`. |
-| `-Rollback`, `-NoTemplates`, `-NoHealthcheck` | Same as in deploy.sh. |
-| `-Prefix`, `-AllowInsecure` | Install prefix on the host, start without a password. Same as in deploy.sh. |
+| `-DhcpIface`, `-DhcpIfaceAddr`, `-Rollback`, `-NoTemplates`, `-NoHealthcheck`, `-Prefix`, `-AllowInsecure` | Same as the deploy.sh options of the same name. |
 | `-ProfilePath`, `-Lang ja\|en`, `-LogFile` | Answers file, message language, log file. |
 | `-Interactive` | Start the wizard with the other parameters as defaults. |
 | `-Yes` | Never ask anything: no confirmation, no password prompt. |
 | `-DryRun` | Connect and check only. Nothing is built or installed. |
-| `-ConfigFile`, `-Json`, `-SkipIfCurrent`, `-CheckConfig`, `-Targets`, `-Section`, `-Parallel`, `-Set` | Unattended runs. See [Options for unattended runs](#options-for-unattended-runs). |
+| `-ConfigFile`, `-Json`, … | See [Options for unattended runs](#options-for-unattended-runs). |
 
 ## Unattended deploy
 
-To repeat a known setup without a single question, use **an answer file plus `--yes`**. Typical uses are scheduled upgrades, several hosts and CI.
+To repeat a known setup without questions, use **an answer file plus `--yes`**. This suits scheduled upgrades, several hosts and CI.
 
 ### Let the wizard write the answer file
 
@@ -341,11 +330,9 @@ Scheduled run, e.g. Task Scheduler every Sunday at 3:17 (logs stay in %LOCALAPPD
   schtasks /Create /TN "wpg deploy 192.0.2.10" /SC WEEKLY /D SUN /ST 03:17 /TR "..."
 ```
 
-Copy the printed line as it is. `deploy.sh` prints `scripts/deploy.sh --config ~/.config/wpg/deploy-192.0.2.10.conf --yes --skip-if-current` and a cron line instead.
+Copy the printed line as is. `deploy.sh` prints `scripts/deploy.sh --config ~/.config/wpg/deploy-192.0.2.10.conf --yes --skip-if-current` and a cron line instead.
 
-- SSH uses the deploy key the wizard installed, so no SSH password is needed.
-- If sudo needs a password on Windows, answer yes to the DPAPI question above.
-- If sudo needs a password on Linux / macOS, use an environment variable or a password file. See [Pass secrets without questions](#pass-secrets-without-questions).
+SSH uses the deploy key the wizard installed. If sudo needs a password on Linux / macOS, see [Pass secrets without questions](#pass-secrets-without-questions).
 
 ### Write the answer file by hand
 
@@ -374,7 +361,7 @@ scripts/deploy.sh --config deploy.wpg.conf --check-config              # only sh
 ```
 
 - Relative paths in the file (`binary_file`, `identity`, `*_password_file`, ...) are relative to the answer file.
-- Command-line options win over the file. `--set key=value` / `-Set "key=value"` overrides any key.
+- Command-line options override the file. `--set key=value` / `-Set "key=value"` overrides any key.
 - An unknown key is an error (exit code 1), so typos do not go unnoticed.
 - Booleans are `1` / `0`. `yes` / `no` and `true` / `false` work too.
 
@@ -407,7 +394,7 @@ scripts/deploy.sh --config deploy.wpg.conf --check-config              # only sh
 
 ### Pass secrets without questions
 
-| Source | SSH | sudo | Admin (web UI) |
+| Source | SSH | sudo | Admin (Web UI) |
 |---|---|---|---|
 | SSH key (recommended) | deploy key / `identity=` / ssh-agent | - | - |
 | Environment | `WPG_DEPLOY_SSH_PASSWORD` | `WPG_DEPLOY_SUDO_PASSWORD` | `WPG_DEPLOY_ADMIN_PASSWORD` |
@@ -415,12 +402,12 @@ scripts/deploy.sh --config deploy.wpg.conf --check-config              # only sh
 | DPAPI file (Windows) | `ssh_password_dpapi=` | `sudo_password_dpapi=` | `admin_password_dpapi=` |
 
 - The sources are searched top to bottom. In deploy.ps1 the `SecureString` parameters such as `-SshPassword` come first.
-- **SSH password:** only used when no key works. The script then installs the deploy key, so the password is not needed next time.
+- **SSH password:** only used when no key works, to install the deploy key.
 - **sudo password:** not needed with `NOPASSWD` sudo or a root login. Without a sudo password the scripts try the SSH password.
-- **Admin password:** only required for a first install that listens on a non-loopback address such as `0.0.0.0:8080`. On later runs, leave it out to keep the current password. If you set it, the password is rewritten on every run.
-- **The scripts never write a password to a file in plain text.** A DPAPI file is the output of `ConvertFrom-SecureString` without a key. Only the Windows user who created the file can decrypt it, and only on that PC. Run the scheduled task as that user.
-- A missing secret fails at once without asking. The message names the variable or key to set. The exit code is 2 for SSH or sudo and 1 for the admin password.
-- Without `--yes` / `-Yes`, the scripts still ask nothing when the standard input is not a terminal (cron, a pipe, `-NonInteractive`). They tell you to add `--yes` and exit with code 1.
+- **Admin password:** only required for a first install that listens on a non-loopback address. On later runs, leave it out to keep the current password.
+- **The scripts never write a password to a file in plain text.** Only the Windows user who created a DPAPI file can decrypt it, and only on that PC. Run the scheduled task as that user.
+- A missing secret ends the run at once, and the message names the variable or key to set.
+- Without `--yes` / `-Yes`, the scripts still ask nothing when standard input is not a terminal (cron, a pipe, `-NonInteractive`). They exit with code 1.
 
 ### Exit codes
 
@@ -437,7 +424,7 @@ scripts/deploy.sh --config deploy.wpg.conf --check-config              # only sh
 
 ### `--json` / `-Json`: machine-readable result
 
-Only the JSON result goes to the standard output. The log goes to the standard error and the log file. The shape is the same for one host and for several:
+Only the JSON result goes to standard output; the log goes to standard error. The shape is the same for one host and for several:
 
 ```json
 {"tool":"wpg-deploy","format":1,"status":"ok","exit_code":0,"dry_run":false,"message":"",
@@ -456,7 +443,7 @@ Only the JSON result goes to the standard output. The log goes to the standard e
 
 ### `--skip-if-current` / `-SkipIfCurrent`: skip a host that is already current
 
-With `--skip-if-current` the scripts connect and compare the host with what you are about to deploy. If nothing changed, they stop without building or installing anything. The exit code is 0, the `status` is `skipped`, and the sudo password is not used.
+With `--skip-if-current` the scripts connect and compare the host with what you are about to deploy. If nothing changed, they stop with `status` `skipped`, without building, installing or using the sudo password.
 
 The host counts as current when all of these match:
 
@@ -467,15 +454,13 @@ The host counts as current when all of these match:
   - `binary_source=release`: the URL of the release archive.
 - **The settings:** `bind`, `ifaces`, `service`, `terminal`, `snmp_trap`, `dhcp_iface`, `dhcp_iface_addr`, `templates`, `allow_insecure`, `prefix`.
 - **The installed binary** is the recorded one. After a rollback or a manual replacement the scripts deploy again.
-- **The service:** with a service, `wpg.service` runs and answers the health check.
+- **The service:** with a service, `wpg.service` is running and answers the health check.
 
-The comparison uses `/usr/local/share/wpg/deploy.stamp` on the host, because `wpg --version` carries no commit. Every deploy records the source id, the settings, the SHA-256 of the binary and the time in that file. The file contains no passwords.
-
-When the source cannot be identified (no Git, or the ref does not resolve), the scripts warn and deploy as usual. Installing an identical binary again does not overwrite `wpg.prev`, so the previous version stays available for a rollback.
+The comparison uses `/usr/local/share/wpg/deploy.stamp`, which every deploy writes on the host. When the source cannot be identified (no Git, or the ref does not resolve), the scripts warn and deploy as usual. Installing an identical binary again does not overwrite `wpg.prev`.
 
 ### `--dry-run` / `-DryRun` with `--yes`: check a setup
 
-Together with `--yes` the scripts connect, read the host facts and check that every needed secret is there. The sudo password is really tried. The scripts then print the commands they would run. Nothing on the host changes, and the deploy key is not installed either. Use this to check a setup from CI.
+Together with `--yes` the scripts connect, check that every needed secret is available and print the commands they would run. The sudo password is actually tested. Nothing on the host changes, and no deploy key is installed.
 
 To check only the answer file, without connecting, use `--check-config` / `-CheckConfig`.
 
@@ -518,7 +503,7 @@ scripts/deploy.sh --config common.conf --targets hosts.txt --yes --json > result
 .\scripts\deploy.ps1 -ConfigFile .\lab.conf -Yes -Parallel 2
 ```
 
-Each host runs in its own process. `--parallel` / `-Parallel` sets how many hosts run at a time (default 1). Per-host logs stay in `~/.local/state/wpg/deploy-<time>/`, or `%LOCALAPPDATA%\wpg\deploy-logs\deploy-<time>\` on Windows. At the end the scripts print a table, and the exit code is 6 if any host failed.
+`--parallel` / `-Parallel` sets how many hosts run at a time (default 1). Per-host logs go to a `deploy-<time>` folder in the log directory. At the end the scripts print a table:
 
 ```text
 Result
@@ -533,7 +518,7 @@ Result
 
 #### Windows (Task Scheduler)
 
-Paste the `schtasks` line the wizard prints into a command prompt. By hand it looks like this:
+Paste the `schtasks` line the wizard prints into a command prompt. To create the task by hand:
 
 ```bat
 schtasks /Create /TN "wpg deploy lab" /SC WEEKLY /D SUN /ST 03:17 ^
@@ -542,7 +527,7 @@ schtasks /Create /TN "wpg deploy lab" /SC WEEKLY /D SUN /ST 03:17 ^
 
 - Add `/RU <user> /RP` to run the task while logged off.
 - With a DPAPI file, run the task as the user who created the file.
-- Task Scheduler's "Last Run Result" shows the exit code. The logs are in `%LOCALAPPDATA%\wpg\deploy-logs\`.
+- Task Scheduler's "Last Run Result" shows the exit code.
 
 #### Linux / macOS (cron)
 
@@ -551,7 +536,7 @@ schtasks /Create /TN "wpg deploy lab" /SC WEEKLY /D SUN /ST 03:17 ^
 17 3 * * 0 /home/you/web-packet-generator/scripts/deploy.sh --config /home/you/.config/wpg/lab.conf --yes --skip-if-current >/dev/null 2>&1
 ```
 
-Environment variables are awkward in cron. When sudo needs a password, put `sudo_password_file=` into the answer file (a file you create, `chmod 600`), or give the deploy user `NOPASSWD` on the host.
+Environment variables are awkward in cron. When sudo needs a password, point `sudo_password_file=` in the answer file at a file you create (`chmod 600`), or give the deploy user `NOPASSWD` on the host.
 
 #### Linux (systemd user timer)
 
@@ -582,7 +567,7 @@ journalctl --user -u wpg-deploy      # results
 
 ### From CI (GitHub Actions example)
 
-Keep the SSH key and the sudo password in repository secrets. Put the host's public key into `known_hosts`, so the first connection does not accept an unknown host key.
+Keep the SSH key and the sudo password in repository secrets. Add the host's public key to `known_hosts`, so the first connection does not accept an unknown host key.
 
 ```yaml
 jobs:
@@ -613,7 +598,7 @@ jobs:
 |---|---|---|
 | `--config <file>` | `-ConfigFile <file>` | Answer file. |
 | `--yes` | `-Yes` | Never ask anything. |
-| `--json` | `-Json` | JSON result on the standard output. |
+| `--json` | `-Json` | JSON result on standard output. |
 | `--skip-if-current` | `-SkipIfCurrent` | Do nothing when the host is current. |
 | `--dry-run` | `-DryRun` | Check and print the commands, change nothing. |
 | `--check-config` | `-CheckConfig` | Check the answer file and print the settings, without connecting. |
@@ -621,33 +606,16 @@ jobs:
 | `--section <name>` | `-Section <name>` | Only one section of the answer file. |
 | `--parallel <n>` | `-Parallel <n>` | Hosts deployed at a time. |
 | `--set <key=value>` | `-Set "key=value"` | Override an answer-file key, repeatable. |
-| `--log <file>` | `-LogFile <file>` | Log file. Default: under `~/.local/state/wpg/` or `%LOCALAPPDATA%\wpg\deploy-logs\`. |
-
-## Upgrade and roll back
-
-To upgrade, run the same deployment again. In the wizard, press Enter at "Use the previous settings?". The new binary replaces the old one and the service restarts. Configuration and data stay. See [Upgrading](upgrade.md) for backups and migrations.
-
-If the new version misbehaves, choose "Roll back" in the wizard's menu, or run:
-
-```sh
-scripts/deploy.sh ubuntu@192.0.2.10 --rollback
-```
-
-```powershell
-.\scripts\deploy.ps1 -HostName 192.0.2.10 -User ubuntu -Rollback
-```
-
-A rollback swaps `wpg` and `wpg.prev`, so a second rollback undoes the first.
+| `--log <file>` | `-LogFile <file>` | Log file. |
 
 ## Security
 
 - **The SSH password is used once, to install a key.** The scripts create a deploy key without a passphrase and append its public key to `~/.ssh/authorized_keys` on the host. The key is `~/.ssh/wpg_deploy_ed25519`, or `%USERPROFILE%\.ssh\wpg_deploy_ed25519` on Windows.
-- **How the SSH password reaches ssh.** `deploy.sh` uses `sshpass` when it is installed. Otherwise the scripts use a temporary `SSH_ASKPASS` helper, which needs OpenSSH 8.4 or later. The password travels in an environment variable, never in a file, and the helper is deleted right away. If neither works, ssh asks for the password once more.
+- **How the SSH password reaches ssh.** `deploy.sh` uses `sshpass` when it is installed. Otherwise the scripts use a temporary `SSH_ASKPASS` helper, which needs OpenSSH 8.4 or later and never writes the password to a file. If neither works, ssh asks for the password again.
 - **To revoke the deploy key,** delete the `wpg-deploy@...` line from `~/.ssh/authorized_keys` on the host.
 - **The sudo and admin passwords go through the standard input of ssh** (`sudo -S`, `cat > /tmp/wpg-deploy.*/password`). They never appear on a command line, in the process list or on the local disk. The saved answer file contains no passwords.
 - **Host keys.** The key of a new host is accepted automatically (`StrictHostKeyChecking=accept-new`). A changed key is still refused. Outside a lab, connect once with `ssh` first and check the fingerprint.
 - **Admin password on the host.** The password is stored as `/etc/wpg/password` (`0640 root:wpg`), and wpg hashes it at startup.
-- **Unattended runs** read passwords from the environment, from files you create, or on Windows from DPAPI-encrypted files. See [Pass secrets without questions](#pass-secrets-without-questions).
 - **Keep the management interface out of the TX interfaces.** Test traffic on the management interface can cut your SSH session. The wizard's default leaves it out.
 
 ## Web terminal and SNMP trap receiver
@@ -663,8 +631,8 @@ allowed_targets = []
 trap_listen = "0.0.0.0:162"
 ```
 
-- The lines are only written into a `wpg.toml` **created by this deployment**. An existing `wpg.toml` is never changed. The script prints the lines to add and `sudo systemctl restart wpg` instead.
-- An older wpg refuses to start with keys it does not know. The lines are therefore only written when `wpg config validate` of the installed binary accepts them. Otherwise the script prints a warning and skips them.
+- The lines are only written into a `wpg.toml` **created by this deployment**. An existing `wpg.toml` is never changed. Instead, the script prints the lines to add and `sudo systemctl restart wpg`.
+- An older wpg refuses to start with keys it does not know. If the installed binary does not accept the lines, the script prints a warning and skips them.
 - UDP port 162 is privileged. With `trap_listen` set, a drop-in gives the service `CAP_NET_BIND_SERVICE`: `/etc/systemd/system/wpg.service.d/bind-service.conf`. The same drop-in is added for `--dhcp-iface`.
 - With ufw active, the script suggests `sudo ufw allow 162/udp`.
 
@@ -683,7 +651,7 @@ trap_listen = "0.0.0.0:162"
 | `/var/lib/wpg/` | Data directory: database, user templates, TLS certificate | no |
 | `~/wpg-build/`, `~/.cargo/`, `~/.rustup/` (SSH user) | Source, build cache and Rust toolchain when building on the host | when building |
 
-Environment variables win over `wpg.toml`. Change the `wpg.env` keys through the deploy options, and everything else in `wpg.toml`. See [Running as a service](services.md) for the unit itself.
+Environment variables override `wpg.toml`. Change the `wpg.env` keys through the deploy options, and everything else in `wpg.toml`.
 
 ## `--dpdk`: host preparation only
 
@@ -691,7 +659,7 @@ Environment variables win over `wpg.toml`. Change the `wpg.env` keys through the
 
 With `--dpdk` the script:
 
-- reserves `--hugepages` 2 MiB hugepages now and at boot (`/etc/sysctl.d/80-wpg-hugepages.conf`). The default is 1024 pages, which is 2 GiB;
+- reserves `--hugepages` 2 MiB hugepages now and at boot (`/etc/sysctl.d/80-wpg-hugepages.conf`). The default, 1024 pages, is 2 GiB;
 - mounts `hugetlbfs` on `/dev/hugepages` if nothing is mounted there;
 - loads `vfio-pci` now and at boot (`/etc/modules-load.d/wpg-dpdk.conf`);
 - warns when there are no IOMMU groups, which is typical for CML2 VMs without a virtual IOMMU.
@@ -722,19 +690,9 @@ The script does not bind NICs to `vfio-pci`. Binding takes the interface away fr
 
 **`deploy.ps1` / `deploy.bat` have not been run on Windows.** CI only parses them and checks the PowerShell 5.1 syntax, so the unattended parts are untested on Windows too. Nothing has been tested on CML2 nodes or real hardware yet.
 
-`deploy.sh` was run against an Ubuntu 24.04 container with sshd and a minimal `systemctl` stand-in instead of systemd:
+`deploy.sh` was run against Ubuntu 24.04 containers, with real systemd for the install checks and a `systemctl` stand-in otherwise:
 
-- The wizard: key installation with the password through both `sshpass` and `SSH_ASKPASS`, the sudo password, the interface selection, saving and reusing the answers, the rollback menu.
-- Building on the host: this checkout uploaded, rustup and trunk installed, through to the health check.
-- Writing `[terminal]` / `[snmp]` into a new `wpg.toml`, with a stub standing in for a binary that knows the keys, while leaving an existing `wpg.toml` alone.
-
-Earlier checks in a container running systemd still stand: installation, refusal without a password, `--service` with the health check, `--rollback`, `--dpdk`.
-
-The unattended mode was checked with `deploy.sh` against the same Ubuntu 24.04 container. Two sshds ran, each in its own mount namespace that separated `/usr/local`, `/etc/wpg` and `/var/lib/wpg`:
-
-- A first install from an answer file with `--yes`. The deploy key was installed with the SSH password from the environment. The sudo and admin passwords came from the environment, and the sudo password also from a file.
-- Failing at once without asking when a secret is missing: no key and no SSH password (2), sudo password missing or wrong (2), no admin password on a first install (1), no `--yes` with a non-terminal stdin (1).
-- `--skip-if-current`: skipped when nothing changed, even without a sudo password; deployed again after a new binary, changed settings or a rollback.
-- `--dry-run`, `--check-config`, and the `--json` output, validated with `python3 -m json.tool`.
-- Several hosts: three sections with one unreachable gave per-host results in the table and the JSON and exit code 6. `--parallel 2` and `--targets` were checked too.
-- Saving the unattended file at the end of the wizard, and a rerun with that file.
+- The wizard, including key installation through both `sshpass` and `SSH_ASKPASS`, saved answers and the rollback menu.
+- Building on the host through to the health check; `--service`, `--rollback`, `--dpdk`, and refusal without a password.
+- `[terminal]` / `[snmp]` written into a new `wpg.toml` (with a stub binary) and an existing `wpg.toml` left alone.
+- Unattended runs: a first install with `--yes`, the exit codes for missing secrets, `--skip-if-current`, `--dry-run`, `--check-config`, `--json`, three hosts with one unreachable, `--parallel 2`, `--targets`, and a rerun from the file the wizard saved.

@@ -2,7 +2,7 @@
 
 Status: draft
 
-PTP (IEEE 1588-2008)、SyncE の ESMC (ITU-T G.8264)、Ethernet CFM / OAM (IEEE 802.1Q 21 章 = 802.1ag、ITU-T Y.1731)、ERPS の R-APS (ITU-T G.8032)、EFM OAM (IEEE 802.3 57 章 = 802.3ah) のフレームを組み立てます。サンプル: `templates/protocols/timing/` と `templates/protocols/oam/`。ソース: `crates/wpg-protocols/src/{ptp,esmc,cfm,efm_oam}.rs`。
+PTP (IEEE 1588-2008)、SyncE の ESMC (ITU-T G.8264)、Ethernet CFM / OAM (IEEE 802.1Q 21 章 = 802.1ag、ITU-T Y.1731)、ERPS の R-APS (ITU-T G.8032)、EFM OAM (IEEE 802.3 57 章 = 802.3ah) のフレームを組み立てます。サンプル: `templates/protocols/timing/` と `templates/protocols/oam/`。
 
 ## レイヤの積み方
 
@@ -65,16 +65,14 @@ PTP、CFM、802.3ah OAM には、メッセージタイプ (PTP)、OpCode (CFM)�
 
 ## PTP
 
-34 オクテットの共通ヘッダは全メッセージで共通です。フィールドの一覧は自動生成リファレンスにあります。注意点は次のとおりです。
+34 オクテットの共通ヘッダのフィールド一覧は、自動生成リファレンスにあります。注意点は次のとおりです。
 
 - `major_sdo_id` は transportSpecific フィールドです。
-- `message_length` は自動です。
 - `flags` は 16 ビットです。`two_step` がビット 9、`unicast` がビット 10、`ptp_timescale` がビット 3 です。
 - `correction_field` は符号付きで、単位はナノ秒 × 2^16 です。`log_message_interval` も符号付きです。
-- 送信元ポート ID は `clock_identity` と `port_number` です。
 - `control_field` と `log_message_interval` の既定値はメッセージに合わせてあります。該当しないメッセージでは 0x7f です。
 
-どのメッセージも `tlvs` で終わります。TLV は 16 ビットの型と、値を数える 16 ビットの長さ (自動) を持ちます。TLV は `message_length` で終わるので、短い Ethernet フレームのゼロ詰めが TLV として読まれることはありません。
+どのメッセージも `tlvs` で終わります。TLV は 16 ビットの型と、値を数える 16 ビットの長さ (自動) を持ちます。TLV は `message_length` で終わるので、短い Ethernet フレームのゼロ詰めは TLV として読まれません。
 
 ```yaml
 - protocol: ptp_signaling
@@ -85,7 +83,7 @@ PTP、CFM、802.3ah OAM には、メッセージタイプ (PTP)、OpCode (CFM)�
       - grant_unicast_transmission: { message_type: sync, log_inter_message_period: -4, duration_field: 300, renewal_invited: 1 }
 ```
 
-| タイプ | TLV (`name`) | 値のフィールド |
+| 型 | TLV (`name`) | 値のフィールド |
 |---|---|---|
 | 0x0001 | `management` | `management_id`、`data_field` (オクテット列) |
 | 0x0002 | `management_error_status` | `management_error_id`、`management_id`、`reserved`、`display_data` |
@@ -99,20 +97,15 @@ PTP、CFM、802.3ah OAM には、メッセージタイプ (PTP)、OpCode (CFM)�
 
 `esmc` は、OSSP ヘッダ (`subtype` 0x0a、`itu_oui` 00-19-a7、`itu_subtype` 1)、`version` (1)、`event_flag`、TLV を持ちます。TLV は 8 ビットの型と、3 オクテットのヘッダを含む 16 ビットの長さ (自動) を持ちます。
 
-| TLV | フィールド |
-|---|---|
-| `ql` | `ssm_code`: `prc`、`ssu_a`、`ssu_b`、`sec`、`dnu` とオプション 2 のコード |
-| `extended_ql` | `enhanced_ssm_code`、`synce_clock_identity`、`flags` (EEC / eEEC 混在、部分チェーン)、`cascaded_eeecs`、`cascaded_eecs` |
+TLV は `ql` と `extended_ql` です。`ql` の `ssm_code` には `prc`、`ssu_a`、`ssu_b`、`sec`、`dnu` とオプション 2 のコードを指定できます。
 
 TLV の後の詰め物は、1 つの raw 項目としてデコードされます。
 
 ## CFM / Y.1731 / R-APS
 
-共通ヘッダは `md_level`、`version`、`opcode`、フラグ、`first_tlv_offset` です。
-
 - フラグは OpCode ごとに分かれています。CCM は `rdi` と `period`、LTM / LTR は `use_fdb_only`、`fwd_yes`、`terminal_mep`、AIS / LCK / CSF は `period` (CSF は `type` も)、その他は `flags` です。
 - `first_tlv_offset` は OpCode ごとに一定です。変更すると警告が出ます。
-- TLV は End TLV (`end`、タイプ 0) で終わります。End TLV の後の Ethernet の詰め物は、End TLV の繰り返しではなく詰め物として扱われます。
+- TLV は End TLV (`end`、型 0) で終わります。End TLV の後の Ethernet の詰め物は、End TLV の繰り返しではなく詰め物として扱われます。
 
 | OpCode | プロトコル | フィールド |
 |---|---|---|
@@ -130,20 +123,7 @@ TLV の後の詰め物は、1 つの raw 項目としてデコードされます
 | 53 | `cfm_1sl` | `source_mep_id`、`test_id`、`tx_fcf` |
 | 54 / 55 | `cfm_slr` / `cfm_slm` | `source_mep_id`、`responder_mep_id`、`test_id`、`tx_fcf`、`tx_fcb` |
 
-TLV は 8 ビットの型と、値を数える 16 ビットの長さ (自動) を持ちます。
-
-| 型 | TLV (`name`) | 値 |
-|---|---|---|
-| 0 | `end` | |
-| 1 | `sender_id` | `chassis_id_length` (自動)、`chassis_id_subtype`、`chassis_id`、`management_address` (オクテット列) |
-| 2 | `port_status` | |
-| 3 | `data_tlv` | `value` |
-| 4 | `interface_status` | |
-| 5 / 6 | `reply_ingress` / `reply_egress` | 動作、MAC、ポート ID (オクテット列) |
-| 7 | `ltm_egress_identifier` | |
-| 8 | `ltr_egress_identifier` | |
-| 31 | `organization_specific` | |
-| 32 | `test` | `pattern_type`、`test_pattern` |
+TLV は 8 ビットの型と、値を数える 16 ビットの長さ (自動) を持ちます: `end` (0)、`sender_id` (1)、`port_status` (2)、`data_tlv` (3)、`interface_status` (4)、`reply_ingress` / `reply_egress` (5 / 6)、`ltm_egress_identifier` (7)、`ltr_egress_identifier` (8)、`organization_specific` (31)、`test` (32)。
 
 R-APS (`cfm_raps`、OpCode 40) の既定は、バージョン 1 (G.8032v2)、`first_tlv_offset` 32、R-APS(NR, RB) です。R-APS は `01:19:a7:00:00:<リング ID>` 宛てに、通常は R-APS 用 VLAN 上の MEL 7 で送ります。
 

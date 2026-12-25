@@ -2,11 +2,11 @@
 
 ## バージョン
 
-ワークスペースのバージョンは 1 つで、`Cargo.toml` の `[workspace.package] version` です。各クレートは `version.workspace = true` を使います。バージョンは[セマンティックバージョニング](https://semver.org/lang/ja/)に従います。v1.0 までは破壊的変更がありえます。
+ワークスペースのバージョンは 1 つで、`Cargo.toml` の `[workspace.package] version` です。バージョンは[セマンティックバージョニング](https://semver.org/lang/ja/)に従います。v1.0 までは破壊的変更がありえます。
 
 ## リリース判定 (ゲート)
 
-タグを打つ前に、次のすべてが通ることを確認します。普段のプッシュ前のチェックに、プロトコルとセキュリティのチェックが加わります。
+タグを打つ前に、次のすべてが通ることを確認します。
 
 ```sh
 # プッシュ前のチェック (just ci)
@@ -36,7 +36,7 @@ cargo deny check
 ## 手順
 
 1. 上のゲートをすべて通します。
-2. `CHANGELOG.md` の **Unreleased** の項目を、新しいバージョンの節 (`## [X.Y.Z] - YYYY-MM-DD`) に移します。前回のタグ以降で抜けている変更は、Conventional Commits から補います。テンプレートスキーマ、データベース、設定の変更など、アップグレード時の注意も書きます ([アップグレード](../operations/upgrade.md))。
+2. `CHANGELOG.md` の **Unreleased** の項目を、新しいバージョンの節 (`## [X.Y.Z] - YYYY-MM-DD`) に移します。抜けている変更は Conventional Commits から補います。テンプレートスキーマ、データベース、設定の変更など、アップグレード時の注意も書きます ([アップグレード](../operations/upgrade.md))。
 3. `Cargo.toml` のワークスペースバージョンと、`[workspace.dependencies]` にある内部の `wpg-*` の `version` を上げます。`cargo check` で `Cargo.lock` を更新します。
 4. `release: vX.Y.Z` でコミットし、注釈付きタグ `vX.Y.Z` を打ちます (`git tag -a vX.Y.Z -m "wpg X.Y.Z"`)。
 5. タグをプッシュします (`git push origin vX.Y.Z`)。`.github/workflows/release.yml` がアーカイブをビルドし、`SHA256SUMS` を書き、自動生成のノートを付けて GitHub Release を作成します。
@@ -53,13 +53,7 @@ cargo deny check
 
 ## バイナリ配布
 
-リリースは `.github/workflows/release.yml` が 3 段階でビルドします。
-
-1. ターゲットごとのランナーで、`scripts/release.sh` がビルドし、`scripts/smoke-archive.sh` が確認します。
-2. 別のジョブが、それぞれの OS でアーカイブを試します ([CI で確認していること](#ci-で確認していること))。
-3. ほかのジョブがすべて通ると、最後のジョブが、全アーカイブと `SHA256SUMS` を付けた GitHub Release を公開します。
-
-ワークフローは trunk のバージョンを固定しています。同じタグを再実行しても、同じ Web UI がビルドされます。
+`.github/workflows/release.yml` は、ターゲットごとのランナーで `scripts/release.sh` を実行してビルドし、アーカイブをテストします ([CI で確認していること](#ci-で確認していること))。すべてのジョブが通ると、全アーカイブと `SHA256SUMS` を付けた GitHub Release を公開します。ワークフローは trunk のバージョンを固定しているので、同じタグを再実行しても同じ Web UI がビルドされます。
 
 ### ターゲット
 
@@ -73,8 +67,8 @@ cargo deny check
 各アーカイブには、Web UI を組み込んだ `wpg` または `wpg.exe`、`README.md`、`README.ja.md`、`CHANGELOG.md`、2 つのライセンス、`templates/`、`packaging/` (systemd、launchd、Windows サービスのサンプル) が入ります。
 
 - **`pcap` feature。** macOS と Windows は libpcap か Npcap でしか送信できないので、この 2 つのバイナリは `pcap` を付けてビルドします。
-- **Npcap SDK。** Windows 向けでは、`release.sh` が `wpcap.lib` をリンクするために Npcap SDK をダウンロードします。SDK のバージョンと SHA-256 はスクリプトで固定し、ダウンロードしたファイルは `target/` にキャッシュします。SDK は同梱しません。
-- **Npcap なしでの起動。** `wpg.exe` は `wpcap.dll` を遅延ロードします (`crates/wpg-cli/build.rs`)。Npcap のないマシンでも、`wpg.exe` は起動し、`wpg doctor` も実行できます。
+- **Npcap SDK。** Windows 向けでは、`release.sh` が `wpcap.lib` をリンクするために Npcap SDK をダウンロードします。バージョンと SHA-256 はスクリプトで固定しています。SDK は同梱しません。
+- **Npcap なしでの起動。** `wpg.exe` は `wpcap.dll` を遅延ロードします (`crates/wpg-cli/build.rs`)。Npcap のないマシンでも起動し、`wpg doctor` を実行できます。
 - **署名。** バイナリには**署名も公証もしていません** ([署名](#署名))。
 
 ### CI で確認していること
@@ -107,16 +101,14 @@ scripts/release.sh --checksums dist                   # dist/ のすべての SH
 
 ロードマップでは cargo-dist を予定していました。代わりに小さなスクリプトを使っている理由は 2 つです。
 
-- `rust-embed` が UI をバイナリに組み込むので、`cargo build` の前に Trunk でフロントエンドをビルドする必要がある。
+- UI をバイナリに組み込むので、`cargo build` の前に Trunk でフロントエンドをビルドする必要がある。
 - アーカイブには、バイナリと並べてテンプレートとサービスファイルを入れる。
 
-cargo-dist でも、独自のビルド前ステップと `include` を使えば両方できます。ただし、cargo-dist が生成するワークフローは、cargo-dist を更新するたびに再生成が必要です。`release.sh` は、ローカルでも CI でも同じスクリプトです。
-
-インストーラ (shell、PowerShell、Homebrew、MSI) は作っていません。必要になったら cargo-dist を再検討してください。
+cargo-dist でも両方できますが、生成されるワークフローは cargo-dist を更新するたびに再生成が必要です。`release.sh` は、ローカルでも CI でも同じスクリプトです。インストーラ (shell、PowerShell、Homebrew、MSI) が必要になったら、cargo-dist を再検討してください。
 
 ### 署名
 
-バイナリにはまだ署名していません。署名と公証には Apple Developer ID とコード署名証明書が必要ですが、プロジェクトはどちらも持っていません。それまでは次のようになります。
+バイナリには署名していません。プロジェクトは Apple Developer ID もコード署名証明書も持っていないためです。利用者への影響は次のとおりです。
 
 - macOS の利用者は、quarantine 属性を外す必要があります ([macOS へのインストール](../getting-started/install-macos.md))。
 - Windows では、SmartScreen が不明な発行元として警告することがあります ([Windows へのインストール](../getting-started/install-windows.md))。

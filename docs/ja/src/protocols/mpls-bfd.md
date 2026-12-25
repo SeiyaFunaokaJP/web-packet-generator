@@ -2,7 +2,7 @@
 
 Status: draft
 
-LDP (RFC 5036)、RSVP-TE (RFC 2205 / RFC 3209)、BFD (RFC 5880 / 5881 / 5883、Micro-BFD は RFC 7130) のパケットを組み立てます。サンプル: `templates/protocols/mpls/` と `templates/protocols/oam/`。ソース: `crates/wpg-protocols/src/{ldp,rsvp,bfd}.rs`。
+LDP (RFC 5036)、RSVP-TE (RFC 2205 / RFC 3209)、BFD (RFC 5880 / 5881 / 5883、Micro-BFD は RFC 7130) のパケットを組み立てます。サンプル: `templates/protocols/mpls/` と `templates/protocols/oam/`。
 
 ## レイヤの積み方
 
@@ -16,7 +16,7 @@ ethernet2 / ipv4 / udp / bfd       # UDP 3784 (シングルホップ)、4784 (�
 
 - IPv6 上の LDP (RFC 7552) は `ipv6 / udp|tcp / ldp` で組めます。
 - UDP / TCP の宛先ポートは自動では設定されません。646、3784 などを指定してください。キャプチャの解析では、送信元ポートでも判別されます。
-- BFD のエコーポート 3785 はデコードしません。エコーパケットの中身は送信側にしか意味がないためです。
+- BFD のエコーポート 3785 はデコードしません。
 
 | サンプル | 内容 |
 |---|---|
@@ -100,11 +100,7 @@ FEC TLV は、値の先頭オクテット (要素型) で `fec_wildcard` か `fe
 
 `bfd` レイヤは、必須セクションと省略可能な認証セクション (`authentication`) を持ちます。フラグは `p`、`f`、`c`、`a`、`d`、`m` の 1 ビットフィールドです。
 
-| 認証の型 | フィールド |
-|---|---|
-| `simple_password` | `key_id`、`password` |
-| `keyed_md5` / `meticulous_keyed_md5` | `key_id`、`sequence_number`、`digest` (16 オクテット) |
-| `keyed_sha1` / `meticulous_keyed_sha1` | `key_id`、`sequence_number`、`hash` (20 オクテット) |
+認証の型は `simple_password`、`keyed_md5`、`meticulous_keyed_md5`、`keyed_sha1`、`meticulous_keyed_sha1` です。各フィールドは[自動生成リファレンス](../reference/protocols/bfd.md)にあります。
 
 ```yaml
 - protocol: bfd
@@ -132,10 +128,9 @@ FEC TLV は、値の先頭オクテット (要素型) で `fec_wildcard` か `fe
 
 ## 制約
 
-- プロトコルの状態は持ちません。LDP のセッション確立、RSVP のリフレッシュ、BFD の状態遷移とタイマーは行いません。値は書いたとおりに送られます。変化させるにはジェネレータを使います。
+- プロトコルの状態は持ちません。LDP のセッション確立、RSVP のリフレッシュ、BFD の状態遷移とタイマーは行いません。値を変化させるにはジェネレータを使います。
 - BFD の MD5 ダイジェストと SHA1 ハッシュ、RSVP の INTEGRITY オブジェクトは手動です。鍵からの計算はしません。
-- `ldp` の 1 レイヤは 1 PDU です。同じセグメントに続く PDU は `raw` としてデコードされます。
-- RSVP は GMPLS のオブジェクト (RFC 3473)、ADSPEC、POLICY_DATA を型付けしません。RSVP over UDP (RFC 2205 付録 C) は対象外です。
+- RSVP の GMPLS オブジェクト (RFC 3473)、ADSPEC、POLICY_DATA は型付けしません。RSVP over UDP (RFC 2205 付録 C) は対象外です。
 - IntServ のパラメータは、1 つ目 (トークンバケット) だけを型付けします。保証サービスの Rate や Slack Term など、以降のパラメータは `parameters` のオクテット列です。
 
 <!-- wpg-docs-gen:begin reference-links -->

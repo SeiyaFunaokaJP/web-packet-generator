@@ -2,13 +2,11 @@
 
 Status: draft
 
-wpg builds and decodes DHCPv4, DHCPv6, DNS, NTP, SNMP, Syslog, RADIUS and TFTP. Samples are in `templates/protocols/app/`. The definitions are in `crates/wpg-protocols/src/app.rs`.
+wpg builds and decodes DHCPv4, DHCPv6, DNS, NTP, SNMP, Syslog, RADIUS and TFTP. Samples are in `templates/protocols/app/`.
 
 ## Protocols and samples
 
 Every protocol on this page is selected by the UDP port: the destination port first, then the source port. Replies from a well-known port to an ephemeral one therefore decode too, such as DNS, SNMP or RADIUS responses.
-
-Sample names are given without the `.wpg.yaml` extension.
 
 | id | Protocol | UDP port | Samples |
 |---|---|---|---|
@@ -20,14 +18,6 @@ Sample names are given without the `.wpg.yaml` extension.
 | `syslog` | Syslog | 514 | `syslog` |
 | `radius` | RADIUS | 1812 / 1813 | `radius-access-request` |
 | `tftp` + `tftp_data` / `tftp_ack` / `tftp_error` / `tftp_oack` | TFTP | 69 | `tftp-rrq` / `-data` / `-ack` / `-error` / `-oack` |
-
-To try a sample, render it to a capture file:
-
-```sh
-wpg render templates/protocols/app/dns-query.wpg.yaml -o dns.pcapng
-```
-
-To talk to a real device instead of crafting packets, use the built-in [SNMP tool](../operations/snmp.md) and [DHCP server](../operations/dhcp.md).
 
 ## Auto fields
 
@@ -43,7 +33,7 @@ To talk to a real device instead of crafting packets, use the built-in [SNMP too
 
 ## Limits and approximations
 
-- **DNS**: only the 12-octet header is typed. The question, answer, authority and additional sections are one opaque `sections` region, and compression pointers are written as octets too. The default is an `example.com` A/IN question. The reason: names are length-prefixed labels that end with a zero octet, and each section is sized by a header count. The engine's list type has neither a stop-on-terminator nor a count-driven length.
+- **DNS**: only the 12-octet header is typed. The question, answer, authority and additional sections are one opaque `sections` region, and compression pointers are written as octets too. The default is an `example.com` A/IN question.
 - **SNMP**: the BER-encoded ASN.1 is modelled as a fixed layout of pre-encoded tag / length / value triples.
   - Only the BER **short-form length** is supported, which means contents below 128 octets. Long-form lengths (`0x81 nn`, `0x82 nn nn`) are not.
   - Constructed tags nest to a fixed depth: varbind list → varbind → value.

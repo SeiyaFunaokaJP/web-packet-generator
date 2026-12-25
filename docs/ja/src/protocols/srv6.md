@@ -2,7 +2,7 @@
 
 Status: draft
 
-SRv6 の Segment Routing Header (RFC 8754) 付きパケットと、SR-MPLS (RFC 8660) のラベルスタックを組み立てます。サンプル: `templates/protocols/srv6/`、`templates/protocols/mpls/sr-mpls-entropy`、`templates/scenarios/sr-mpls-prefix-sid-sweep`。ソース: `crates/wpg-protocols/src/ipv6.rs` (`ipv6_srh`) と `encap.rs` (`mpls`)。
+SRv6 の Segment Routing Header (RFC 8754) 付きパケットと、SR-MPLS (RFC 8660) のラベルスタックを組み立てます。サンプル: `templates/protocols/srv6/`、`templates/protocols/mpls/sr-mpls-entropy`、`templates/scenarios/sr-mpls-prefix-sid-sweep`。
 
 ## レイヤの積み方
 
@@ -21,7 +21,7 @@ ethernet2 / mpls / mpls / ... / ipv4|ipv6      # SR-MPLS ラベルスタック
 | `srv6-srh-udp` | 3 セグメント (残り 2) の SRH 付き IPv6/UDP。UDP チェックサムは最後のセグメント宛てで計算 |
 | `srv6-h-encaps-ipv4` | IPv4/UDP を外側 IPv6 + SRH (End → End.DT4) でカプセル化 (L3VPN) |
 | `srv6-end-dx2-hmac` | Ethernet フレーム (ARP) を HMAC TLV 付き SRH で End.DX2 へ (L2VPN) |
-| `sr-mpls-entropy` | プレフィックス SID (SRGB + インデックス を変数で指定)、隣接 SID、ELI + エントロピーラベル |
+| `sr-mpls-entropy` | プレフィックス SID (SRGB + インデックスを変数で指定)、隣接 SID、ELI + エントロピーラベル |
 | `sr-mpls-prefix-sid-sweep` (シナリオ) | プレフィックス SID のインデックスを 1〜100 で変化させ、エントロピーラベルもパケットごとに変える |
 
 ## SRH の設定

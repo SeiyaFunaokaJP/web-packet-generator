@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build CLNP (ISO 8473-1) and ES-IS (ISO 9542) PDUs. Both run directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/l3/clnp-*.wpg.yaml` and `templates/protocols/routing/esis-*.wpg.yaml`. Source: `crates/wpg-protocols/src/clnp.rs`.
+Build CLNP (ISO 8473-1) and ES-IS (ISO 9542) PDUs. Both run directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/l3/clnp-*.wpg.yaml` and `templates/protocols/routing/esis-*.wpg.yaml`.
 
 ## Pick a PDU and stack the layers
 
@@ -22,7 +22,6 @@ dot3 / llc / esis_ish              # to 09:00:2b:00:00:04 (AllEndSystems)
 ppp / clnp / payload               # PPP protocol 0x0023
 ```
 
-- wpg sets the LLC DSAP / SSAP (`0xfe`) and the PPP protocol (`0x0023`).
 - The `clnp` layer is the header only. Put the data in the next layer, usually `payload` or `raw`: the transport PDU for DT, the header of the discarded PDU for ER, the echoed PDU for ERQ / ERP.
 
 ## How a capture is decoded
@@ -37,7 +36,7 @@ ppp / clnp / payload               # PPP protocol 0x0023
 |---|---|
 | `length_indicator` | Header length in octets (CLNP: up to the end of the options; ES-IS: the whole PDU) |
 | `segment_length` (CLNP) | Length of the whole PDU (header + data) |
-| `checksum` | ISO 8473 Fletcher checksum of the header (CLNP) or of the whole PDU (ES-IS). A Manual `0` means "checksum not used": wpg sends the `0` unchanged and reports that the value differs from Auto, because a computed checksum is never 0 |
+| `checksum` | ISO 8473 Fletcher checksum of the header (CLNP) or of the whole PDU (ES-IS). A Manual `0` means "checksum not used": wpg sends the `0` unchanged and reports that the value differs from Auto |
 | `sp` (CLNP) | 1 when the `segmentation` part has an element, else 0 |
 | `number_of_source_addresses` (ESH) | Number of `source_addresses` |
 | `bsnpa_length` (RD) | Size of `bsnpa` |
@@ -70,8 +69,8 @@ Other options are kept as `{ type: N, data: "..." }`.
 
 ## Limits
 
-- wpg does not compute the segmentation `total_length`. wpg also does not split a large PDU into several frames or reassemble one.
-- Security and QoS maintenance values are octets. Their formats, such as globally unique or source address specific, are not split into fields.
+- wpg does not compute the segmentation `total_length`. wpg also does not segment a large PDU or reassemble segments.
+- Security and QoS maintenance values are octets. wpg does not parse their formats.
 - The subnetwork address of a Redirect (`bsnpa`) is octets. A MAC address is 6 octets: `"02 00 00 00 00 02"`.
 - An empty `net` (`""`) makes the Redirect point to an end system.
 

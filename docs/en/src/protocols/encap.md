@@ -2,7 +2,7 @@
 
 Status: draft
 
-wpg builds and decodes VXLAN, GRE, NVGRE, MPLS, MPLS-in-UDP, L2TPv2 and v3, GTP-U, Geneve and IP-in-IP. Samples are in `templates/protocols/encap/`. The definitions are in `crates/wpg-protocols/src/encap.rs`.
+wpg builds and decodes VXLAN, GRE, NVGRE, MPLS, MPLS-in-UDP, L2TPv2 and v3, GTP-U, Geneve and IP-in-IP. Samples are in `templates/protocols/encap/`.
 
 ## Protocols and samples
 
@@ -20,12 +20,6 @@ wpg builds and decodes VXLAN, GRE, NVGRE, MPLS, MPLS-in-UDP, L2TPv2 and v3, GTP-
 
 IP-in-IP has no protocol of its own. Stack `ipv4` or `ipv6` on top of `ipv4`, and the outer `protocol` becomes 4 or 41 automatically.
 
-To try a sample, render it to a capture file:
-
-```sh
-wpg render templates/protocols/encap/vxlan.wpg.yaml -o vxlan.pcapng
-```
-
 ## Auto fields
 
 - `gre.protocol_type`, `geneve.protocol_type`: from the next layer.
@@ -36,12 +30,12 @@ wpg render templates/protocols/encap/vxlan.wpg.yaml -o vxlan.pcapng
 ## Limits and approximations
 
 - **GRE**: `gre` is the 4-octet base only, flags plus protocol type. The checksum, key and sequence number fields exist only when their flag bit is set, and the engine has no conditional fields. Setting a flag therefore does not add the field.
-  - For NVGRE, the common keyed case, use `nvgre`. The Key bit of `nvgre` is on by default, and the key is split into `vsid` and `flow_id`.
+  - For NVGRE, use `nvgre`. The Key bit is on by default, and the key is split into `vsid` and `flow_id`.
   - `nvgre` is build-only. A received packet decodes as `gre`, and the 4 key octets are misread as the start of the inner frame.
   - For other options, put the values in a `raw` layer right after `gre` and set the flags by hand.
 - **MPLS pseudowires**: below the bottom label, the payload is identified by its first nibble (4 → IPv4, 6 → IPv6). A control word or an Ethernet pseudowire has no reliable marker and decodes as `raw`. When building, stack `ethernet2` explicitly.
 - **GTP-U**: the optional fields are not modelled. These are the sequence number, the N-PDU number and the extension headers, which are present according to the E, S and PN flags.
-- **Geneve**: the options are an opaque `options` region sized by `opt_len`. An option header has 3 flag bits and a 5-bit length, which are narrower than an octet.
+- **Geneve**: the options are an opaque `options` region sized by `opt_len`.
 - **L2TPv2 / v3**: the body is opaque octets. The header fields depend heavily on the message kind (control or data) and on flag bits.
 
 <!-- wpg-docs-gen:begin reference-links -->
