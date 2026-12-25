@@ -14,7 +14,7 @@ The screen has three tabs. The **Record pcap** switch in the header applies to a
 
 ## Query a device (Operations tab)
 
-1. Fill in the **Target**: host, port and version, then the community (v1, v2c) or the user, security level, protocols and pass phrases (v3).
+1. Fill in the **Target**: host, port and version, then the community (v1, v2c) or the user, security level, protocols and passphrases (v3).
 2. Under **OIDs / object names**, type names or OIDs separated by spaces, such as `ifDescr.1`, `IF-MIB::ifTable`, `sysUpTime.0` or `1.3.6.1.2.1.1`. Names from the loaded MIBs are completed.
 3. Press a request button.
 
@@ -26,7 +26,7 @@ The screen has three tabs. The **Record pcap** switch in the header applies to a
 | **Walk** | The whole subtree of each OID, with GetBulk on v2c / v3 and GetNext on v1. **Walk limit** counts all OIDs together |
 
 - **Pick from the MIB tree** adds and removes OIDs with check boxes. Scalars get `.0`.
-- **Save profile** keeps a target in the browser. **Communities and pass phrases are never stored, neither in profiles nor on the server.**
+- **Save profile** keeps a target in the browser. **Communities and passphrases are never stored, neither in profiles nor on the server.**
 - **Auto refresh** repeats the last read operation at the chosen interval. Counter32 and Counter64 values then show a per-second rate and a sparkline.
 
 ### How results are shown
@@ -70,7 +70,7 @@ Typical flaws of vendor MIBs, such as unknown macros or broken definitions, beco
 
 Deleting an uploaded module deletes its file, with every module in that file. Bundled modules cannot be deleted, but uploading a newer version with the same name replaces them.
 
-In the **MIB tree**, **Module to show** narrows the tree to one module, and **Use in a request** copies an object's name to the Operations tab. The Get, GetNext and Walk buttons run the request there directly.
+In the **MIB tree**, **Module** narrows the tree to one module, and **Use in a request** copies an object's name to the Operations tab. The Get, GetNext and Walk buttons run the request there directly.
 
 Bundled MIBs: SNMPv2-SMI, SNMPv2-TC, SNMPv2-CONF, SNMPv2-MIB, RFC1155-SMI, RFC-1212, RFC-1215, RFC1213-MIB, IANAifType-MIB, IF-MIB, INET-ADDRESS-MIB, IP-MIB, HOST-RESOURCES-MIB, SNMP-FRAMEWORK-MIB, SNMP-USER-BASED-SM-MIB, UUID-TC-MIB, IANA-ENTITY-MIB and ENTITY-MIB.
 
@@ -108,5 +108,5 @@ Alternatively, listen on a port such as `0.0.0.0:1162` and point the devices' tr
 
 - The trap receiver does not enforce the SNMPv3 time window, so late messages are still shown.
 - The trap receiver accepts noAuthNoPriv v3 messages from any user name.
-- v3 pass phrases need at least 8 characters.
+- v3 passphrases need at least 8 characters.
 - The MIB parser looks up names and types. It is not a strict SMI validator.

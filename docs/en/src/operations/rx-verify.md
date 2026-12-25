@@ -132,7 +132,7 @@ With `--verify` (`verify` in the API, **Verify signatures (loss, order, latency)
 
 ## Web UI
 
-On the **Receive** page, fill in **New capture** and press **Start capture**. The form has the same settings as `wpg capture`: backend, interface, **Filter** (checked while you type), packet count and duration limits, **Frames to keep**, **Save as pcapng (file name)** and **Verify signatures (loss, order, latency)**.
+On the **Receive** page, fill in **New capture** and press **Start capture**. The form has the same settings as `wpg capture`: backend, interface, **Filter** (checked while you type), **Stop after (frames)**, **Stop after (time)**, **Frames to keep**, **Save as pcapng (file name)** and **Verify signatures (loss, order, latency)**.
 
 While the capture runs, the counters, rates and per-stream results update live. Select a kept frame to see its octets and decoded layers. After the capture ends, **Download pcapng** downloads the saved file.
 

@@ -70,7 +70,7 @@ MIB ファイルをアップロード欄にドラッグ & ドロップするか�
 
 アップロードしたモジュールを削除すると、そのファイルと、同じファイルに含まれるモジュールがすべて削除されます。同梱モジュールは削除できませんが、同じ名前の新しい版をアップロードすると置き換わります。
 
-**MIB ツリー** では、**表示するモジュール** でツリーを 1 つのモジュールに絞れます。**リクエストで使う** を押すと、オブジェクトの名前が操作タブに入ります。Get、GetNext、Walk のボタンを押すと、操作タブでそのままリクエストを実行します。
+**MIB ツリー** では、**モジュール** でツリーを 1 つのモジュールに絞れます。**リクエストで使う** を押すと、オブジェクトの名前が操作タブに入ります。Get、GetNext、Walk のボタンを押すと、操作タブでそのままリクエストを実行します。
 
 同梱 MIB: SNMPv2-SMI、SNMPv2-TC、SNMPv2-CONF、SNMPv2-MIB、RFC1155-SMI、RFC-1212、RFC-1215、RFC1213-MIB、IANAifType-MIB、IF-MIB、INET-ADDRESS-MIB、IP-MIB、HOST-RESOURCES-MIB、SNMP-FRAMEWORK-MIB、SNMP-USER-BASED-SM-MIB、UUID-TC-MIB、IANA-ENTITY-MIB、ENTITY-MIB。
 

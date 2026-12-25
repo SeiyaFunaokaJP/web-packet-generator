@@ -25,7 +25,7 @@ wpg import acme.pcapng -o acme.wpg.yaml --protocols-dir examples/protocols.d
 
 ファイルを変更したあとは、再起動せずに再読み込みできます。
 
-- Web UI: **設定 → ユーザ定義プロトコル → 再読み込み**。
+- Web UI: **設定 → ユーザー定義プロトコル → 再読み込み**。
 - API: `POST /api/protocols/reload`。管理者のセッションと `X-CSRF-Token` が必要です。応答は、読み込んだディレクトリと使用中のファイルの一覧です。
 
 再読み込みでは、起動時と同じディレクトリを読み直します。

@@ -13,7 +13,7 @@ Each page covers:
 - where the result is an approximation, and what cannot be expressed
 - the bundled sample templates in `templates/protocols/`
 
-The builder's field editor and `GET /api/protocols` also show a description of each field.
+The Builder's **Field editor** and `GET /api/protocols` also show a description of each field.
 
 | Page | Protocols |
 |---|---|
@@ -41,13 +41,13 @@ $ wpg render templates/protocols/routing/ospfv2-hello.wpg.yaml -o /tmp/ospf.pcap
 $ tshark -r /tmp/ospf.pcapng -V
 ```
 
-The samples of the other pages work the same way. The test suite lints and renders every bundled sample.
+The samples on the other pages work the same way. The test suite lints and renders every bundled sample.
 
 ## Common patterns
 
 The pages use these terms:
 
-- **Header + body split**: some protocols have a common header whose `type` selects the body layout. Examples are OSPF, BGP, IGMP, PIM and ICMPv6 for MLD. These protocols are stacked as two layers, the header and the body, for example `ospfv2` → `ospfv2_hello`. The header `type` is Auto from the next layer, so you usually only pick the body layer.
+- **Header + body split**: some protocols have a common header whose `type` selects the body layout. Examples are OSPF, BGP, IGMP, PIM and ICMPv6 for MLD. Stack these protocols as two layers, the header and the body, for example `ospfv2` → `ospfv2_hello`. The header `type` is Auto from the next layer, so you usually only pick the body layer.
 - **Re-parse**: one number or port can carry several layouts. Examples are VRRPv2 and v3, HSRPv1 and v2, DHCPv6 relay, SNMP Trap and the TFTP opcodes. Decoding starts with one definition and re-decodes as another, based on a version or type value. When building, pick the definition you want directly.
 - **First-nibble demux**: the first 4 bits tell IPv4 (4) from IPv6 (6). wpg uses them for the payload under the bottom MPLS label, for GTP-U and for the packet inside PIM Register.
 - **Source-port fallback**: UDP and TCP select the next protocol by the destination port and fall back to the source port. Replies therefore decode too, such as DNS responses or the passive side of BGP.

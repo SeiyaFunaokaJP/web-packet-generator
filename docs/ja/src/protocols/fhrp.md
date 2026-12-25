@@ -26,8 +26,8 @@ wpg は VRRPv2・v3、HSRPv1・v2、GLBP をビルド、デコードできます
 - **VRRPv3** の定義は、`vrrpv3` (IPv4) と `vrrpv3_ipv6` (IPv6) の 2 つです。下位レイヤからフィールドの大きさを決める仕組みがないためです。
 - **HSRPv1 と v2** は同じ UDP 1985 を使います。先頭オクテットは、v1 では版数 (0)、v2 では最初の TLV の type (1 = Group State) です。デコードは `hsrp` で始め、1 なら `hsrpv2` として読み直します。
 - **HSRPv2 の仮想アドレス**: 16 オクテットのフィールドは不透明な `bytes(16)` です。`ip_version` に応じて、ゼロ詰めの IPv4 アドレスか IPv6 アドレスが入ります。
-- **GLBP** は仕様が公開されていないため、型付けされているのは Hello TLV (IPv4 仮想アドレス) だけです。Request/Response と Authentication の TLV は、値のオクテット列をそのまま保持します。
-- **認証**: 型付けされているのは平文の認証だけです: VRRPv2 の `auth_data` (8 オクテット)、HSRPv1 の `auth_data`、HSRPv2 の Text Authentication TLV。HSRP の 2 つは既定値が `cisco` です。HSRPv2 の MD5 認証 TLV は値のオクテット列のままで、ダイジェストは計算されません。
+- **GLBP** は仕様が公開されていないため、型付けされているのは Hello TLV (IPv4 仮想アドレス) だけです。Request/Response と Authentication の TLV は、値のオクテット列のままです。
+- **認証**: 型付けされているのは、平文の認証である VRRPv2 の `auth_data` (8 オクテット)、HSRPv1 の `auth_data`、HSRPv2 の Text Authentication TLV だけです。HSRP の 2 つは既定値が `cisco` です。HSRPv2 の MD5 認証 TLV は値のオクテット列のままで、ダイジェストは計算されません。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

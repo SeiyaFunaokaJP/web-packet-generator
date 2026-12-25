@@ -37,7 +37,7 @@ With an empty `iface`, choose the interface on the screen from those in `tx.allo
 
 ## Use the DHCP screen
 
-**Save and start** in the header saves the settings and starts the server, or restarts a running one. **Stop** stops the server. A server that was running when wpg stopped starts again with wpg.
+**Save and start** in the header saves the settings and starts the server. While the server runs, the button reads **Save and restart**. **Stop** stops the server. A server that was running when wpg stopped restarts automatically with wpg.
 
 ### Status
 
@@ -45,7 +45,7 @@ Shows the interface, the DHCPv4 server identifier, the DHCPv6 server DUID, the a
 
 ### Settings
 
-- **Interface addresses (static IP)**: wpg adds addresses such as `192.168.100.1/24, 2001:db8:1::1/64` when the server starts, and removes them when the server stops. For addresses that survive a reboot, use `--dhcp-iface-addr`. The first IPv4 address becomes the DHCPv4 server identifier unless you set **Server identifier (empty: interface address)**.
+- **Interface addresses**: wpg adds addresses such as `192.168.100.1/24, 2001:db8:1::1/64` when the server starts, and removes them when the server stops. For addresses that survive a reboot, use `--dhcp-iface-addr`. The first IPv4 address becomes the DHCPv4 server identifier unless you set **Server identifier (blank: interface address)**.
 - **DHCPv4**: the range, subnet mask, lease time, routers, DNS servers, domain name and NTP servers. Separate list items with commas or spaces. Reservations take one `MAC IP` pair per line, and the address may be outside the range. T1 is 1/2 of the lease time and T2 is 7/8.
 - **DHCPv6**: **Addresses (IA_NA)** hands out one address of the range per IA. **Prefix delegation (IA_PD)** cuts the pool prefix, for example `2001:db8:100::` / 40, into prefixes of the delegated length, for example 56. T1 is 1/2 of the preferred lifetime and T2 is 4/5.
 - **Router advertisements**: hosts use DHCPv6 only when an RA sets the M or O flag. Turn on **Send router advertisements** when no router on the link sends RAs. wpg sets M when IA_NA is on, and always sets O. **SLAAC for the prefix (A flag)** sets the A flag of the on-link prefix. With a router lifetime of 0, hosts do not use wpg as a default router.

@@ -8,7 +8,7 @@ This page shows how to run wpg on an Ubuntu node in Cisco CML2 and what to watch
 
 ## Prerequisites
 
-- An Ubuntu node, 22.04 or later with kernel 5.15 or later, with at least one connected virtio-net interface.
+- An Ubuntu node (22.04 or later, kernel 5.15 or later) with at least one connected virtio-net interface.
 - Two or more vCPUs. Sending keeps one thread busy, so leave a core for the OS.
 
 ## Building the lab
@@ -21,7 +21,7 @@ External Connector (NAT / bridge) ── ens2 [Ubuntu: wpg] ens3 ── device u
 
 1. **Management link**: connect the Ubuntu node's first interface (`ens2`) to an External Connector. Use this link only for deploying the binary, ssh and the web UI, never for test traffic.
 2. **Data links**: connect the next interfaces (`ens3`, `ens4`, ...) to the device under test. An interface has no carrier until the nodes on both ends of the link are started.
-3. **Node size**: give the node 2 or more vCPUs and 2 GiB of memory or more. With `--workers N`, the node needs N + 1 vCPUs or more. For DPDK, add the memory for the hugepages, which is 2 GiB for the default 1024 pages.
+3. **Node size**: give the node at least 2 vCPUs and 2 GiB of memory. With `--workers N`, the node needs at least N + 1 vCPUs. For DPDK, add the memory for the hugepages, which is 2 GiB for the default 1024 pages.
 4. **Initial configuration**: in the Ubuntu node's Config (cloud-init user-data), add your ssh key. Add `ethtool`, `tcpdump` and `libpcap0.8` if you want them:
 
    ```yaml
@@ -37,7 +37,7 @@ External Connector (NAT / bridge) ── ens2 [Ubuntu: wpg] ens3 ── device u
    scripts/deploy.sh ubuntu@192.0.2.10 --service --iface ens3 --password-file ./wpg-password
    ```
 
-6. **Web UI**: set a password and listen on `0.0.0.0:8080`. Alternatively, install the service with `--bind 127.0.0.1:8080` and open the web UI through an ssh tunnel (`ssh -L 8080:127.0.0.1:8080 ubuntu@192.0.2.10`). See [Authentication and TLS](security.md).
+6. **Web UI**: set a password and listen on `0.0.0.0:8080`. Or install the service with `--bind 127.0.0.1:8080` and open the web UI through an ssh tunnel (`ssh -L 8080:127.0.0.1:8080 ubuntu@192.0.2.10`). See [Authentication and TLS](security.md).
 
 ## Privileges: setcap or root
 
@@ -47,7 +47,7 @@ AF_PACKET sockets need `CAP_NET_RAW`. Run wpg as root, or grant the capabilities
 sudo setcap cap_net_raw,cap_net_admin+eip /usr/local/bin/wpg
 ```
 
-`wpg doctor` prints this command with the real path of the running binary. When the backend itself is refused, wpg prints: ``AF_PACKET needs CAP_NET_RAW: run as root or grant it with `sudo setcap cap_net_raw,cap_net_admin+ep $(command -v wpg)` ``.
+`wpg doctor` prints this command with the real path of the running binary. When the backend is denied permission, wpg prints: ``AF_PACKET needs CAP_NET_RAW: run as root or grant it with `sudo setcap cap_net_raw,cap_net_admin+ep $(command -v wpg)` ``.
 
 - The capabilities are lost when the file is replaced. Run `setcap` again after every copy. `scripts/deploy.sh` does this for you.
 - For a systemd service, use `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN` instead of file capabilities.
@@ -129,7 +129,7 @@ A frame can be at most MTU + 14 bytes long. The frame length is the Ethernet hea
 
 afpacket performance has not been measured on CML2. The only reference is the `lo` baseline in `docs/perf.md`: about 1.4–1.9 Mpps for 64-byte frames from one thread.
 
-On virtio-net, the path from the guest to the host is the limit: the virtio TX queue, the vhost thread on the CML2 host and the virtual link. Expect a rate below the `lo` figure that depends strongly on the host.
+On virtio-net, the path from the guest to the host is the bottleneck: the virtio TX queue, the vhost thread on the CML2 host and the virtual link. Expect a rate below the `lo` figure. How far below depends on the host.
 
 Try `--qdisc-bypass`, a larger `--batch`, `--pin-core` and `--no-tx-ring`, in that order. See [Performance tuning](tuning.md).
 
@@ -156,7 +156,7 @@ Offloads change what the receiver shows, not what wpg sent.
 |---|---|---|
 | `afpacket` | **The default; start here.** Needs nothing extra and coexists with the management interface | `CAP_NET_RAW`; see [Privileges](#privileges-setcap-or-root) |
 | `afxdp` | Worth comparing when `afpacket` tops out. virtio-net zero-copy needs a recent kernel. On most nodes you get copy mode, and the gap to `afpacket` is small | A build with `--features afxdp`, kernel 5.10+, enough queues (`ethtool -L`); see [AF_XDP](dpdk-afxdp.md#af_xdp) |
-| `dpdk` | Takes the interface away from the kernel with the virtio PMD. The host's vhost path is the limit, so the gain depends on the host | A build with `--features dpdk`, hugepages, vfio no-IOMMU mode or `uio_pci_generic`; see [CML2 and virtio](dpdk-afxdp.md#cml2-and-virtio) |
+| `dpdk` | Takes the interface away from the kernel with the virtio PMD. The host's vhost path is the bottleneck, so the gain depends on the host | A build with `--features dpdk`, hugepages, vfio no-IOMMU mode or `uio_pci_generic`; see [CML2 and virtio](dpdk-afxdp.md#cml2-and-virtio) |
 | `pcap` | Only to follow the same procedure as on other operating systems | A build with `--features pcap`, `libpcap0.8` |
 
 To compare performance, run `wpg bench` with each backend on the same link and record the results with the checklist in `docs/perf.md`. See [Performance tuning](tuning.md).
@@ -165,11 +165,11 @@ To compare performance, run `wpg bench` with each backend on the same link and r
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `AF_PACKET needs CAP_NET_RAW ...`, EPERM, or `caps.raw_socket` fails | No privilege | Run as root, or run `sudo setcap cap_net_raw,cap_net_admin+eip $(command -v wpg)`. Run `setcap` again after replacing the binary. File capabilities do not work on `nosuid` mounts |
+| `AF_PACKET needs CAP_NET_RAW ...`, EPERM, or `caps.raw_socket` fails | Missing privileges | Run as root, or run `sudo setcap cap_net_raw,cap_net_admin+eip $(command -v wpg)`. Run `setcap` again after replacing the binary. File capabilities do not work on `nosuid` mounts |
 | ENOBUFS, or a non-zero `dropped` counter | The TX queue is full because the virtual link or vhost is slower than the send rate. wpg retries for about 100 ms, then drops the frames | Lower `--rate`, reduce `--batch`, try without `--qdisc-bypass`, check the peer and the link speed, compare with `--no-tx-ring` |
 | Only frames of one size are `dropped` | The frame is larger than the MTU allows (`EMSGSIZE`) | Check the MTU with `wpg ifaces`. Shrink the frame, or raise the MTU on both ends |
 | ``interface `ens3` is not available`` / `ENODEV` | Wrong name, or the interface was renamed | Run `wpg ifaces`. Names differ between the `eth0` and `ens3` styles |
-| `iface.any_up` warns "No non-loopback interface is up with carrier" | The interface is down, or the CML2 link is not connected or not started | `sudo ip link set ens3 up`. Start the node and check the link in the CML2 topology |
+| `iface.any_up` warns "No interface other than loopback is up and connected" | The interface is down, or the CML2 link is not connected or not started | `sudo ip link set ens3 up`. Start the node and check the link in the CML2 topology |
 | The sender counts packets but the peer sees none | Wrong link, MAC filtering on the CML2 link, VLAN mismatch, or a receiver that is not in promiscuous mode | Capture on the sending node's interface first, then on the peer. Try the real source MAC. Run `ip link set ... promisc on` on the receiver |
 | Throughput far below the `lo` baseline | virtio/vhost limits, or one vCPU shared with other work | Give the node 2 or more vCPUs and use `--pin-core`. See [Performance tuning](tuning.md) |
-| Rate lower than requested | The rate is above what the path sustains. The final report of `wpg send` shows the achieved rate | Lower the rate. See [Performance tuning](tuning.md) |
+| Rate lower than requested | The path cannot sustain the rate. The final report of `wpg send` shows the achieved rate | Lower the rate. See [Performance tuning](tuning.md) |

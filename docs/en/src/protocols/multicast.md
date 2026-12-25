@@ -28,12 +28,12 @@ ipv4 / pim / pim_join_prune
 ipv4 / pim_register / ipv4 / udp / payload
 ```
 
-IGMP and MLD need the Router Alert option. The samples put the option in the `options` of `ipv4` and in the `ipv6_hopopts` layer.
+IGMP and MLD need the Router Alert option. The samples set it in the `options` of `ipv4` and in the `ipv6_hopopts` layer.
 
 ## Auto fields
 
 - IGMP / PIM header `type` and `checksum`. The MLD checksum is computed by `icmpv6`, including the IPv6 pseudo header.
-- Counts. Adding or removing list elements keeps them right:
+- Counts. Adding or removing list elements keeps them correct:
   - `num_sources` of IGMPv3 / MLDv2 queries
   - `num_group_records` / `num_records` of reports, and `num_sources` inside a group record
   - PIM Join/Prune `num_groups` / `num_joined` / `num_pruned`

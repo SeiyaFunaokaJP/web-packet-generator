@@ -4,7 +4,7 @@ Status: draft
 
 Cisco CML2 上の Ubuntu ノードで wpg を動かす手順と注意点をまとめます。ノードのインタフェースは virtio-net デバイスで、最初に使うバックエンドは `afpacket` です。
 
-> **検証状況**: **CML2 上での実測はまだ行っていません。** `docs/perf.md` の数値は `lo` と `null` バックエンドで測ったもので、afpacket の上限の目安にすぎません。CML2 のブリッジや MAC フィルタに関する記述は、一般的な Linux/KVM の知識に基づきます。お使いの CML2 バージョンで確認してください。
+> **検証状況**: **CML2 上での実測はまだ行っていません。** `docs/perf.md` の数値は `lo` と `null` バックエンドで測ったもので、afpacket の上限の目安にすぎません。CML2 のブリッジや MAC フィルタに関する記述は、一般的な Linux/KVM の知識に基づきます。お使いの CML2 で確認してください。
 
 ## 前提条件
 
@@ -20,7 +20,7 @@ External Connector (NAT / ブリッジ) ── ens2 [Ubuntu: wpg] ens3 ── �
 ```
 
 1. **管理用のリンク**: Ubuntu ノードの最初のインタフェース (`ens2`) を External Connector につなぎます。このリンクはバイナリのデプロイ、ssh、Web UI にだけ使い、試験トラフィックは流しません。
-2. **データ用のリンク**: 2 番目以降のインタフェース (`ens3`、`ens4` …) を試験対象につなぎます。リンクの両端のノードを起動するまで、インタフェースは carrier なしのままです。
+2. **データ用のリンク**: 2 番目以降のインタフェース (`ens3`、`ens4` …) を試験対象につなぎます。リンクの両端のノードを起動するまで、インタフェースはキャリアなしのままです。
 3. **ノードのサイズ**: vCPU を 2 つ以上、メモリを 2 GiB 以上割り当てます。`--workers N` を使うなら vCPU は N + 1 以上にします。DPDK を使うなら hugepages の分のメモリを足します。既定の 1024 ページで 2 GiB です。
 4. **初期設定**: Ubuntu ノードの Config (cloud-init の user-data) に ssh 公開鍵を登録します。必要なら `ethtool`、`tcpdump`、`libpcap0.8` も入れます。
 
@@ -47,7 +47,7 @@ AF_PACKET ソケットには `CAP_NET_RAW` が必要です。wpg を root で実
 sudo setcap cap_net_raw,cap_net_admin+eip /usr/local/bin/wpg
 ```
 
-`wpg doctor` は、このコマンドを実行中のバイナリの実パスで表示します。バックエンド自体が拒否されたときは、次のメッセージが出ます: ``AF_PACKET needs CAP_NET_RAW: run as root or grant it with `sudo setcap cap_net_raw,cap_net_admin+ep $(command -v wpg)` ``。
+`wpg doctor` は、実行中のバイナリの実パスを入れてこのコマンドを表示します。バックエンド自体が拒否されたときは、次のメッセージが出ます: ``AF_PACKET needs CAP_NET_RAW: run as root or grant it with `sudo setcap cap_net_raw,cap_net_admin+ep $(command -v wpg)` ``。
 
 - ファイルを置き換えると capability は消えます。コピーするたびに `setcap` を実行し直してください。`scripts/deploy.sh` は自動で実行します。
 - systemd のサービスでは、ファイルの capability の代わりに `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN` を使います。
@@ -98,7 +98,7 @@ wpg doctor: environment check
 
 afpacket で見るべきチェックは `caps.raw_socket`、`iface.any_up`、`kernel.tpacket_v3` だけです。`hugepages` の警告は、DPDK を使わなければ問題ありません。`wpg doctor --json` は、同じ一覧をスクリプト向けに出力します。
 
-続いて、影響のないものから順に 3 段階で試します。
+続いて、影響のないものから 3 段階で試します。
 
 ```sh
 wpg send tpl.wpg.yaml --backend pcapfile -i /tmp/out.pcapng   # ドライラン: pcapng に書くだけで送信しない
@@ -106,7 +106,7 @@ wpg send tpl.wpg.yaml -i eth0 --backend afpacket --rate 10kpps --count 1000
 wpg bench --backend afpacket -i eth0 --duration 5             # 64 バイトのフレームをレート無制限で送信
 ```
 
-最初は低い `--rate` から始めてください。`wpg bench` は、リンクが受け付ける限りの速さで CML2 のリンクに送信します。
+低い `--rate` から始めてください。`wpg bench` は、リンクが受け付ける限りの速さで CML2 のリンクに送信します。
 
 ## プロミスキャスモードと MAC 制限
 
@@ -129,7 +129,7 @@ wpg bench --backend afpacket -i eth0 --duration 5             # 64 バイトの�
 
 CML2 上の afpacket の性能は未計測です。参考にできるのは `docs/perf.md` の `lo` のベースラインだけで、64 バイトのフレームを 1 スレッドで送って約 1.4–1.9 Mpps です。
 
-virtio-net では、ゲストからホストへの経路が律速になります。具体的には、virtio の TX キュー、CML2 ホストの vhost スレッド、仮想リンクです。レートは `lo` の値を下回り、ホストに強く依存すると見込まれます。
+virtio-net では、ゲストからホストへの経路 (virtio の TX キュー、CML2 ホストの vhost スレッド、仮想リンク) が律速になります。レートは `lo` の値を下回る見込みで、下回る幅はホスト次第です。
 
 `--qdisc-bypass`、大きめの `--batch`、`--pin-core`、`--no-tx-ring` の順に試してください。[性能チューニング](tuning.md) を参照してください。
 
@@ -159,7 +159,7 @@ virtio-net では、ゲストからホストへの経路が律速になります
 | `dpdk` | virtio PMD でインタフェースをカーネルから外して使います。律速はホストの vhost 経路なので、効果はホスト次第です | `--features dpdk` でビルド、hugepages、vfio の no-IOMMU モードか `uio_pci_generic`。[CML2 と virtio](dpdk-afxdp.md#cml2-と-virtio) を参照 |
 | `pcap` | 他の OS と同じ手順で試したいときだけ使います | `--features pcap` でビルド、`libpcap0.8` |
 
-性能を比べるときは、同じリンクで各バックエンドの `wpg bench` を実行し、結果を `docs/perf.md` のチェックリストで記録してください。[性能チューニング](tuning.md) を参照してください。
+性能を比べるには、同じリンクで各バックエンドの `wpg bench` を実行し、結果を `docs/perf.md` のチェックリストで記録してください。[性能チューニング](tuning.md) を参照してください。
 
 ## トラブルシューティング
 
@@ -169,7 +169,7 @@ virtio-net では、ゲストからホストへの経路が律速になります
 | ENOBUFS、または `dropped` が 0 でない | 仮想リンクか vhost が送信レートより遅く、TX キューが満杯です。wpg は約 100 ms リトライしてからフレームを破棄します | `--rate` を下げる、`--batch` を小さくする、`--qdisc-bypass` を外す、相手とリンク速度を確認する、`--no-tx-ring` と比べる |
 | 特定のサイズのフレームだけ `dropped` になる | フレームが MTU の許す長さを超えています (`EMSGSIZE`) | `wpg ifaces` で MTU を確認します。フレームを小さくするか、両端の MTU を上げます |
 | ``interface `ens3` is not available`` / `ENODEV` | 名前が違う、またはインタフェース名が変わった | `wpg ifaces` を実行します。`eth0` 形式と `ens3` 形式の違いに注意してください |
-| `iface.any_up` が "No non-loopback interface is up with carrier" と警告する | インタフェースが down、または CML2 のリンクが未接続か未起動 | `sudo ip link set ens3 up`。ノードを起動し、CML2 トポロジでリンクを確認します |
+| `iface.any_up` が「リンクアップしているインタフェースがありません (ループバックを除く)」と警告する | インタフェースが down、または CML2 のリンクが未接続か未起動 | `sudo ip link set ens3 up`。ノードを起動し、CML2 トポロジでリンクを確認します |
 | 送信側ではパケット数が増えるのに、相手に届かない | リンクの取り違え、CML2 リンクの MAC フィルタ、VLAN の不一致、受信側がプロミスキャスモードでない | まず送信ノードのインタフェースで、次に相手でキャプチャします。本来の送信元 MAC で試します。受信側で `ip link set ... promisc on` を実行します |
 | スループットが `lo` のベースラインよりはるかに低い | virtio/vhost の限界、または vCPU を他の処理と共有している | ノードに vCPU を 2 つ以上割り当て、`--pin-core` を使います。[性能チューニング](tuning.md) を参照 |
-| 指定したレートに届かない | レートが経路の持続できる上限を超えています。達成レートは `wpg send` の最終レポートに出ます | レートを下げます。[性能チューニング](tuning.md) を参照 |
+| 指定したレートに届かない | 経路がそのレートを維持できません。達成レートは `wpg send` の最終レポートに出ます | レートを下げます。[性能チューニング](tuning.md) を参照 |

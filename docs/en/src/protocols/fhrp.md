@@ -24,10 +24,10 @@ wpg builds and decodes VRRPv2 and v3, HSRPv1 and v2, and GLBP. Samples are in `t
 
 - **VRRPv2 and v3** share IP protocol 112 and differ only in the version nibble. Decoding starts as `vrrpv3` and re-decodes as `vrrpv2` when `version` is 2.
 - **VRRPv3** has two definitions, `vrrpv3` for IPv4 and `vrrpv3_ipv6` for IPv6, because a field cannot be sized from a lower layer.
-- **HSRPv1 and v2** share UDP 1985. The first octet is the version (0) in v1 and the first TLV type (1, Group State) in v2. Decoding therefore starts as `hsrp` and re-decodes as `hsrpv2` when the octet is 1.
+- **HSRPv1 and v2** share UDP 1985. The first octet is the version (0) in v1 and the first TLV type (1, Group State) in v2. Decoding starts as `hsrp` and re-decodes as `hsrpv2` when the octet is 1.
 - **HSRPv2 virtual address**: the 16-octet field is an opaque `bytes(16)`. Depending on `ip_version`, the field holds a zero-padded IPv4 address or an IPv6 address.
 - **GLBP** is undocumented, so only the Hello TLV (IPv4 virtual address) is typed. Request/Response and Authentication TLVs keep their value octets.
-- **Authentication**: only clear-text authentication is typed. That covers VRRPv2 `auth_data` (8 octets), HSRPv1 `auth_data` and the HSRPv2 Text Authentication TLV. Both HSRP fields default to `cisco`. The HSRPv2 MD5 authentication TLV stays value octets, and no digest is computed.
+- **Authentication**: only clear-text authentication is typed. That covers VRRPv2 `auth_data` (8 octets), HSRPv1 `auth_data` and the HSRPv2 Text Authentication TLV. Both HSRP fields default to `cisco`. The HSRPv2 MD5 authentication TLV keeps its value octets, and no digest is computed.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

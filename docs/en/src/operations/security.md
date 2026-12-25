@@ -23,7 +23,7 @@ Sources 2, 3 and 5 hold the plain-text password or an argon2 hash. wpg hashes pl
 
 Until a password exists:
 
-- Every API endpoint answers `401 setup_required`, except `/api/health`, `/api/version`, `/api/auth/*`, `/api/openapi.json` and `/api/docs`.
+- Every API endpoint returns `401 setup_required`, except `/api/health`, `/api/version`, `/api/auth/*`, `/api/openapi.json` and `/api/docs`.
 - `wpg serve` refuses to listen on a non-loopback address and exits with status 2.
 - The setup screen accepts requests only from the machine itself.
 
@@ -35,7 +35,7 @@ Until a password exists:
 - Sessions last `auth.session_ttl_secs` (default 24 h). Every request extends the session.
 - POST, PUT and DELETE requests must send the session's CSRF token in `X-CSRF-Token`. The server returns the token in `GET /api/auth/status` and in the readable `wpg_csrf` cookie.
 - Login and setup take no CSRF token, but they accept only `Content-Type: application/json`.
-- WebSocket connections (`/api/ws`, and `/api/terminal/ws` of the web terminal) need the session cookie. The server rejects a connection whose `Origin` names another host. See [Web terminal](terminal.md#security) for the terminal's safeguards.
+- WebSocket connections (`/api/ws` and the web terminal's `/api/terminal/ws`) need the session cookie. The server rejects a connection whose `Origin` names another host. See [Web terminal](terminal.md#security) for the terminal's safeguards.
 
 API: `GET /api/auth/status`, `POST /api/auth/setup {password, confirm}`, `POST /api/auth/login {password, username?}`, `POST /api/auth/logout`. See the [API reference](../reference/api.md).
 
@@ -60,13 +60,13 @@ curl -H "Authorization: Bearer $WPG_TOKEN" "$WPG_SERVER/api/jobs"
 - A wrong, expired or revoked token gets `401 unauthorized`. Failures count against the [login rate limit](#login-rate-limit) of the client address.
 - A token expires after 1 to 3650 days, or never. Tokens survive password changes.
 - Revoke a token on the web UI, with `wpg config token revoke <id>` or with `DELETE /api/tokens/{id}`. The next request with that token fails.
-- Tokens cannot manage tokens: `/api/tokens` answers `403 forbidden` to bearer requests. Use the web UI or `wpg config token` on the server. Admins see and revoke every user's tokens. Other users see only their own.
+- Tokens cannot manage tokens: `/api/tokens` returns `403 forbidden` for bearer requests. Use the web UI or `wpg config token` on the server. Admins see and revoke every user's tokens. Other users see only their own.
 
 API: `GET /api/tokens`, `POST /api/tokens {name, expires_in_days?}` (returns `{token, secret}`), `DELETE /api/tokens/{id}`.
 
 ## Login rate limit
 
-wpg allows 5 failed logins per minute per client address. After that, the client is locked out for 1 minute. The lock-out doubles each time it happens again, up to 15 minutes. While a client is locked out, logins answer `429 rate_limited` with `details.retry_after_secs` and a `Retry-After` header.
+wpg allows 5 failed logins per minute per client address. After that, the client is locked out for 1 minute. Each repeat doubles the lockout, up to 15 minutes. While a client is locked out, logins return `429 rate_limited` with `details.retry_after_secs` and a `Retry-After` header.
 
 wpg keeps every attempt in the `login_attempts` table for 30 days. Behind a reverse proxy, all clients share the proxy's address.
 
@@ -83,7 +83,7 @@ To log only these events, set `RUST_LOG=wpg::audit=info`.
 
 ## TLS
 
-- `wpg serve --tls`, or `server.self_signed_tls = true`, generates a self-signed certificate into `<data_dir>/tls/` and reuses it on later starts. The certificate is valid for 800 days, and wpg renews it about a month before it expires. It covers `localhost`, `127.0.0.1`, `::1`, the bind address and the host name. wpg prints the certificate's SHA-256 fingerprint at startup, so you can compare it with the one your browser shows.
+- `wpg serve --tls`, or `server.self_signed_tls = true`, generates a self-signed certificate into `<data_dir>/tls/` and reuses it on later starts. The certificate is valid for 800 days, and wpg renews it about a month before it expires. The certificate covers `localhost`, `127.0.0.1`, `::1`, the bind address and the host name. wpg prints the certificate's SHA-256 fingerprint at startup, so you can compare it with the one your browser shows.
 - To use your own certificate, set `[server.tls] cert = "...", key = "..."` (PEM files) in `wpg.toml`. This takes precedence over the self-signed certificate.
 - The server does not answer plain HTTP on a TLS port and does not redirect to HTTPS.
 

@@ -47,9 +47,9 @@ ipv4 / tcp / bgp                 # a KEEPALIVE is the header alone (type 4 is th
 
 ## Limits and approximations
 
-- **OSPFv2 authentication**: the checksum leaves out the 64-bit authentication field, so it is exact for null and simple-password authentication. With cryptographic authentication (AuType 2), set the checksum to 0 by hand (in the builder, turn on “Allow malformed packets”). The cryptographic authentication trailer is not modelled.
+- **OSPFv2 authentication**: the checksum leaves out the 64-bit authentication field, so it is exact for null and simple-password authentication. With cryptographic authentication (AuType 2), set the checksum to 0 by hand (in the Builder, turn on **Allow malformed packets**). The cryptographic authentication trailer is not modelled.
 - **One typed LSA per LSU**: no further LSA can follow a typed LSA body.
-- **LS types that share a body**: OSPFv2 types 3 / 4 and 5 / 7, and OSPFv3 `0x4005` / `0x2007`, have the same body layout, so Auto announces the first type of each pair. For the other type, set `ls_type` by hand. wpg warns about a next-protocol mismatch, but still sends the packet.
+- **LS types that share a body**: OSPFv2 types 3 / 4 and 5 / 7, and OSPFv3 `0x4005` / `0x2007`, have the same body layout, so Auto sets the first type of each pair. For the other type, set `ls_type` by hand. wpg warns about a next-protocol mismatch, but still sends the packet.
 - OSPFv2 TOS entries (router-link `num_tos` > 0, summary / external TOS metrics) and the OSPFv3 prefix lists are not typed. They stay opaque `prefixes` / `address_prefix` octets.
 - **BGP routes (NLRI / withdrawn routes)**: lists of `{length, prefix}`. The length is in bits and the prefix has `ceil(length / 8)` octets. A hex string is also accepted, as verbatim octets.
 - **BGP path attributes**: a TLV with a 16-bit type (flags << 8 | type code). The length is 8 bits, or 16 bits with the Extended Length flag (`0x10`). The flag is set automatically above 255 octets and is kept when you give it in an explicit `type`. `AS_PATH` and `AGGREGATOR` use 4-octet AS numbers (RFC 6793). Extended optional parameters (RFC 9072) are not supported.

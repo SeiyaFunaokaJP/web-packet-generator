@@ -27,7 +27,7 @@ The backend line of `wpg bench` and `wpg send` shows `AF_XDP zero-copy` or `AF_X
 - **Kernel**: Linux 5.10 or later (`wpg doctor` check `kernel.af_xdp`). `--busy-poll` needs 5.11.
 - **Privileges**: copy mode needs `CAP_NET_RAW`. Zero-copy also needs `CAP_NET_ADMIN` and `CAP_BPF`. Kernels before 5.8 need `CAP_SYS_ADMIN` instead of `CAP_BPF`.
 - **Locked memory**: before Linux 5.11, the UMEM counts against `RLIMIT_MEMLOCK`. If the limit is too low, set `ulimit -l unlimited`, or `LimitMEMLOCK=infinity` in a systemd unit.
-- **Queues**: only one AF_XDP socket can be bound to a queue, so the NIC needs as many channels as you use workers. With too few queues, wpg fails with an `ethtool -L` hint.
+- **Queues**: only one AF_XDP socket can be bound to a queue, so the NIC needs one channel per worker. With too few queues, wpg fails with an `ethtool -L` hint.
 - **Frame length**: a frame can be as long as one UMEM chunk. A chunk is 2048 bytes when the MTU is 2030 or less, and 4096 bytes otherwise. wpg counts longer frames as `dropped`.
 
 ### Copy or zero-copy: `--xdp-mode`
@@ -121,7 +121,7 @@ Verified in 2026-10 on Ubuntu 24.04 with DPDK 23.11.4, in a container without hu
 
 ### Choosing the port (`-i`)
 
-The interface of a `dpdk` job is a DPDK port. Name it in one of three ways:
+The interface of a `dpdk` job is a DPDK port. Name the port in one of three ways:
 
 | Form | Example | Notes |
 |---|---|---|
@@ -181,7 +181,7 @@ On a CML2 Ubuntu node the data interfaces are virtio-net devices. DPDK drives th
   The mode is called "unsafe" because DMA is not isolated. That is acceptable in a lab VM.
 - **Management interface**: keep it on the kernel (usually `ens2`). Bind only a data interface.
 - **Queues**: the virtio PMD usually offers as many TX queues as the node has vCPUs or virtio queue pairs. A larger `--workers` fails with the queue count in the message.
-- **Throughput**: the host's vhost path and the virtual link are the limit, not DPDK. Compare with `afpacket` on the same link before you rely on DPDK. On CML2 the gain is often small.
+- **Throughput**: the host's vhost path and the virtual link are the bottleneck, not DPDK. Compare with `afpacket` on the same link before you rely on DPDK. On CML2 the gain is often small.
 - **MAC address**: the NIC's MAC address does not matter for sending, because wpg sends the source MAC from the template. Transmitting does not need promiscuous mode.
 
 ### Limits

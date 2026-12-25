@@ -10,7 +10,7 @@ Unless noted, the options on this page exist on both `wpg send` and `wpg bench`.
 
 Change one thing at a time. Measure each step with `wpg bench`, 64-byte frames and `--duration 10`.
 
-1. **Know the ceiling**: `wpg bench --backend null` measures frame generation without any transmit path. If a real interface gets close to that figure, wpg is the limit.
+1. **Know the ceiling**: `wpg bench --backend null` measures frame generation without any transmit path. If a real interface gets close to that figure, wpg is the bottleneck.
 2. **afpacket basics**: add `--qdisc-bypass` unless you need tc. Try `--batch` 64, 128, 256 and 512. Compare with `--no-tx-ring`.
 3. **Pin cores**: use `--pin-core` for one worker, or `--auto-pin`. See [IRQ affinity and CPU governor](#irq-affinity-and-cpu-governor).
 4. **Add workers**: `--workers 2`, `4` and so on, up to the number of queues, until the gain stops.
@@ -64,11 +64,11 @@ By default, afpacket uses the TPACKET_V3 TX ring. `--no-tx-ring` uses `sendmmsg`
 
 `--clock auto` (the default) reads the TSC on x86_64 CPUs with an invariant TSC, which roughly halves the lateness. Elsewhere wpg uses the monotonic clock. `--clock monotonic` forces the monotonic clock.
 
-In a container on `lo` at 1 kpps, the mean lateness was 10-15 µs with `hybrid` and 2-44 µs with `sleep`. The spinning modes had a median of about 0.1 µs. See `docs/perf.md` for the full results. Spikes in the millisecond range occur when a shared host takes the vCPU away, and no wait mode removes them. For precision, combine `--pin-core` or `--auto-pin` with `isolcpus`.
+In a container on `lo` at 1 kpps, the mean lateness was 10-15 µs with `hybrid` and 2-44 µs with `sleep`. The spinning modes had a median of about 0.1 µs. See `docs/perf.md` for the full results. Millisecond spikes occur when a shared host preempts the vCPU, and no wait mode removes them. For precision, combine `--pin-core` or `--auto-pin` with `isolcpus`.
 
 - **Short intervals**: when the interval between frames is shorter than the wait resolution, the limiter grants several frames at once (`--burst`). The average rate follows the target, but the spacing of individual frames does not. `--rate ifg=<duration>` forces a burst of 1.
-- **Rate below the target**: the path is the limit. After a stall, the catch-up burst is capped at 10 ms of traffic.
-- **Report**: the final report of `wpg send` shows the achieved ratio and the lateness (max and mean). `--json` adds `p50_jitter`, `p99_jitter` and `tsc`, which tells whether the TSC was used.
+- **Rate below the target**: the path is the bottleneck. After a stall, the catch-up burst is capped at 10 ms of traffic.
+- **Report**: the final report of `wpg send` shows the achieved ratio and the lateness (max and mean). `--json` adds `p50_jitter`, `p99_jitter` and `tsc` (whether the TSC was used).
 
 ## Multi-queue, multi-core sending: `--workers`
 

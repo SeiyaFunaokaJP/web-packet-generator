@@ -2,7 +2,7 @@
 
 Status: draft
 
-`afxdp` と `dpdk` は、`afpacket` では届かないレートのための任意の送信バックエンドです。どちらも、対応する cargo feature を付けてビルドしたときだけ使えます。
+`afxdp` と `dpdk` は、`afpacket` では届かないレートのためのオプションの送信バックエンドです。どちらも、対応する cargo feature を付けてビルドしたときだけ使えます。
 
 | バックエンド | ビルド | 確認済み | 未確認 |
 |---|---|---|---|
@@ -27,7 +27,7 @@ wpg bench --backend afxdp -i ens3 --workers 4 --auto-pin
 - **カーネル**: Linux 5.10 以降 (`wpg doctor` のチェック `kernel.af_xdp`)。`--busy-poll` には 5.11 が必要です。
 - **権限**: copy モードには `CAP_NET_RAW` が必要です。zero-copy には、加えて `CAP_NET_ADMIN` と `CAP_BPF` が必要です。5.8 より前のカーネルでは、`CAP_BPF` の代わりに `CAP_SYS_ADMIN` が必要です。
 - **ロックするメモリ**: 5.11 より前のカーネルでは、UMEM が `RLIMIT_MEMLOCK` に計上されます。上限が足りなければ `ulimit -l unlimited` を設定します。systemd のユニットでは `LimitMEMLOCK=infinity` です。
-- **キュー**: 1 つのキューに bind できる AF_XDP ソケットは 1 つだけです。そのため、NIC にはワーカー数と同じ数のチャネルが必要です。キューが足りないと、wpg は `ethtool -L` の案内を表示して失敗します。
+- **キュー**: 1 つのキューに bind できる AF_XDP ソケットは 1 つだけです。そのため、NIC にはワーカー数分のチャネルが必要です。キューが足りないと、wpg は `ethtool -L` の案内を表示して失敗します。
 - **フレーム長**: 送れるフレームは UMEM のチャンク 1 つ分までです。チャンクは、MTU が 2030 以下なら 2048 バイト、それより大きければ 4096 バイトです。これを超えるフレームは `dropped` に数えます。
 
 ### copy か zero-copy か: `--xdp-mode`

@@ -78,7 +78,7 @@ When a host presents a key that differs from the stored one, wpg refuses the con
 
 ### Connect through jump hosts (ProxyJump)
 
-Under **Jump hosts (ProxyJump)** in the connection form, press **Add jump host** and enter the SSH servers to go through, nearest first. Up to 4 jump hosts are allowed. The result is like `ssh -J ops@bastion,ops@inner admin@r1` in OpenSSH.
+Under **Jump hosts** in the connection form, press **Add jump host** and enter the SSH servers to go through, nearest first. Up to 4 jump hosts are allowed. The result is like `ssh -J ops@bastion,ops@inner admin@r1` in OpenSSH.
 
 ```
 browser ── wpg server ──SSH── jump 1 ──SSH── jump 2 ──SSH / Telnet── device
@@ -106,8 +106,8 @@ The Telnet client only answers the server's option requests: ECHO, SGA, NAWS (wi
 | Paste | Right or middle click, `Ctrl+Shift+V`, `Shift+Insert`, `Ctrl+V` |
 | Find | The search box in the toolbar. Enter finds the next match, Shift+Enter the previous one |
 
-- **Several lines**: before pasting more than one line, wpg shows the line count and a preview. You can switch the confirmation off.
-- **Pause per line**: wpg waits the set number of milliseconds after each line. Use the pause when you paste a configuration into a console with a small input buffer.
+- **Ask before pasting several lines**: wpg shows the line count and a preview before pasting more than one line.
+- **Pause per line when pasting (ms)**: wpg waits this long after each line. Use the pause when you paste a configuration into a console with a small input buffer.
 - **Send file** sends a text file after the same confirmation.
 
 Font size, scrollback lines, copy on select, right-click paste, the paste confirmation and the pause per line are under **Terminal settings**. The settings are stored in the browser.
@@ -127,7 +127,7 @@ A log is named like `20261027-101500_ssh_r1.lab_22_ab12cd34.log`: UTC time, prot
 - The **Session logs** list downloads and deletes logs. A log that is still being written cannot be deleted.
 - Logs are never deleted automatically, so manage retention yourself. Files are created with mode 0600.
 
-**Save scrollback** saves the terminal's scrollback from the browser as a text file. The button works without server-side logs.
+**Save scrollback** downloads the terminal's scrollback as a text file, even without server-side logs.
 
 ## Security
 
@@ -180,10 +180,10 @@ The server answers with JSON messages of type `state`, `host_key`, `auth_prompt`
 
 | Message or symptom | Cause and fix |
 |---|---|
-| "This host is not in the server's allowed targets" | Add the host to `allowed_targets` and restart the server |
-| "the host key has changed" | The device's key changed. If the change is legitimate, remove the old key under **Known hosts** |
+| "This host is not in the server's allowed targets (terminal.allowed_targets)." | Add the host to `allowed_targets` and restart the server |
+| A warning that the host key has changed | The device's key changed. If the change is legitimate, remove the old key under **Known hosts** |
 | "SSH error: No common ... algorithm" | The device shares no algorithm with wpg. Enable newer ones on the device, such as aes-ctr, ecdh or ed25519 |
-| "Login failed" | Check the user name, password or key. Some devices disable public key authentication |
-| "The connection failed" with "(at jump host ...)" | The jump host cannot reach the next hop, or its `sshd` has `AllowTcpForwarding no` |
+| "Login failed: wrong user name, password or key." | Check all three. Some devices disable public key authentication |
+| "The connection failed." with "(at jump host ...)" | The jump host cannot reach the next hop, or its `sshd` has `AllowTcpForwarding no` |
 | Right-click paste does nothing | You are using plain HTTP from another host. Use `Ctrl+V` or `Shift+Insert`, or switch to HTTPS |
 | Garbled layout | Resizing the window notifies the device. On a Telnet device without NAWS, set the size on the device, for example with `terminal length 0` |
