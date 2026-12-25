@@ -2,7 +2,7 @@
 
 # CLI リファレンス
 
-`wpg` バイナリはサーバ (`wpg serve`) とヘッドレスのツールを兼ねるため、CI や ssh 先での実行にも向いています。例えば `wpg send tpl.wpg.yaml -i eth0 --rate 1Mpps` でテンプレートを送出します。このページはコマンド定義から自動生成しており、各コードブロックは現行ビルドの `--help` 出力そのものです。実行時のメッセージは `LANG` / `LC_ALL` に従いますが、`--help` の文面は英語です。
+`wpg` バイナリはサーバー (`wpg serve`) とヘッドレスのツールを兼ねるため、CI や ssh 先での実行にも向いています。例えば `wpg send tpl.wpg.yaml -i eth0 --rate 1Mpps` でテンプレートを送信します。このページはコマンド定義から自動生成しており、各コードブロックは現行ビルドの `--help` 出力そのものです。実行時のメッセージは `LANG` / `LC_ALL` に従いますが、`--help` の文面は英語です。
 
 ## コマンド
 
@@ -99,7 +99,7 @@ Options:
 
 ### `wpg send`
 
-テンプレートを送出します。`--plan` は、全フレームを先に展開する (`prerender`) か、送出しながら組み立てる (`onthefly`) かを選びます。`--json` は最終レポートを標準出力に JSON で出します。
+テンプレートを送信します。`--plan` は、全フレームを先に展開する (`prerender`) か、送信しながら組み立てる (`onthefly`) かを選びます。`--json` は最終レポートを標準出力に JSON で出します。
 
 ```text
 Send the packets of a template
@@ -239,7 +239,7 @@ Options:
 
 ### `wpg render`
 
-送出せずに、テンプレートのフレームを pcapng ファイルへ書き出します。
+送信せずに、テンプレートのフレームを pcapng ファイルへ書き出します。
 
 ```text
 Write the packets of a template to a pcapng file without sending them
@@ -682,7 +682,7 @@ Options:
 
 ### `wpg bench`
 
-合成フレーム (EtherType 0x88b5)、または `--template` で指定したテンプレートをレート無制限で送出します。ベースラインは `docs/perf.md` を参照。`--json` の項目: backend、detail、iface、frame_size、batch_size、packets、dropped、pps、bps (L2)、l1_bps、elapsed。
+合成フレーム (EtherType 0x88b5)、または `--template` で指定したテンプレートをレート無制限で送信します。ベースラインは `docs/perf.md` を参照。`--json` の項目: backend、detail、iface、frame_size、batch_size、packets、dropped、pps、bps (L2)、l1_bps、elapsed。
 
 ```text
 Measure transmit performance
@@ -996,7 +996,7 @@ Options:
 
 ### `wpg config token`
 
-サーバのデータベース (`<data_dir>/wpg.sqlite`) の API トークンを直接管理します。サーバの稼働中でも使えます。`create` は標準出力にトークンだけを出力します。
+サーバーのデータベース (`<data_dir>/wpg.sqlite`) の API トークンを直接管理します。サーバーの稼働中でも使えます。`create` は標準出力にトークンだけを出力します。
 
 ```text
 API tokens for scripts and `wpg remote` (create, list, revoke), stored in the server's database
@@ -1138,7 +1138,7 @@ Options:
 
 ### `wpg remote`
 
-API トークンを使い、稼働中のサーバを API 経由で操作します。[認証と TLS](../operations/security.md#api-トークン) を参照してください。終了ステータス: 0 成功、1 ジョブが失敗 (`jobs wait`、`jobs start --wait`)、2 その他のエラー。
+API トークンを使い、稼働中のサーバーを API 経由で操作します。[認証と TLS](../operations/security.md#api-トークン) を参照してください。終了ステータス: 0 成功、1 ジョブが失敗 (`jobs wait`、`jobs start --wait`)、2 その他のエラー。
 
 ```text
 Drive a running server with an API token (jobs, templates)

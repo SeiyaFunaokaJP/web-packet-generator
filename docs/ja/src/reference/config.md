@@ -2,7 +2,7 @@
 
 # 設定リファレンス
 
-サーバは作業ディレクトリの `wpg.toml`、または `--config` / `WPG_CONFIG` で指定したファイルを読みます。優先順位は低い順に、組み込みの既定値、ファイル、環境変数 `WPG_<SECTION>__<KEY>` (`__` で階層を区切る。例: `WPG_SERVER__BIND=0.0.0.0:8080`、`WPG_TX__ALLOWED_IFACES='["eth1"]'`)、`wpg serve --bind` などのコマンドラインオプションです。未知のキーはエラーです。`wpg config init` で下記のコメント付きの例を書き出し、`wpg config show` で実効設定を表示し、`wpg config validate` で検査し、`wpg config set-password` で管理者パスワードのハッシュを保存します。管理者パスワードそのものはキーではなく、`wpg serve --password`、`--password-file`、`WPG_PASSWORD` が `auth.password_hash`、`auth.password_file` より優先されます。このページは設定の型から自動生成しています。
+サーバーは作業ディレクトリの `wpg.toml`、または `--config` / `WPG_CONFIG` で指定したファイルを読みます。優先順位は低い順に、組み込みの既定値、ファイル、環境変数 `WPG_<SECTION>__<KEY>` (`__` で階層を区切る。例: `WPG_SERVER__BIND=0.0.0.0:8080`、`WPG_TX__ALLOWED_IFACES='["eth1"]'`)、`wpg serve --bind` などのコマンドラインオプションです。未知のキーはエラーです。`wpg config init` で下記のコメント付きの例を書き出し、`wpg config show` で実効設定を表示し、`wpg config validate` で検査し、`wpg config set-password` で管理者パスワードのハッシュを保存します。管理者パスワードそのものはキーではなく、`wpg serve --password`、`--password-file`、`WPG_PASSWORD` が `auth.password_hash`、`auth.password_file` より優先されます。このページは設定の型から自動生成しています。
 
 ## キー一覧
 
@@ -10,7 +10,7 @@
 
 | キー | 型 | 既定値 | 環境変数 | 説明 |
 |---|---|---|---|---|
-| `data_dir` | `string` | OS のデータディレクトリ (Linux: `~/.local/share/wpg`) | `WPG_DATA_DIR` | サーバの状態を置くディレクトリ: ユーザテンプレート、お気に入り、SQLite データベース (ユーザ、セッション、ジョブ履歴)、ドライランのキャプチャ、自己署名 TLS 証明書。 |
+| `data_dir` | `string` | OS のデータディレクトリ (Linux: `~/.local/share/wpg`) | `WPG_DATA_DIR` | サーバーの状態を置くディレクトリ: ユーザーテンプレート、お気に入り、SQLite データベース (ユーザー、セッション、ジョブ履歴)、ドライランのキャプチャ、自己署名 TLS 証明書。 |
 
 ### `[auth]`
 
@@ -46,11 +46,11 @@ DHCP サーバーツール（1 つのインタフェースで DHCPv4 / DHCPv6。
 
 ### `[protocols]`
 
-ユーザ定義プロトコル。
+ユーザー定義プロトコル。
 
 | キー | 型 | 既定値 | 環境変数 | 説明 |
 |---|---|---|---|---|
-| `dirs` | `string[]` | `[]` | `WPG_PROTOCOLS__DIRS` | ユーザ定義プロトコルのファイル (`*.yaml`: 新しいプロトコル定義と既存プロトコルの下への結び付け) を置くディレクトリ。起動時にファイル名順で読み込みます。`wpg serve --protocols-dir` で追加できます。 |
+| `dirs` | `string[]` | `[]` | `WPG_PROTOCOLS__DIRS` | ユーザー定義プロトコルのファイル (`*.yaml`: 新しいプロトコル定義と既存プロトコルの下への結び付け) を置くディレクトリ。起動時にファイル名順で読み込みます。`wpg serve --protocols-dir` で追加できます。 |
 
 ### `[server]`
 
@@ -59,7 +59,7 @@ HTTP リスナ。
 | キー | 型 | 既定値 | 環境変数 | 説明 |
 |---|---|---|---|---|
 | `base_url` | `string` |   | `WPG_SERVER__BASE_URL` | リバースプロキシ配下で公開する URL (`https://wpg.example.net`)。絶対リンクに使います。 |
-| `bind` | `string` | `"127.0.0.1:8080"` | `WPG_SERVER__BIND` | 待ち受けアドレス。パスワードがなく、セットアップ画面でユーザも作っていない間は、ループバックアドレスだけを受け付けます (`--allow-insecure` で解除)。 |
+| `bind` | `string` | `"127.0.0.1:8080"` | `WPG_SERVER__BIND` | 待ち受けアドレス。パスワードがなく、セットアップ画面でユーザーも作っていない間は、ループバックアドレスだけを受け付けます (`--allow-insecure` で解除)。 |
 | `job_history` | `integer` | `100` | `WPG_SERVER__JOB_HISTORY` | メモリに保持し、ジョブ画面と API に一覧表示する終了済みジョブ数 (1–100000)。 |
 | `job_history_db` | `integer` | `1000` | `WPG_SERVER__JOB_HISTORY_DB` | データベースに残す終了済みジョブ数。古いものから削除します (1–10000000)。 |
 | `preview_max` | `integer` | `256` | `WPG_SERVER__PREVIEW_MAX` | 1 回のプレビュー (`POST /api/render`) で生成できる最大パケット数 (1–100000)。 |
@@ -95,27 +95,27 @@ SNMP マネージャツール（Get / Walk / Set / トラップ、MIB アップ�
 
 ### `[terminal]`
 
-Web ターミナル: ログインしたユーザのためにサーバが開く SSH / Telnet セッション (Web ターミナルのガイドを参照)。
+Web ターミナル: ログインしたユーザーのためにサーバーが開く SSH / Telnet セッション (Web ターミナルのガイドを参照)。
 
 | キー | 型 | 既定値 | 環境変数 | 説明 |
 |---|---|---|---|---|
 | `allowed_targets` | `string[]` | `[]` | `WPG_TERMINAL__ALLOWED_TARGETS` | セッションの接続先として許可する宛先: `host`、`host:port`、`*.domain`、IP アドレス、CIDR (`10.0.0.0/8`、`[2001:db8::1]:830`)。空ならすべて。 |
 | `enabled` | `boolean` | `false` | `WPG_TERMINAL__ENABLED` | Web ターミナルを有効にします。既定では無効です。 |
 | `idle_timeout_secs` | `integer` | `1800` | `WPG_TERMINAL__IDLE_TIMEOUT_SECS` | 入出力がこの秒数ないセッションを切断します。`0` で切断しません。 |
-| `max_sessions` | `integer` | `8` | `WPG_TERMINAL__MAX_SESSIONS` | 同時に開けるセッション数の上限 (全ユーザ合計)。 |
-| `record_sessions` | `boolean` | `true` | `WPG_TERMINAL__RECORD_SESSIONS` | セッションログ (接続先からの出力) を `<data_dir>/terminal-logs` に残すことを許可します。`false` でサーバ側のログを無効にします。 |
+| `max_sessions` | `integer` | `8` | `WPG_TERMINAL__MAX_SESSIONS` | 同時に開けるセッション数の上限 (全ユーザー合計)。 |
+| `record_sessions` | `boolean` | `true` | `WPG_TERMINAL__RECORD_SESSIONS` | セッションログ (接続先からの出力) を `<data_dir>/terminal-logs` に残すことを許可します。`false` でサーバー側のログを無効にします。 |
 
 ### `[tx]`
 
-送出のポリシーと既定値。
+送信のポリシーと既定値。
 
 | キー | 型 | 既定値 | 環境変数 | 説明 |
 |---|---|---|---|---|
-| `allowed_ifaces` | `string[]` | `[]` | `WPG_TX__ALLOWED_IFACES` | ジョブが送出してよいインタフェース。空ならすべて。`null` バックエンドとドライランは制限しません。 |
+| `allowed_ifaces` | `string[]` | `[]` | `WPG_TX__ALLOWED_IFACES` | ジョブが送信してよいインタフェース。空ならすべて。`null` バックエンドとドライランは制限しません。 |
 | `default_backend` | `string` |   | `WPG_TX__DEFAULT_BACKEND` | ジョブがバックエンドを指定しないときのバックエンド (`null`、`pcapfile`、`afpacket`、`pcap`、`afxdp`、`dpdk`)。未設定なら Linux は `afpacket`、それ以外は `pcap`、使えなければ `null`。 |
 | `dpdk_eal_args` | `string[]` | `[]` | `WPG_TX__DPDK_EAL_ARGS` | `dpdk` バックエンドの DPDK EAL 引数 (例: `["-a", "0000:00:04.0"]`)。指定がなければ wpg が `-l <先頭の CPU>` と `--in-memory` を加えます。EAL はプロセスごとに最初の `dpdk` ジョブで 1 度だけ起動するため、変更には再起動が必要です。 |
-| `max_rate` | `string` |   | `WPG_TX__MAX_RATE` | ジョブが指定できる最大レート (`100kpps`、`1Gbps`)。レート指定のないジョブはこのレートで送出します。 |
-| `prerender_max_bytes` | `integer` | `268435456` | `WPG_TX__PRERENDER_MAX_BYTES` | パケット数 × フレーム長がこのバイト数以下のストリームだけを事前生成 (送出前に全フレームを生成) し、超えるものは送出しながら生成します。`0` は `--plan prerender` を指定しない限り事前生成しません。上限 1 TiB。`wpg send --prerender-max-bytes` で上書きできます。 |
+| `max_rate` | `string` |   | `WPG_TX__MAX_RATE` | ジョブが指定できる最大レート (`100kpps`、`1Gbps`)。レート指定のないジョブはこのレートで送信します。 |
+| `prerender_max_bytes` | `integer` | `268435456` | `WPG_TX__PRERENDER_MAX_BYTES` | パケット数 × フレーム長がこのバイト数以下のストリームだけを事前生成 (送信前に全フレームを生成) し、超えるものは送信しながら生成します。`0` は `--plan prerender` を指定しない限り事前生成しません。上限 1 TiB。`wpg send --prerender-max-bytes` で上書きできます。 |
 | `prerender_max_packets` | `integer` | `100000000` | `WPG_TX__PRERENDER_MAX_PACKETS` | パケット数がこの値以下のストリームだけを事前生成します。`wpg send --prerender-max-packets` で上書きできます。 |
 | `ring_bytes` | `integer` | `16777216` | `WPG_TX__RING_BYTES` | ワーカーごとの `afpacket` TX リング / `afxdp` UMEM のメモリ (バイト、1 MiB–1 GiB)。収まるようにリング深さを減らします。このメモリはロックされるため、大きな値では `ulimit -l` を引き上げてください。`--ring-bytes` で上書きできます。 |
 
