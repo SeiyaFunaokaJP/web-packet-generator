@@ -302,7 +302,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
             }
             Some(Ok(l)) => {
                 view! {
-                    <ul class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                    <ul class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                         {l.templates
                             .into_iter()
                             .map(|t| {

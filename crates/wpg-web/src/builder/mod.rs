@@ -293,9 +293,15 @@ fn Toolbar(recompute: RwSignal<u32>) -> impl IntoView {
     let pending_name = RwSignal::new(String::new());
     // In strict mode an out-of-spec packet cannot be saved or sent.
     let blocked = move || {
-        let n = issues.with_untracked(Vec::len);
-        let strict = !builder.allow_irregular.get_untracked();
-        if strict && n > 0 {
+        if builder.allow_irregular.get_untracked() {
+            return false;
+        }
+        // Built here: the shown preview lags behind edits, or is off.
+        let idx = builder.index.get_untracked();
+        let n = builder
+            .template
+            .with_untracked(|t| irregular::issues(t, &build_preview(t, idx)).len());
+        if n > 0 {
             toasts.error(i18n.ta("ui-bld-irr-blocked", &[("count", n.to_string())]));
             true
         } else {

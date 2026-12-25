@@ -9,6 +9,7 @@
 | `builder.spec.ts` | Layer stack, hex / tree preview, browser-vs-server parity, generators, stream and send-time estimates, undo / redo, saving and loading templates |
 | `jobs.spec.ts` | Creating a job on the `null` backend |
 | `rx.spec.ts` | A signed dry-run job replayed by a `pcapfile` capture with verification: counters, the per-stream loss table, the first frames with one decoded, live filter validation |
+| `layout.spec.ts` | Every page at phone width, focus in dialogs, keyboard use of the hex view |
 | `test.spec.ts` | A traffic test on the `null` backend and its result |
 | `i18n.spec.ts` | The language switch |
 | `snmp.spec.ts`, `terminal.spec.ts` | Smoke tests of the SNMP tool and the web terminal |

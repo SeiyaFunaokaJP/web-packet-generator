@@ -110,6 +110,15 @@ test('save a template and find it in the library', async ({ page }) => {
   await expect(page.getByRole('main').getByText(name, { exact: true })).toBeVisible();
 });
 
+test('saving checks the current packet, not the last preview', async ({ page }) => {
+  // The last preview is that of the empty builder: "no layers".
+  await page.getByRole('checkbox', { name: 'Live preview' }).uncheck();
+  await addLayers(page, ['ethernet2', 'ipv4', 'udp', 'payload']);
+  await page.getByRole('textbox', { name: 'Template name' }).fill(unique('e2e-stale'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Template saved.' })).toBeVisible();
+});
+
 test('open a library template in the builder', async ({ page }) => {
   await page.goto('/builder?template=protocols-l2-arp-request');
   await expect(page.getByRole('textbox', { name: 'Template name' })).toHaveValue('arp-request');
