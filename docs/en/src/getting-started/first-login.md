@@ -21,7 +21,7 @@ You can also set the password before starting. When several sources are set, the
 | The `WPG_PASSWORD` environment variable | |
 | `wpg config set-password` | Prompts for the password and stores its argon2id hash as `[auth] password_hash` in `wpg.toml` |
 
-Until a password exists, wpg only listens on local addresses, and only a browser on the same machine can set the password.
+Until a password exists, wpg refuses to listen on a non-local address.
 
 ### Access from another machine
 
