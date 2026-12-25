@@ -93,7 +93,7 @@ wpg doctor: environment check
 ✓ libpcap is available  [pcap_lib]
     /usr/lib/x86_64-linux-gnu/libpcap.so
 
-5 ok, 1 warning(s), 0 failure(s)
+OK: 5, warnings: 1, failed: 0
 ```
 
 For afpacket, only `caps.raw_socket`, `iface.any_up` and `kernel.tpacket_v3` matter. The `hugepages` warning is expected unless you use DPDK. `wpg doctor --json` prints the same list for scripts.

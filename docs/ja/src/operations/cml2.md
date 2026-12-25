@@ -75,25 +75,25 @@ eth0  4    02:fc:00:00:00:01  192.0.2.2  -     1400   up            -      virti
 
 ```console
 $ wpg doctor
-wpg doctor: environment check
+wpg doctor: 環境チェック
 
-✓ Raw sockets are available  [caps.raw_socket]
+✓ raw ソケットを利用できます  [caps.raw_socket]
     euid/elevated=true CAP_NET_RAW=yes CAP_NET_ADMIN=yes bpf_writable=n/a
-✓ At least one usable network interface is up  [iface.any_up]
+✓ 利用可能なネットワークインタフェースが 1 つ以上あります  [iface.any_up]
     eth0
-✓ Kernel supports AF_XDP (5.10 or newer)  [kernel.af_xdp]
+✓ カーネルは AF_XDP に対応しています (5.10 以降)  [kernel.af_xdp]
     kernel 6.18.44-fc-v49 (need >= 5.10.0)
-✓ Kernel supports TPACKET_V3  [kernel.tpacket_v3]
+✓ カーネルは TPACKET_V3 に対応しています  [kernel.tpacket_v3]
     kernel 6.18.44-fc-v49 (need >= 3.2.0)
-! No hugepages configured (only needed for the DPDK backend)  [hugepages]
+! ヒュージページが未設定です (DPDK バックエンドでのみ必要)  [hugepages]
     0 x 2048 kB (0 free), 0 x 1048576 kB (0 free)
-    → Reserve hugepages and bind the NIC to DPDK: echo 1024 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages ; sudo dpdk-devbind.py --status (then: --bind=vfio-pci <PCI address>)
-- Not applicable on this operating system  [npcap]
-- Not applicable on this operating system  [backend.pcap]
-✓ libpcap is available  [pcap_lib]
+    → ヒュージページを確保し NIC を DPDK にバインドしてください: echo 1024 | sudo tee /sys/kernel/mm/hugepages/hugepages-2048kB/nr_hugepages ; sudo dpdk-devbind.py --status (then: --bind=vfio-pci <PCI address>)
+- この OS では対象外です  [npcap]
+- この OS では対象外です  [backend.pcap]
+✓ libpcap を利用できます  [pcap_lib]
     /usr/lib/x86_64-linux-gnu/libpcap.so
 
-5 ok, 1 warning(s), 0 failure(s)
+OK 5 件、警告 1 件、失敗 0 件
 ```
 
 afpacket で見るべきチェックは `caps.raw_socket`、`iface.any_up`、`kernel.tpacket_v3` だけです。`hugepages` の警告は、DPDK を使わなければ問題ありません。`wpg doctor --json` は、同じ一覧をスクリプト向けに出力します。
