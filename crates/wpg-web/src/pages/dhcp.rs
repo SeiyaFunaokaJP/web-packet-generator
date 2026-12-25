@@ -8,8 +8,8 @@ use leptos::prelude::*;
 use crate::api::dhcp::{self as api, Activity, DhcpStatus, Lease, Reservation, Settings};
 use crate::api::{self as core_api, ApiError};
 use crate::components::{
-    use_toasts, Empty, ErrorBox, Icon, IconName, Loading, PageHeader, BTN, BTN_GHOST, BTN_PRIMARY,
-    CARD, INPUT, LABEL, TD, TH,
+    use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading, PageHeader, BTN, BTN_GHOST,
+    BTN_PRIMARY, CARD, INPUT, LABEL, TD, TH,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n};
@@ -225,10 +225,15 @@ fn Field(
 
 /// A checkbox with its label.
 #[component]
-fn Check(label: &'static str, value: RwSignal<bool>) -> impl IntoView {
+fn Check(
+    label: &'static str,
+    value: RwSignal<bool>,
+    #[prop(optional, into)] disabled: Signal<bool>,
+) -> impl IntoView {
     view! {
-        <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" prop:checked=move || value.get() on:change=move |ev| value.set(event_target_checked(&ev)) />
+        <label class=move || if disabled.get() { "flex items-center gap-2 text-sm opacity-50" } else { "flex items-center gap-2 text-sm" }>
+            <input type="checkbox" disabled=move || disabled.get()
+                prop:checked=move || value.get() on:change=move |ev| value.set(event_target_checked(&ev)) />
             {tr(label)}
         </label>
     }
@@ -310,9 +315,12 @@ pub(crate) fn DhcpPage() -> impl IntoView {
         Some(Ok(_)) => 4,
     });
     let current = Signal::derive(move || status.get().and_then(Result::ok));
+    // The state badge and the actions make sense once the state is known.
+    let ready = move || phase.get() >= 3;
 
     view! {
         <PageHeader title=tr("ui-nav-dhcp")>
+            <Show when=ready>
             <span role="status" class=move || if running() {
                 "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
             } else {
@@ -329,6 +337,7 @@ pub(crate) fn DhcpPage() -> impl IntoView {
                     <Icon name=IconName::Stop class="h-4 w-4" />
                     {tr("ui-dhcp-stop")}
                 </button>
+            </Show>
             </Show>
         </PageHeader>
         {move || match phase.get() {
@@ -368,7 +377,7 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
         view! {
             <div class="min-w-0">
                 <dt class="text-xs text-slate-500 dark:text-slate-400">{tr(key)}</dt>
-                <dd class="truncate font-mono text-sm">{move || status.with(|s| s.as_ref().map(value).unwrap_or_default())}</dd>
+                <dd class="font-mono text-sm break-all">{move || status.with(|s| s.as_ref().map(value).unwrap_or_default())}</dd>
             </div>
         }
     };
@@ -383,18 +392,19 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
                     {move || i18n.ta("ui-dhcp-boot-error", &[("error", e.clone())])}
                 </p>
             })}
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                    <label for="dhcp-iface" class=LABEL>{tr("ui-dhcp-iface")}</label>
                     {if pinned {
                         view! {
-                            <p class="font-mono text-sm">{move || form.iface.get()}</p>
-                            <p class="text-xs text-slate-500">{tr("ui-dhcp-iface-pinned")}</p>
+                            <dt class="text-xs text-slate-500 dark:text-slate-400">{tr("ui-dhcp-iface")}</dt>
+                            <dd class="font-mono text-sm">{move || form.iface.get()}</dd>
+                            <dd class="text-xs text-slate-500 dark:text-slate-400">{tr("ui-dhcp-iface-pinned")}</dd>
                         }
                         .into_any()
                     } else {
                         view! {
-                            <select id="dhcp-iface" class=INPUT on:change=move |ev| form.iface.set(event_target_value(&ev))>
+                            <label for="dhcp-iface" class=LABEL>{tr("ui-dhcp-iface")}</label>
+                            <select id="dhcp-iface" class=INPUT aria-describedby="dhcp-iface-hint" on:change=move |ev| form.iface.set(event_target_value(&ev))>
                                 <option value="" selected=move || form.iface.get().is_empty()>{tr("ui-dhcp-iface-choose")}</option>
                                 {move || ifaces.get().and_then(Result::ok).unwrap_or_default().into_iter()
                                     .filter(|i| i.allowed && !i.loopback)
@@ -406,7 +416,7 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
                                     })
                                     .collect_view()}
                             </select>
-                            <p class="text-xs text-slate-500">{tr("ui-dhcp-iface-hint")}</p>
+                            <p id="dhcp-iface-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("ui-dhcp-iface-hint")}</p>
                         }
                         .into_any()
                     }}
@@ -414,8 +424,8 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
                 {row("ui-dhcp-server-ip", |s| s.server_ip.clone().unwrap_or_else(|| "–".into()))}
                 {row("ui-dhcp-server-duid", |s| s.server_duid.clone().unwrap_or_else(|| "–".into()))}
                 {row("ui-dhcp-added-addresses", |s| if s.added_addresses.is_empty() { "–".into() } else { s.added_addresses.join(", ") })}
-            </div>
-            <dl class="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
+            </dl>
+            <dl class="mt-4 grid grid-cols-2 gap-4 border-t border-slate-200 pt-4 text-sm sm:grid-cols-5 dark:border-slate-800">
                 {[
                     ("ui-dhcp-rx4", (|c: &api::Counters| c.rx4) as fn(&api::Counters) -> u64),
                     ("ui-dhcp-tx4", |c| c.tx4),
@@ -435,7 +445,7 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
                     .collect_view()}
             </dl>
             {move || status.with(|s| s.as_ref().and_then(|s| s.started_ms)).map(|t| view! {
-                <p class="mt-2 text-xs text-slate-500">{move || i18n.ta("ui-dhcp-since", &[("time", fmt::datetime(i18n.locale.get(), t))])}</p>
+                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{move || i18n.ta("ui-dhcp-since", &[("time", fmt::datetime(i18n.locale.get(), t))])}</p>
             })}
         </section>
     }
@@ -449,12 +459,17 @@ fn SettingsCard(form: Form, busy: RwSignal<bool>, on_save: Callback<()>) -> impl
     let na_off = Signal::derive(move || !f.v6_enabled.get() || !f.v6_na.get());
     let pd_off = Signal::derive(move || !f.v6_enabled.get() || !f.v6_pd.get());
     let ra_off = Signal::derive(move || !f.ra_enabled.get());
-    let h3 = "mb-2 mt-5 text-sm font-semibold";
+    let h3 = "mb-2 mt-5 border-t border-slate-200 pt-4 text-sm font-semibold dark:border-slate-800";
+    let hint = "mt-1 text-xs text-slate-500 dark:text-slate-400";
     view! {
         <section class=CARD aria-labelledby="dhcp-settings-h">
+            <form novalidate on:submit=move |ev: leptos::ev::SubmitEvent| {
+                ev.prevent_default();
+                on_save.run(());
+            }>
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 id="dhcp-settings-h" class="text-base font-semibold">{tr("ui-dhcp-settings")}</h2>
-                <button type="button" class=BTN disabled=move || busy.get() on:click=move |_| on_save.run(())>
+                <button type="submit" class=BTN disabled=move || busy.get()>
                     <Icon name=IconName::Check class="h-4 w-4" />
                     {tr("ui-dhcp-save")}
                 </button>
@@ -462,7 +477,7 @@ fn SettingsCard(form: Form, busy: RwSignal<bool>, on_save: Callback<()>) -> impl
 
             <h3 class="mb-2 text-sm font-semibold">{tr("ui-dhcp-addresses")}</h3>
             <Field id="dhcp-addresses" label="ui-dhcp-addresses-field" value=f.addresses placeholder="192.168.100.1/24, 2001:db8:1::1/64" />
-            <p class="mt-1 text-xs text-slate-500">{tr("ui-dhcp-addresses-hint")}</p>
+            <p class=hint>{tr("ui-dhcp-addresses-hint")}</p>
 
             <h3 class=h3>"DHCPv4"</h3>
             <Check label="ui-dhcp-v4-enabled" value=f.v4_enabled />
@@ -485,9 +500,9 @@ fn SettingsCard(form: Form, busy: RwSignal<bool>, on_save: Callback<()>) -> impl
             <h3 class=h3>"DHCPv6"</h3>
             <div class="flex flex-wrap gap-4">
                 <Check label="ui-dhcp-v6-enabled" value=f.v6_enabled />
-                <Check label="ui-dhcp-v6-na" value=f.v6_na />
-                <Check label="ui-dhcp-v6-pd" value=f.v6_pd />
-                <Check label="ui-dhcp-v6-rapid" value=f.v6_rapid />
+                <Check label="ui-dhcp-v6-na" value=f.v6_na disabled=v6_off />
+                <Check label="ui-dhcp-v6-pd" value=f.v6_pd disabled=v6_off />
+                <Check label="ui-dhcp-v6-rapid" value=f.v6_rapid disabled=v6_off />
             </div>
             <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Field id="dhcp-v6-start" label="ui-dhcp-range-start" value=f.v6_start disabled=na_off />
@@ -505,14 +520,15 @@ fn SettingsCard(form: Form, busy: RwSignal<bool>, on_save: Callback<()>) -> impl
             <h3 class=h3>{tr("ui-dhcp-ra")}</h3>
             <div class="flex flex-wrap gap-4">
                 <Check label="ui-dhcp-ra-enabled" value=f.ra_enabled />
-                <Check label="ui-dhcp-ra-autonomous" value=f.ra_autonomous />
+                <Check label="ui-dhcp-ra-autonomous" value=f.ra_autonomous disabled=ra_off />
             </div>
             <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Field id="dhcp-ra-interval" label="ui-dhcp-ra-interval" value=f.ra_interval disabled=ra_off />
                 <Field id="dhcp-ra-lifetime" label="ui-dhcp-ra-lifetime" value=f.ra_lifetime disabled=ra_off />
                 <Field id="dhcp-ra-prefix" label="ui-dhcp-ra-prefix" value=f.ra_prefix placeholder="2001:db8:1::/64" disabled=ra_off />
             </div>
-            <p class="mt-1 text-xs text-slate-500">{tr("ui-dhcp-ra-hint")}</p>
+            <p class=hint>{tr("ui-dhcp-ra-hint")}</p>
+            </form>
         </section>
     }
 }
@@ -537,7 +553,10 @@ fn LeaseList() -> impl IntoView {
         reload.track();
         api::leases()
     });
+    let confirming = RwSignal::new(false);
+    let none = move || !matches!(list.get(), Some(Ok(l)) if !l.is_empty());
     let delete = move |key: Option<String>| {
+        confirming.set(false);
         leptos::task::spawn_local(async move {
             match api::delete_leases(key.as_deref()).await {
                 Ok(()) => reload.update(|r| *r += 1),
@@ -549,7 +568,7 @@ fn LeaseList() -> impl IntoView {
         <section aria-labelledby="dhcp-leases-h">
             <div class="mb-2 flex flex-wrap items-center gap-3">
                 <h2 id="dhcp-leases-h" class="text-base font-semibold">{tr("ui-dhcp-leases")}</h2>
-                <button type="button" class=BTN on:click=move |_| delete(None)>
+                <button type="button" class=BTN disabled=none on:click=move |_| confirming.set(true)>
                     <Icon name=IconName::Trash class="h-4 w-4" />
                     {tr("ui-dhcp-leases-clear")}
                 </button>
@@ -559,15 +578,16 @@ fn LeaseList() -> impl IntoView {
                 Some(Err(e)) => view! { <ErrorBox error=e /> }.into_any(),
                 Some(Ok(l)) if l.is_empty() => view! { <Empty text=Signal::derive(move || i18n.t("ui-dhcp-leases-empty")) /> }.into_any(),
                 Some(Ok(l)) => view! {
-                    <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                    <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                         <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+                            <caption class="sr-only">{tr("ui-dhcp-leases")}</caption>
                             <thead><tr>
-                                <th class=TH>{tr("ui-dhcp-lease-kind")}</th>
-                                <th class=TH>{tr("ui-dhcp-lease-addr")}</th>
-                                <th class=TH>{tr("ui-dhcp-lease-client")}</th>
-                                <th class=TH>{tr("ui-dhcp-lease-state")}</th>
-                                <th class=TH>{tr("ui-dhcp-lease-expires")}</th>
-                                <th class=TH><span class="sr-only">{tr("ui-dhcp-lease-delete")}</span></th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-kind")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-addr")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-client")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-state")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-expires")}</th>
+                                <th scope="col" class=TH><span class="sr-only">{tr("ui-dhcp-lease-delete")}</span></th>
                             </tr></thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                 {l.into_iter().map(|x: Lease| {
@@ -586,12 +606,12 @@ fn LeaseList() -> impl IntoView {
                                     let expires = x.expires;
                                     view! {
                                         <tr>
-                                            <td class=TD>{kind_label(&x.kind)}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{kind_label(&x.kind)}</td>
                                             <td class=format!("{TD} font-mono")>{key.clone()}</td>
                                             <td class=format!("{TD} font-mono text-xs")>{client}</td>
-                                            <td class=TD>{tr(state_key)}</td>
-                                            <td class=TD>{move || fmt::datetime(i18n.locale.get(), expires.saturating_mul(1000))}</td>
-                                            <td class=TD>
+                                            <td class=format!("{TD} whitespace-nowrap")>{tr(state_key)}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{move || fmt::datetime(i18n.locale.get(), expires.saturating_mul(1000))}</td>
+                                            <td class=format!("{TD} text-right")>
                                                 <button type="button" class=BTN_GHOST aria-label=tr("ui-dhcp-lease-delete") title=tr("ui-dhcp-lease-delete")
                                                     on:click=move |_| delete(Some(key.clone()))>
                                                     <Icon name=IconName::Trash class="h-4 w-4" />
@@ -606,7 +626,27 @@ fn LeaseList() -> impl IntoView {
                 }
                 .into_any(),
             }}
+            <Show when=move || confirming.get()>
+                <Confirm
+                    title=tr("ui-dhcp-leases-clear-title")
+                    confirm_label=tr("ui-dhcp-leases-clear")
+                    danger=true
+                    on_confirm=move || delete(None)
+                    on_cancel=move || confirming.set(false)
+                >
+                    <p>{tr("ui-dhcp-leases-clear-body")}</p>
+                </Confirm>
+            </Show>
         </section>
+    }
+}
+
+/// The "Type" of an activity row, worded like the lease list.
+fn family_label(family: &str) -> &'static str {
+    match family {
+        "v6" => "DHCPv6",
+        "ra" => "RA",
+        _ => "DHCPv4",
     }
 }
 
@@ -643,15 +683,16 @@ fn ActivityList() -> impl IntoView {
                 Some(Err(e)) => view! { <ErrorBox error=e /> }.into_any(),
                 Some(Ok(l)) if l.is_empty() => view! { <Empty text=Signal::derive(move || i18n.t("ui-dhcp-activity-empty")) /> }.into_any(),
                 Some(Ok(l)) => view! {
-                    <div class="max-h-96 overflow-auto rounded-lg border border-slate-200 dark:border-slate-800">
+                    <div class="max-h-96 overflow-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                         <table class="min-w-full divide-y divide-slate-200 text-xs dark:divide-slate-800">
-                            <thead><tr>
-                                <th class=TH>{tr("ui-dhcp-activity-time")}</th>
-                                <th class=TH>{tr("ui-dhcp-activity-family")}</th>
-                                <th class=TH>{tr("ui-dhcp-activity-exchange")}</th>
-                                <th class=TH>{tr("ui-dhcp-lease-client")}</th>
-                                <th class=TH>{tr("ui-dhcp-lease-addr")}</th>
-                                <th class=TH>{tr("ui-dhcp-activity-note")}</th>
+                            <caption class="sr-only">{tr("ui-dhcp-activity")}</caption>
+                            <thead class="sticky top-0 bg-white dark:bg-slate-900"><tr>
+                                <th scope="col" class=TH>{tr("ui-dhcp-activity-time")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-kind")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-activity-exchange")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-client")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-lease-addr")}</th>
+                                <th scope="col" class=TH>{tr("ui-dhcp-activity-note")}</th>
                             </tr></thead>
                             <tbody class="divide-y divide-slate-100 font-mono dark:divide-slate-800">
                                 {l.into_iter().map(|a: Activity| {
@@ -662,8 +703,8 @@ fn ActivityList() -> impl IntoView {
                                     };
                                     view! {
                                         <tr>
-                                            <td class=TD>{move || fmt::datetime(i18n.locale.get(), ts)}</td>
-                                            <td class=TD>{a.family.to_uppercase()}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{move || fmt::datetime(i18n.locale.get(), ts)}</td>
+                                            <td class=format!("{TD} whitespace-nowrap")>{family_label(&a.family)}</td>
                                             <td class=TD>{exchange}</td>
                                             <td class=TD>{a.client.clone()}</td>
                                             <td class=TD>{a.addrs.join(", ")}</td>
