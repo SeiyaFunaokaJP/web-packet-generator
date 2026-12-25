@@ -661,7 +661,7 @@ pub(crate) fn TestPage() -> impl IntoView {
         });
     };
 
-    let start = move |_| {
+    let start = move || {
         submitted.set(true);
         if !all_ok() || busy.get_untracked() {
             return;
@@ -752,7 +752,7 @@ pub(crate) fn TestPage() -> impl IntoView {
                         .into_any()
                     } else {
                         view! {
-                            <button type="button" class=BTN_PRIMARY disabled=move || busy.get() on:click=start>
+                            <button type="button" class=BTN_PRIMARY disabled=move || busy.get() on:click=move |_| start()>
                                 <Icon name=IconName::Play class="h-4 w-4" />
                                 {tr("ui-test-start")}
                             </button>
@@ -772,7 +772,18 @@ pub(crate) fn TestPage() -> impl IntoView {
         </Show>
 
         <div class="grid gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-            <form class="space-y-4" novalidate on:submit=move |ev| ev.prevent_default()>
+            <form
+                class="space-y-4"
+                novalidate
+                on:submit=move |ev| {
+                    ev.prevent_default();
+                    if !active.get_untracked() {
+                        start();
+                    }
+                }
+            >
+                // Lets Enter in a field start the test (the visible button is in the page header).
+                <button type="submit" class="hidden" tabindex="-1" aria-hidden="true"></button>
                 <fieldset class=CARD>
                     <legend class="float-left mb-3 text-sm font-semibold">{tr("ui-test-ports")}</legend>
                     <div class="clear-both grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
@@ -953,6 +964,7 @@ pub(crate) fn TestPage() -> impl IntoView {
                                 id="test-count"
                                 class=move || input_class(count_check().is_ok())
                                 inputmode="numeric"
+                                placeholder=tr("ui-unlimited")
                                 prop:value=move || count.get()
                                 on:input=move |ev| count.set(event_target_value(&ev))
                             />
@@ -1085,6 +1097,16 @@ fn Results(
         format!("{} ({})", int(lost()), fmt::percent(ratio))
     };
     let unsigned = move || tx.get().map_or(0, |s| s.unsigned);
+    // Red as soon as a frame is lost; green once the finished test lost none.
+    let lost_class = move || {
+        if measured && lost() > 0 {
+            "truncate text-lg font-semibold tabular-nums text-rose-600 dark:text-rose-400"
+        } else if measured && settled.get() && sent().is_some_and(|s| s > 0) {
+            "truncate text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
+        } else {
+            "truncate text-lg font-semibold tabular-nums"
+        }
+    };
 
     view! {
         <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -1092,18 +1114,7 @@ fn Results(
             <Stat label=tr("ui-rx-received") value=Signal::derive(move || if measured { int(received()) } else { dash() }) />
             <div class="min-w-0">
                 <dt class="truncate text-xs text-slate-500 dark:text-slate-400">{tr("ui-rx-lost")}</dt>
-                <dd
-                    id="test-lost"
-                    class=move || {
-                        if measured && lost() > 0 {
-                            "truncate text-lg font-semibold tabular-nums text-rose-600 dark:text-rose-400"
-                        } else {
-                            "truncate text-lg font-semibold tabular-nums"
-                        }
-                    }
-                >
-                    {loss_text}
-                </dd>
+                <dd id="test-lost" class=lost_class>{loss_text}</dd>
             </div>
             <Stat label=tr("ui-test-tx-rate") value=Signal::derive(move || tx.get().map_or_else(dash, |s| fmt::si(s.pps, "pps"))) />
             <Stat
@@ -1115,6 +1126,9 @@ fn Results(
                 value=Signal::derive(move || table.with(|t| mean_latency_ns(t)).map_or_else(dash, fmt::nanos))
             />
         </dl>
+        {(!measured).then(|| view! {
+            <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">{tr("ui-test-no-rx")}</p>
+        })}
         <Show when=move || { measured && unsigned() > 0 }>
             <p role="status" class="mt-3 text-xs text-amber-700 dark:text-amber-300">
                 {move || i18n.ta("ui-test-unsigned", &[("count", int(unsigned()))])}
@@ -1153,6 +1167,13 @@ fn Results(
                                     _ => dash(),
                                 };
                                 let v = r.verify.as_ref();
+                                let warn_cls = |warn: bool| {
+                                    if warn {
+                                        format!("{TD_NUM} font-semibold text-amber-700 dark:text-amber-400")
+                                    } else {
+                                        TD_NUM.to_owned()
+                                    }
+                                };
                                 let latency = v.map_or_else(dash, |v| {
                                     format!(
                                         "{} / {} / {}",
@@ -1167,10 +1188,10 @@ fn Results(
                                         <td class=TD_NUM>{n(r.sent)}</td>
                                         <td class=TD_NUM>{n(measured.then(|| r.received()))}</td>
                                         <td class=lost_cls>{lost}</td>
-                                        <td class=TD_NUM>{n(v.map(|v| v.out_of_order))}</td>
-                                        <td class=TD_NUM>{n(v.map(|v| v.duplicates))}</td>
+                                        <td class=warn_cls(v.is_some_and(|v| v.out_of_order > 0))>{n(v.map(|v| v.out_of_order))}</td>
+                                        <td class=warn_cls(v.is_some_and(|v| v.duplicates > 0))>{n(v.map(|v| v.duplicates))}</td>
                                         <td class=format!("{TD_NUM} whitespace-nowrap text-xs")>{latency}</td>
-                                        <td class=format!("{TD_NUM} text-xs")>{v.map_or_else(dash, |v| fmt::nanos(v.jitter_ns))}</td>
+                                        <td class=format!("{TD_NUM} whitespace-nowrap text-xs")>{v.map_or_else(dash, |v| fmt::nanos(v.jitter_ns))}</td>
                                     </tr>
                                 }
                             })
