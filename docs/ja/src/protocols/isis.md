@@ -2,7 +2,7 @@
 
 Status: draft
 
-IS-IS (ISO/IEC 10589、RFC 1195、下記 TLV の各 RFC) の PDU を組み立てます。IS-IS は [OSI カプセル化](osi.md) の上で直接動作します。サンプル: `templates/protocols/routing/isis-*.wpg.yaml`。ソース: `crates/wpg-protocols/src/isis.rs`。
+IS-IS (ISO/IEC 10589、RFC 1195、下記 TLV の各 RFC) の PDU を組み立てます。IS-IS は [OSI カプセル化](osi.md) の上で直接動作します。サンプル: `templates/protocols/routing/isis-*.wpg.yaml`。
 
 ## PDU の選択とレイヤの積み方
 
@@ -23,7 +23,7 @@ dot3 / llc / isis_p2p_hello         # Ethernet では 09:00:2b:00:00:05 (AllISs)
 ppp / isis_l2_lsp                   # PPP protocol 0x0023
 ```
 
-LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は自動で設定されます。キャプチャの解析では、NLPID `0x83` で汎用の `isis` が選ばれ、`pdu_type` に応じて専用 PDU として読み直されます。未知の PDU 種別は `isis` のままです。
+キャプチャの解析では、NLPID `0x83` で汎用の `isis` が選ばれ、`pdu_type` に応じて専用 PDU として読み直されます。未知の PDU 種別は `isis` のままです。
 
 ## 自動計算フィールド
 

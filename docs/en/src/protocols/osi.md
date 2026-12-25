@@ -2,7 +2,7 @@
 
 Status: draft
 
-CLNP, ES-IS and IS-IS share one OSI network-layer encapsulation and the NSAP address type. Sample: `templates/protocols/l2/dot3-llc-osi.wpg.yaml`. Source: `crates/wpg-protocols/src/osi.rs`.
+CLNP, ES-IS and IS-IS share one OSI network-layer encapsulation and the NSAP address type. Sample: `templates/protocols/l2/dot3-llc-osi.wpg.yaml`.
 
 ## Stack the layers
 
@@ -11,9 +11,9 @@ CLNP, ES-IS and IS-IS share one OSI network-layer encapsulation and the NSAP add
 | `llc` | DSAP / SSAP `0xfe` | chosen by the PDU's leading NLPID octet |
 | `ppp` | protocol `0x0023` (RFC 1377) | same |
 
-Put `osi` or a dedicated PDU such as `clnp`, `esis_ish` or `isis_l1_lan_hello` on top of `llc` or `ppp`. wpg sets the LLC DSAP / SSAP to `0xfe` and the PPP `protocol` to `0x0023`.
+Put `osi` or a dedicated PDU such as `clnp`, `esis_ish` or `isis_l1_lan_hello` on top of `llc` or `ppp`. wpg sets the selector.
 
-In the 802.3 layer below `llc`, write `length: auto` as the samples do. The length is computed either way, but without that line `wpg template lint` warns that `length` will be Manual.
+Write `length: auto` in the 802.3 layer, as the samples do. Otherwise `wpg template lint` warns about `length`.
 
 ## How a capture is decoded
 
@@ -31,7 +31,7 @@ A PDU that is too short for its dedicated definition also decodes as `osi`.
 ## Write NSAP addresses
 
 - Write the address in hex, for example `49.0001.1921.6800.1001.00`. Dots and spaces are ignored, and a `0x` prefix is allowed.
-- An `nsap` value is the address only, 1 to 20 octets. On the wire a 1-octet length precedes the address. wpg writes that length when building and reads it when parsing.
+- An `nsap` value is the address only, 1 to 20 octets. wpg writes and reads the 1-octet length that precedes the address on the wire.
 - The field editor in the web UI shows the address split into AFI, area, system ID (6 octets) and NSEL. Addresses shorter than 8 octets are not split.
 - A `range` generator steps the system ID, for example `49.0001.1921.6800.1001.00-49.0001.1921.6800.1004.00`.
 

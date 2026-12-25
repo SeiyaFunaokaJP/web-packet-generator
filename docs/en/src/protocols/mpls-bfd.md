@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build LDP (RFC 5036), RSVP-TE (RFC 2205 / RFC 3209) and BFD (RFC 5880 / 5881 / 5883, Micro-BFD RFC 7130) packets. Samples: `templates/protocols/mpls/` and `templates/protocols/oam/`. Source: `crates/wpg-protocols/src/{ldp,rsvp,bfd}.rs`.
+Build LDP (RFC 5036), RSVP-TE (RFC 2205 / RFC 3209) and BFD (RFC 5880 / 5881 / 5883, Micro-BFD RFC 7130) packets. Samples: `templates/protocols/mpls/` and `templates/protocols/oam/`.
 
 ## Stack the layers
 
@@ -16,7 +16,7 @@ ethernet2 / ipv4 / udp / bfd       # UDP 3784 (single hop), 4784 (multihop), 678
 
 - LDP over IPv6 (RFC 7552) is `ipv6 / udp|tcp / ldp`.
 - UDP and TCP destination ports are not Auto: set 646, 3784 and so on yourself. When a capture is parsed, the source port is recognised too.
-- The BFD echo port 3785 is not decoded, because echo packets only mean something to the sender.
+- The BFD echo port 3785 is not decoded.
 
 | Sample | Contents |
 |---|---|
@@ -100,11 +100,7 @@ The `rsvp` layer holds the common header (`version`, `flags`, `msg_type`, `check
 
 The `bfd` layer holds the mandatory section and the optional authentication section (`authentication`). The flags are the 1-bit fields `p`, `f`, `c`, `a`, `d` and `m`.
 
-| Authentication type | Fields |
-|---|---|
-| `simple_password` | `key_id`, `password` |
-| `keyed_md5` / `meticulous_keyed_md5` | `key_id`, `sequence_number`, `digest` (16 octets) |
-| `keyed_sha1` / `meticulous_keyed_sha1` | `key_id`, `sequence_number`, `hash` (20 octets) |
+The authentication types are `simple_password`, `keyed_md5`, `meticulous_keyed_md5`, `keyed_sha1` and `meticulous_keyed_sha1`. The [generated reference](../reference/protocols/bfd.md) lists their fields.
 
 ```yaml
 - protocol: bfd
@@ -132,9 +128,8 @@ The `bfd` layer holds the mandatory section and the optional authentication sect
 
 ## Limits
 
-- No protocol state: wpg does not set up LDP sessions, refresh RSVP state or run the BFD state machine and timers. Values are sent as written. Use generators to vary them.
+- No protocol state: wpg does not set up LDP sessions, refresh RSVP state or run the BFD state machine and timers. Use generators to vary values.
 - BFD MD5 digests, SHA1 hashes and the RSVP INTEGRITY object are Manual. Nothing is computed from a key.
-- One `ldp` layer is one PDU. Further PDUs in the same segment decode as `raw`.
 - RSVP does not type the GMPLS objects (RFC 3473), ADSPEC or POLICY_DATA. RSVP over UDP (RFC 2205 appendix C) is out of scope.
 - Only the first IntServ parameter, the token bucket, is typed. Later parameters, such as the guaranteed service rate and slack term, are `parameters` octets.
 

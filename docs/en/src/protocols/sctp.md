@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build SCTP packets (RFC 9260) with any mix of chunks. Samples: `templates/protocols/l4/sctp-*.wpg.yaml`. Source: `crates/wpg-protocols/src/sctp.rs`.
+Build SCTP packets (RFC 9260) with any mix of chunks. Samples: `templates/protocols/l4/sctp-*.wpg.yaml`.
 
 ## Stack the layers
 
@@ -29,7 +29,7 @@ For SCTP over UDP, set the UDP destination port to 9899 yourself: the port is no
 
 The `sctp` layer holds the common header (`src_port`, `dst_port`, `verification_tag`, `checksum`) and every chunk of the packet in `chunks`. You can bundle several chunks. No layer follows `sctp`: the user data of DATA and I-DATA is the `user_data` octets of the chunk, and wpg does not decode the user data by payload protocol identifier.
 
-Each chunk is an item with an 8-bit type, 8-bit flags and a 16-bit length. The length counts the 4-octet chunk header but not the zero padding to a multiple of 4 octets, which wpg always adds. Every chunk has a `flags` field:
+Each chunk is an item with an 8-bit type, 8-bit flags and a 16-bit length. The length counts the 4-octet chunk header but not the zero padding to a multiple of 4 octets. Every chunk has a `flags` field:
 
 ```yaml
 - protocol: sctp
@@ -89,7 +89,7 @@ Parameters (INIT, INIT ACK, HEARTBEAT, ASCONF, RE-CONFIG) and error causes (ABOR
 
 - Some implementations count the padding of the last parameter in the chunk length. Such a chunk decodes the same way, with an empty item after that parameter that keeps the padding in place.
 - No association state: TSNs, stream sequence numbers and tags are plain values. Use generators to vary them.
-- An unknown chunk type decodes with the flags as the first `data` octet. The "action" bits of the type are not interpreted.
+- The "action" bits of an unknown chunk type are not interpreted.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

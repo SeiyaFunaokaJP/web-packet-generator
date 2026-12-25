@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build PTP (IEEE 1588-2008), SyncE ESMC (ITU-T G.8264), Ethernet CFM / OAM (IEEE 802.1Q clause 21 = 802.1ag, ITU-T Y.1731), ERPS R-APS (ITU-T G.8032) and EFM OAM (IEEE 802.3 clause 57 = 802.3ah) frames. Samples: `templates/protocols/timing/` and `templates/protocols/oam/`. Source: `crates/wpg-protocols/src/{ptp,esmc,cfm,efm_oam}.rs`.
+Build PTP (IEEE 1588-2008), SyncE ESMC (ITU-T G.8264), Ethernet CFM / OAM (IEEE 802.1Q clause 21 = 802.1ag, ITU-T Y.1731), ERPS R-APS (ITU-T G.8032) and EFM OAM (IEEE 802.3 clause 57 = 802.3ah) frames. Samples: `templates/protocols/timing/` and `templates/protocols/oam/`.
 
 ## Stack the layers
 
@@ -65,13 +65,11 @@ PTP, CFM and 802.3ah OAM each have one protocol per message type (PTP), OpCode (
 
 ## PTP
 
-The 34-octet common header is the same for every message. The generated reference lists all of its fields. Points to know:
+The generated reference lists the fields of the 34-octet common header. Points to know:
 
 - `major_sdo_id` is the transportSpecific field.
-- `message_length` is Auto.
 - `flags` is 16 bits: `two_step` is bit 9, `unicast` bit 10 and `ptp_timescale` bit 3.
 - `correction_field` is signed, in nanoseconds × 2^16. `log_message_interval` is signed too.
-- The source port identity is `clock_identity` and `port_number`.
 - The defaults of `control_field` and `log_message_interval` follow the message. They are 0x7f where not applicable.
 
 Every message ends with `tlvs`. A TLV has a 16-bit type and a 16-bit length of the value, which is Auto. The TLVs end at `message_length`, so the zero padding of a short Ethernet frame is not read as TLVs.
@@ -99,16 +97,11 @@ Every message ends with `tlvs`. A TLV has a 16-bit type and a 16-bit length of t
 
 `esmc` holds the OSSP header (`subtype` 0x0a, `itu_oui` 00-19-a7, `itu_subtype` 1), `version` (1), `event_flag` and the TLVs. A TLV has an 8-bit type and a 16-bit length that includes the 3-octet header and is Auto.
 
-| TLV | Fields |
-|---|---|
-| `ql` | `ssm_code`: `prc`, `ssu_a`, `ssu_b`, `sec`, `dnu` and the option 2 codes |
-| `extended_ql` | `enhanced_ssm_code`, `synce_clock_identity`, `flags` (mixed EEC / eEEC, partial chain), `cascaded_eeecs`, `cascaded_eecs` |
+The TLVs are `ql` and `extended_ql`. `ssm_code` of `ql` takes `prc`, `ssu_a`, `ssu_b`, `sec`, `dnu` and the option 2 codes.
 
 The padding after the TLVs decodes as one raw item.
 
 ## CFM / Y.1731 / R-APS
-
-The common header is `md_level`, `version`, `opcode`, the flags and `first_tlv_offset`.
 
 - The flags are split per OpCode. CCM: `rdi`, `period`. LTM / LTR: `use_fdb_only`, `fwd_yes`, `terminal_mep`. AIS / LCK / CSF: `period`, plus `type` for CSF. Others: `flags`.
 - `first_tlv_offset` is constant per OpCode. wpg warns when you change it.
@@ -130,20 +123,7 @@ The common header is `md_level`, `version`, `opcode`, the flags and `first_tlv_o
 | 53 | `cfm_1sl` | `source_mep_id`, `test_id`, `tx_fcf` |
 | 54 / 55 | `cfm_slr` / `cfm_slm` | `source_mep_id`, `responder_mep_id`, `test_id`, `tx_fcf`, `tx_fcb` |
 
-TLVs have an 8-bit type and a 16-bit length of the value, which is Auto.
-
-| Type | TLV (`name`) | Value |
-|---|---|---|
-| 0 | `end` | |
-| 1 | `sender_id` | `chassis_id_length` (Auto), `chassis_id_subtype`, `chassis_id`, `management_address` (octets) |
-| 2 | `port_status` | |
-| 3 | `data_tlv` | `value` |
-| 4 | `interface_status` | |
-| 5 / 6 | `reply_ingress` / `reply_egress` | action, MAC, port ID (octets) |
-| 7 | `ltm_egress_identifier` | |
-| 8 | `ltr_egress_identifier` | |
-| 31 | `organization_specific` | |
-| 32 | `test` | `pattern_type`, `test_pattern` |
+TLVs have an 8-bit type and a 16-bit length of the value, which is Auto: `end` (0), `sender_id` (1), `port_status` (2), `data_tlv` (3), `interface_status` (4), `reply_ingress` / `reply_egress` (5 / 6), `ltm_egress_identifier` (7), `ltr_egress_identifier` (8), `organization_specific` (31) and `test` (32).
 
 R-APS (`cfm_raps`, OpCode 40) defaults to version 1 (G.8032v2), `first_tlv_offset` 32 and R-APS(NR, RB). Send R-APS to `01:19:a7:00:00:<ring ID>`, usually on the R-APS VLAN at MEL 7.
 

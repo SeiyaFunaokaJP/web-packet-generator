@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build OSPFv2 Opaque LSAs and BGP multiprotocol NLRI. The basics of OSPF and BGP are on the [routing protocols](routing.md) page. Samples: `templates/protocols/routing/`. Source: `crates/wpg-protocols/src/ospf_opaque.rs` and `crates/wpg-protocols/src/bgp_mp.rs`.
+Build OSPFv2 Opaque LSAs and BGP multiprotocol NLRI. The basics of OSPF and BGP are on the [routing protocols](routing.md) page.
 
 | Area | Covered |
 |---|---|
@@ -18,7 +18,7 @@ ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_prefix_lsa
 ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_link_lsa
 ```
 
-`ospfv2_opaque_lsa` is the LSA header. The body layer that follows selects the opaque type.
+`ospfv2_opaque_lsa` is the LSA header.
 
 - The Link State ID is split into `opaque_type` (8 bits, Auto from the body layer) and `opaque_id` (24 bits).
 - `ls_type` sets the flooding scope: 9 link-local, 10 area (default), 11 AS.
@@ -34,7 +34,7 @@ ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_link_lsa
 
 ### TLVs
 
-Each body has one field, `tlvs`. TLVs and sub-TLVs have a 16-bit type and a 16-bit length that counts the value only. The value is zero-padded to a multiple of 4 octets, and the padding is not counted in the length. Lengths and padding are Auto.
+Each body has one field, `tlvs`. TLVs and sub-TLVs have a 16-bit type and a 16-bit length that counts the value only. The value is zero-padded to a multiple of 4 octets. Both are Auto.
 
 | Body | TLVs | Sub-TLVs |
 |---|---|---|
@@ -43,7 +43,7 @@ Each body has one field, `tlvs`. TLVs and sub-TLVs have a 16-bit type and a 16-b
 | `ospfv2_ext_prefix_lsa` (7) | `extended_prefix` (1), `extended_prefix_range` (2) | `prefix_sid` / `prefix_sid_label` |
 | `ospfv2_ext_link_lsa` (8) | `extended_link` (1) | `adj_sid` / `adj_sid_index`, `lan_adj_sid` / `lan_adj_sid_index` |
 
-A SID is either 3 octets or 4 octets. The 3-octet form is a label in the low 20 bits, with the V and L flags set. The 4-octet form is an index, with V and L clear. Every sub-TLV that carries a SID exists in both forms: pick the item whose name matches the form you want (`label` or `index` field). The parser tells the two forms apart by the value length.
+A SID is 3 octets (a label in the low 20 bits, V and L flags set) or 4 octets (an index, V and L clear). Every sub-TLV that carries a SID has an item for each form, with a `label` or an `index` field. The parser tells the two forms apart by the value length.
 
 ```yaml
 - protocol: ospfv2_ext_prefix_lsa

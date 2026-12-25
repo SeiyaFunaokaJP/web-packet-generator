@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build IS-IS PDUs (ISO/IEC 10589, RFC 1195 and the RFCs of the TLVs below). IS-IS runs directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/routing/isis-*.wpg.yaml`. Source: `crates/wpg-protocols/src/isis.rs`.
+Build IS-IS PDUs (ISO/IEC 10589, RFC 1195 and the RFCs of the TLVs below). IS-IS runs directly over the [OSI encapsulation](osi.md). Samples: `templates/protocols/routing/isis-*.wpg.yaml`.
 
 ## Pick a PDU and stack the layers
 
@@ -23,7 +23,7 @@ dot3 / llc / isis_p2p_hello         # to 09:00:2b:00:00:05 (AllISs) on Ethernet
 ppp / isis_l2_lsp                   # PPP protocol 0x0023
 ```
 
-wpg sets the LLC DSAP / SSAP (`0xfe`) and the PPP protocol (`0x0023`). When a capture is parsed, NLPID `0x83` selects the generic `isis`, and its `pdu_type` then selects the dedicated PDU. An unknown PDU type stays `isis`.
+When a capture is parsed, NLPID `0x83` selects the generic `isis`, and its `pdu_type` then selects the dedicated PDU. An unknown PDU type stays `isis`.
 
 ## Auto fields
 

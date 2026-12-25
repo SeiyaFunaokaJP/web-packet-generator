@@ -2,7 +2,7 @@
 
 Status: draft
 
-Build MACsec (IEEE 802.1AE, structure only), GTPv2-C (3GPP TS 29.274), Diameter (RFC 6733, Credit-Control RFC 4006), SIP (RFC 3261) and RTP / RTCP (RFC 3550) packets. Samples: `templates/protocols/l2/macsec.wpg.yaml`, `templates/protocols/mobile/` and `templates/protocols/voip/`. Source: `crates/wpg-protocols/src/{macsec,gtpv2,diameter,sip,rtp}.rs`.
+Build MACsec (IEEE 802.1AE, structure only), GTPv2-C (3GPP TS 29.274), Diameter (RFC 6733, Credit-Control RFC 4006), SIP (RFC 3261) and RTP / RTCP (RFC 3550) packets. Samples: `templates/protocols/l2/macsec.wpg.yaml`, `templates/protocols/mobile/` and `templates/protocols/voip/`.
 
 ## Stack the layers
 
@@ -34,7 +34,7 @@ UDP and TCP destination ports are not Auto: set 2123, 3868, 5060 and so on yours
 
 ## MACsec: structure only
 
-The `macsec` layer holds the SecTAG and the protected part of the frame. wpg does not encrypt the data or compute the ICV.
+The `macsec` layer holds the SecTAG and the protected part of the frame.
 
 | Field | Contents |
 |---|---|
@@ -49,12 +49,12 @@ The `macsec` layer holds the SecTAG and the protected part of the frame. wpg doe
 When a capture is parsed:
 
 - The last 16 octets of the frame are the ICV. Everything between the SecTAG and the ICV is the secure data.
-- A frame shorter than the Ethernet minimum is padded after the ICV, as on the wire. Parsing such a frame keeps the padding inside the secure data / ICV.
+- A frame shorter than the Ethernet minimum is padded after the ICV. Parsing such a frame keeps the padding inside the secure data / ICV.
 - Integrity-only frames (E = C = 0) are not decoded further: the user data stays in `secure_data`.
 
 ## GTPv2-C: one layer is one message
 
-The `gtpv2` layer holds the header (`version` 2, `p`, `t`, `mp`, `message_type`, `message_length`, `teid`, `sequence_number`, `message_priority`) and the IEs in `ies`.
+The `gtpv2` layer holds the header and the IEs in `ies`.
 
 - `t` is Auto from `teid`: `teid: [0x1001]` sends a TEID, and `teid: []` leaves the TEID out, as in an Echo.
 - `message_length` is Auto and counts the octets after the first four. The IEs end at that length, so a piggybacked message (`p: 1`) is the next `gtpv2` layer.
@@ -100,7 +100,7 @@ Other IEs are kept as `{ type: N, data: "..." }`, where the data starts with the
 
 ## Diameter: header and AVPs
 
-The `diameter` layer holds the header and the AVPs in `avps`. The header fields are `version`, `message_length` (Auto), the `r` / `p` / `e` / `t` flags, `command_code`, `application_id`, `hop_by_hop` and `end_to_end`. The AVPs end at the message length, so a second message in the same TCP segment is the next layer (`raw`).
+The `diameter` layer holds the header and the AVPs in `avps`. The AVPs end at the message length, so a second message in the same TCP segment is the next layer (`raw`).
 
 An AVP is laid out as follows:
 
@@ -143,7 +143,7 @@ The `sip` layer is text. `start_line` and every element of `headers` are lines. 
 
 ## RTP and RTCP
 
-RTP has no well-known port: the session ports come from SDP. Put the `rtp` / `rtcp_*` layer after `udp` explicitly. When a capture is parsed, only the IANA `rtp-avp` / `rtcp-avp` ports 5004 / 5005 select RTP / RTCP. tshark needs `-d udp.port==N,rtp` for other ports as well.
+RTP ports come from SDP. Put the `rtp` / `rtcp_*` layer after `udp` explicitly. When a capture is parsed, only the IANA `rtp-avp` / `rtcp-avp` ports 5004 / 5005 select RTP / RTCP. tshark needs `-d udp.port==N,rtp` for other ports as well.
 
 `rtp` holds the fixed header, `csrc` and `header_extension`. The media payload is the next layer (`payload` / `raw`).
 
@@ -162,9 +162,7 @@ RTCP is one layer per packet, so build a compound packet as a stack of RTCP laye
 | `rtcp_app` | 204 | `subtype` (the count field), `ssrc`, `name` (4 octets), `data` |
 | `rtcp` | any | `count`, `body` (octets); parsing re-decodes it as the typed packet for 200-204 |
 
-## Limits
-
-wpg does not support the following:
+## Not supported
 
 - MACsec encryption / ICV computation, XPN (64-bit packet numbers), decoding of integrity-only user data
 - GTPv1-C, GTPv2-C IEs not listed above as typed (ULI, Indication flags, PCO contents are octets), nested Bearer Contexts

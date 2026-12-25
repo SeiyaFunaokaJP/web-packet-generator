@@ -2,7 +2,7 @@
 
 Status: draft
 
-SRv6 の Segment Routing Header (RFC 8754) 付きパケットと、SR-MPLS (RFC 8660) のラベルスタックを組み立てます。サンプル: `templates/protocols/srv6/`、`templates/protocols/mpls/sr-mpls-entropy`、`templates/scenarios/sr-mpls-prefix-sid-sweep`。ソース: `crates/wpg-protocols/src/ipv6.rs` (`ipv6_srh`) と `encap.rs` (`mpls`)。
+SRv6 の Segment Routing Header (RFC 8754) 付きパケットと、SR-MPLS (RFC 8660) のラベルスタックを組み立てます。サンプル: `templates/protocols/srv6/`、`templates/protocols/mpls/sr-mpls-entropy`、`templates/scenarios/sr-mpls-prefix-sid-sweep`。
 
 ## レイヤの積み方
 

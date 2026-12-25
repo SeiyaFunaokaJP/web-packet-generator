@@ -2,7 +2,7 @@
 
 Status: draft
 
-OSPFv2 の Opaque LSA と BGP マルチプロトコル NLRI を組み立てます。OSPF と BGP の基本は [ルーティングプロトコル](routing.md) を参照してください。サンプル: `templates/protocols/routing/`。ソース: `crates/wpg-protocols/src/ospf_opaque.rs` と `crates/wpg-protocols/src/bgp_mp.rs`。
+OSPFv2 の Opaque LSA と BGP マルチプロトコル NLRI を組み立てます。OSPF と BGP の基本は [ルーティングプロトコル](routing.md) を参照してください。
 
 | 分野 | 対応範囲 |
 |---|---|
@@ -18,7 +18,7 @@ ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_prefix_lsa
 ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_link_lsa
 ```
 
-`ospfv2_opaque_lsa` は LSA ヘッダです。続く本体レイヤで Opaque タイプが決まります。
+`ospfv2_opaque_lsa` は LSA ヘッダです。
 
 - Link State ID は `opaque_type` (8 ビット、本体レイヤから自動) と `opaque_id` (24 ビット) に分かれています。
 - `ls_type` がフラッディング範囲を表します。9 がリンクローカル、10 がエリア (既定)、11 が AS です。
@@ -34,7 +34,7 @@ ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_link_lsa
 
 ### TLV
 
-本体はどれも `tlvs` フィールド 1 つです。TLV と sub-TLV は、16 ビットのタイプと、値だけを数える 16 ビットの長さを持ちます。値は 4 オクテット境界までゼロで詰められ、詰め物は長さに含まれません。長さと詰め物は自動です。
+本体はどれも `tlvs` フィールド 1 つです。TLV と sub-TLV は、16 ビットのタイプと、値だけを数える 16 ビットの長さを持ちます。値は 4 オクテット境界までゼロで詰められます。どちらも自動です。
 
 | 本体 | TLV | sub-TLV |
 |---|---|---|
@@ -43,7 +43,7 @@ ipv4 / ospfv2 / ospfv2_lsu / ospfv2_opaque_lsa / ospfv2_ext_link_lsa
 | `ospfv2_ext_prefix_lsa` (7) | `extended_prefix` (1)、`extended_prefix_range` (2) | `prefix_sid` / `prefix_sid_label` |
 | `ospfv2_ext_link_lsa` (8) | `extended_link` (1) | `adj_sid` / `adj_sid_index`、`lan_adj_sid` / `lan_adj_sid_index` |
 
-SID は 3 オクテットか 4 オクテットです。3 オクテットの形は下位 20 ビットがラベルで、V / L フラグを立てます。4 オクテットの形はインデックスで、V / L フラグは立てません。SID を運ぶ sub-TLV はどれも両方の形を持つので、使いたい形の名前の項目 (`label` フィールドか `index` フィールド) を選びます。解析では値の長さで区別されます。
+SID は 3 オクテット (下位 20 ビットがラベル。V / L フラグを立てる) か 4 オクテット (インデックス。V / L フラグは立てない) です。SID を運ぶ sub-TLV には、形ごとに `label` フィールドか `index` フィールドを持つ項目があります。解析では値の長さで区別されます。
 
 ```yaml
 - protocol: ospfv2_ext_prefix_lsa
@@ -63,7 +63,7 @@ TE の帯域は、オクテット / 秒を表す 32 ビット IEEE 浮動小数�
 
 ## BGP マルチプロトコル NLRI
 
-`MP_REACH_NLRI` (コード 14) と `MP_UNREACH_NLRI` (コード 15) の形は、AFI / SAFI によって変わります。対応するファミリは、それぞれ別のパス属性項目になっています。解析では、値の先頭 3 オクテット (AFI と SAFI) で項目が選ばれます。
+`MP_REACH_NLRI` (コード 14) と `MP_UNREACH_NLRI` (コード 15) の形は、AFI / SAFI によって変わります。対応するファミリは、それぞれ別のパス属性項目です。解析では、値の先頭 3 オクテット (AFI と SAFI) で項目が選ばれます。
 
 | ファミリ | AFI / SAFI | 項目 | ネクストホップ | NLRI の要素 |
 |---|---|---|---|---|
@@ -114,7 +114,7 @@ TE の帯域は、オクテット / 秒を表す 32 ビット IEEE 浮動小数�
 
 - OSPFv3 の Extended LSA (RFC 8362) と OSPFv3 の Segment Routing (RFC 8666) は扱いません。
 - OSPF TE の GMPLS sub-TLV (RFC 4203) と、上に挙げた以外の RI TLV は raw 項目のままです。
-- BGP の ADD-PATH のパス識別子 (RFC 7911)、2 つ以上のラベルのスタック (RFC 8277)、BGP Prefix-SID 属性 (RFC 8669) は扱いません。こうした NLRI は、汎用の `mp_reach_nlri` / `mp_unreach_nlri` 項目にオクテット列で書いてください。こうした NLRI を含むキャプチャを解析した場合、オクテットは同一に再構成されますが、デコードされたフィールドは実際の区切りとずれます。
+- BGP の ADD-PATH のパス識別子 (RFC 7911)、2 つ以上のラベルのスタック (RFC 8277)、BGP Prefix-SID 属性 (RFC 8669) は扱いません。こうした NLRI は、汎用の `mp_reach_nlri` / `mp_unreach_nlri` 項目にオクテット列で書いてください。解析した場合、オクテットは同一に再構成されますが、デコードされたフィールドは実際の区切りとずれます。
 - 1 セグメント内の複数の BGP メッセージと、1 LSU 内の複数の型付き LSA は扱いません。[ルーティングプロトコル](routing.md) を参照してください。
 
 <!-- wpg-docs-gen:begin reference-links -->

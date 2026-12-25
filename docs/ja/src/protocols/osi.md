@@ -2,7 +2,7 @@
 
 Status: draft
 
-CLNP、ES-IS、IS-IS は、同じ OSI ネットワーク層のカプセル化と NSAP アドレス型を使います。サンプル: `templates/protocols/l2/dot3-llc-osi.wpg.yaml`。ソース: `crates/wpg-protocols/src/osi.rs`。
+CLNP、ES-IS、IS-IS は、同じ OSI ネットワーク層のカプセル化と NSAP アドレス型を使います。サンプル: `templates/protocols/l2/dot3-llc-osi.wpg.yaml`。
 
 ## レイヤの積み方
 
@@ -11,13 +11,13 @@ CLNP、ES-IS、IS-IS は、同じ OSI ネットワーク層のカプセル化と
 | `llc` | DSAP / SSAP `0xfe` | PDU 先頭の NLPID オクテットで判別 |
 | `ppp` | protocol `0x0023` (RFC 1377) | 同上 |
 
-`llc` または `ppp` の上に、`osi` か専用 PDU (`clnp`、`esis_ish`、`isis_l1_lan_hello` など) を積みます。LLC の DSAP / SSAP は `0xfe`、PPP の `protocol` は `0x0023` に自動で設定されます。
+`llc` または `ppp` の上に、`osi` か専用 PDU (`clnp`、`esis_ish`、`isis_l1_lan_hello` など) を積みます。選択子は自動で設定されます。
 
-`llc` の下の 802.3 レイヤには、サンプルと同じく `length: auto` を書いてください。書かなくても長さは自動計算されますが、`wpg template lint` が「`length` は手動になる」という警告を出します。
+802.3 レイヤには、サンプルと同じく `length: auto` を書いてください。書かないと `wpg template lint` が `length` について警告します。
 
 ## キャプチャのデコード
 
-OSI の PDU の前には、次のプロトコルを示す番号がありません。PDU の先頭オクテット NLPID (ISO/IEC TR 9577) が PDU の種類を表すので、`llc` と `ppp` はこのオクテットを見て次のレイヤを決めます。
+OSI の PDU の前には、次のプロトコルを示す番号がありません。`llc` と `ppp` は、PDU の先頭オクテット NLPID (ISO/IEC TR 9577) を見て次のレイヤを決めます。
 
 | NLPID | デコード結果 |
 |---|---|
@@ -31,7 +31,7 @@ OSI の PDU の前には、次のプロトコルを示す番号がありませ�
 ## NSAP アドレスの書き方
 
 - `49.0001.1921.6800.1001.00` のように 16 進で書きます。`.` と空白は無視され、`0x` 接頭辞も使えます。
-- `nsap` 型の値はアドレス本体 (1〜20 オクテット) だけです。ワイヤ上でアドレスの前に付く 1 オクテットの長さは、ビルド時に自動で書かれ、解析時に読み取られます。
+- `nsap` 型の値はアドレス本体 (1〜20 オクテット) だけです。ワイヤ上でアドレスの前に付く 1 オクテットの長さは、自動で読み書きされます。
 - Web UI のフィールドエディタは、アドレスを AFI / エリア / System ID (6 オクテット) / NSEL に分けて表示します。8 オクテット未満のアドレスは分けません。
 - `range` ジェネレータは System ID を増やします (例: `49.0001.1921.6800.1001.00-49.0001.1921.6800.1004.00`)。
 
