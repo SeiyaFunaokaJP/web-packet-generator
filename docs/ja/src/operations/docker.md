@@ -31,13 +31,6 @@ docker build -t wpg \
   --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim .
 ```
 
-| ビルド引数 | 既定値 | 意味 |
-|---|---|---|
-| `FEATURES` | 空 | `wpg-cli` に追加する cargo feature。例: `pcap`。 |
-| `TRUNK_VERSION` | `scripts/versions.env` で固定しているバージョン | ダウンロードする Trunk のバージョン。 |
-| `RUST_IMAGE` | `rust:1-bookworm` | ビルドステージのベースイメージ。 |
-| `RUNTIME_IMAGE` | `debian:bookworm-slim` | 実行用イメージのベースイメージ。 |
-
 ## 実行
 
 ホストのインタフェースで送信するには、ホストのネットワーク名前空間と 2 つのケーパビリティが必要です。ほかのケーパビリティはすべて外します。
@@ -63,9 +56,9 @@ Compose は、次の変数を環境変数か `.env` ファイルから読みま�
 
 | 変数 | 既定値 | 設定する内容 |
 |---|---|---|
-| `WPG_PASSWORD` | (必須) | 管理者パスワードまたは argon2 ハッシュ。無いと Compose は起動しません。 |
-| `WPG_BIND` | `0.0.0.0:8080` | `WPG_SERVER__BIND`。ホスト上の待ち受けアドレスです。 |
-| `WPG_ALLOWED_IFACES` | `[]` (すべて) | `WPG_TX__ALLOWED_IFACES`。例: `'["eth1"]'`。 |
+| `WPG_PASSWORD` | (必須) | `WPG_PASSWORD`。無いと Compose は起動しません。 |
+| `WPG_BIND` | `0.0.0.0:8080` | `WPG_SERVER__BIND` |
+| `WPG_ALLOWED_IFACES` | `[]` (すべて) | `WPG_TX__ALLOWED_IFACES` |
 | `WPG_FEATURES` | 空 | ビルド引数 `FEATURES`。 |
 
 ### イメージの設定
@@ -73,20 +66,20 @@ Compose は、次の変数を環境変数か `.env` ファイルから読みま�
 | 設定 | イメージの既定値 | 補足 |
 |---|---|---|
 | `WPG_SERVER__BIND` | `0.0.0.0:8080` | `--network host` ではホストのポートです。ローカルに限るなら `127.0.0.1:8080`。 |
-| `WPG_PASSWORD` | なし | 平文のパスワードまたは argon2id ハッシュ。ループバック以外のアドレスで待ち受けるときは必須で、パスワードが無いとサーバは起動しません。Docker secrets を使う場合は、代わりに `WPG_AUTH__PASSWORD_FILE=/run/secrets/...` を指定します。 |
-| `WPG_DATA_DIR` | `/var/lib/wpg` (ボリューム) | データベース、ユーザテンプレート、TLS 証明書。 |
+| `WPG_PASSWORD` | なし | 平文のパスワードまたは argon2id ハッシュ。ループバック以外のアドレスで待ち受けるときは必須で、パスワードが無いとサーバーは起動しません。Docker secrets を使う場合は、代わりに `WPG_AUTH__PASSWORD_FILE=/run/secrets/...` を指定します。 |
+| `WPG_DATA_DIR` | `/var/lib/wpg` (ボリューム) | データベース、ユーザーテンプレート、TLS 証明書。 |
 | `WPG_TEMPLATES__LIBRARY_PATHS` | `["/usr/share/wpg/templates"]` | 独自のライブラリをマウントしてパスを追加します。 |
 | `WPG_TX__ALLOWED_IFACES` | すべて | ジョブが送信してよいインタフェース。 |
 
 ほかの設定は、`WPG_<SECTION>__<KEY>` 変数で指定するか、`wpg.toml` をマウントして `WPG_CONFIG` を設定します。[設定リファレンス](../reference/config.md) を参照してください。
 
-プロセスはコンテナ内では root で動きますが、持つのは `CAP_NET_RAW` と `CAP_NET_ADMIN` だけです。root 以外のユーザで動かすには、バイナリにファイルケーパビリティが必要です。その場合、コンテナのケーパビリティが 1 つでも足りないとバイナリを実行できないため、イメージでは root で動かしています。
+プロセスはコンテナ内では root で動きますが、持つのは `CAP_NET_RAW` と `CAP_NET_ADMIN` だけです。
 
 ## 制限
 
 - Linux ホストを使ってください。macOS / Windows の Docker Desktop はコンテナを VM の中で動かすので、`--network host` は VM のネットワークになり、フレームは物理 NIC に届きません。
 - コンテナ内の `wpg doctor` は、コンテナから見たケーパビリティとインタフェースを報告します。
-- イメージは `dpdk` feature なしでビルドします。`dpdk` feature を付けると、両方のステージに DPDK のライブラリが必要になるためです。DPDK 用の hugepages と `vfio-pci` は、どちらにしてもホスト側で準備します。
+- イメージは `dpdk` feature なしでビルドします。
 - `--network host` を使わず、既定のブリッジネットワークと `-p 8080:8080` で動かした場合、Web UI は使えますが、ジョブはコンテナ自身の `eth0` でしか送信できません。
 
 ## 確認状況
@@ -95,8 +88,8 @@ Compose は、次の変数を環境変数か `.env` ファイルから読みま�
 
 - `docker build` が最後まで完了 (Trunk による Web UI と `cargo build --release --locked`)。実行用イメージはディスク上で約 170 MB (圧縮時 44 MB)。
 - `docker run --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN -e WPG_PASSWORD=...` でヘルスチェックが `healthy` になり、`/api/health` と Web UI が応答。コンテナ内の `wpg doctor` は `CAP_NET_RAW` / `CAP_NET_ADMIN` 付きで raw ソケットが使えると報告。
-- コンテナ内で `afpacket` バックエンドの `wpg send` により `lo` へ 100 フレームを送出し、同じコンテナの `wpg capture` で受信。
-- `--build-arg FEATURES=pcap` のイメージには `libpcap0.8` が入り、`wpg doctor` が検出し、`wpg send --backend pcap` で `lo` へ 50 フレームを送出。
+- コンテナ内で `afpacket` バックエンドの `wpg send` により `lo` へ 100 フレームを送信し、同じコンテナの `wpg capture` で受信。
+- `--build-arg FEATURES=pcap` のイメージには `libpcap0.8` が入り、`wpg doctor` が検出し、`wpg send --backend pcap` で `lo` へ 50 フレームを送信。
 - `docker compose up -d --no-build` でサービスが `healthy` になり、`WPG_PASSWORD` でのログインが成功 (204)、誤ったパスワードは拒否 (401)。`WPG_PASSWORD` が無いと compose ファイルのメッセージで起動を拒否。
 
-開発用サンドボックスのプロキシは HTTPS しか通さないため、`apt-get` の取得先だけを使い捨ての Dockerfile のコピーで `https://deb.debian.org` に変えました。それ以外はリポジトリの `Dockerfile` をそのまま使っています。Docker Desktop (macOS / Windows) は確認していません。
+Docker Desktop (macOS / Windows) は確認していません。

@@ -7,7 +7,7 @@ An upgrade replaces the `wpg` binary and restarts the server. The configuration,
 ## Before you upgrade
 
 1. Read the release notes on the GitHub Release page.
-2. Back up the configuration and the data directory. The database is SQLite in WAL mode, so stop the server first. To back up without stopping, copy the database with `sqlite3 wpg.sqlite ".backup wpg.backup.sqlite"` instead.
+2. Back up the configuration and the data directory. The database is SQLite in WAL mode, so stop the server first. Without stopping, copy the database with `sqlite3 wpg.sqlite ".backup wpg.backup.sqlite"` instead.
 
    ```sh
    sudo systemctl stop wpg
@@ -22,7 +22,7 @@ An upgrade replaces the `wpg` binary and restarts the server. The configuration,
    ./wpg-new template migrate --check /var/lib/wpg/templates /path/to/your/library
    ```
 
-## Upgrade and roll back by installation method
+## Steps per installation method
 
 | Installed with | Upgrade | Roll back |
 |---|---|---|
@@ -39,7 +39,7 @@ On Linux, run `setcap` again whenever you replace the binary file. The deploy sc
 
 ### Database (`<data_dir>/wpg.sqlite`)
 
-The database holds users, sessions and job history. There is nothing to do by hand: on start, the server applies the missing migrations in order, each in its own transaction. The schema version is stored in the `schema_version` table.
+The database holds users, sessions and job history. There is nothing to do by hand: on start, the server applies the missing migrations in order.
 
 A database written by a **newer** wpg is refused with "database schema version N is newer than this build supports". A downgrade therefore needs the backup taken before the upgrade.
 
@@ -67,9 +67,9 @@ wpg template migrate templates/                # rewrite them, keeping <file>.ba
 wpg template migrate --no-backup a.wpg.yaml    # no .bak copy
 ```
 
-Directories are scanned recursively for `*.wpg.yaml` / `*.wpg.json`. Rewritten files lose their YAML comments and get the canonical key order, so review the diff. Files already at the current version are not touched.
+Directories are scanned recursively for `*.wpg.yaml` / `*.wpg.json`. Rewritten files lose their YAML comments and get the canonical key order, so review the diff.
 
-The current template schema is **1**, the only version so far, so there is nothing to migrate yet. The mechanism exists so that a future format change does not break saved templates.
+The current template schema is **1**, the only version so far, so there is nothing to migrate yet.
 
 ## For developers: changing the template format
 
