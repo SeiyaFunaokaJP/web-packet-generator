@@ -1,53 +1,96 @@
 # FAQ and troubleshooting
 
-When something goes wrong, run `wpg doctor` first. It diagnoses privileges, interfaces, the kernel, hugepages and Npcap / libpcap one line at a time, and prints OS-specific fix commands. `wpg doctor --json` returns the same for scripts, and the exit status is non-zero when a check fails.
+Run `wpg doctor` first. It checks privileges, interfaces, the kernel, hugepages and Npcap / libpcap, and prints the fix for each failed check.
+
+```sh
+wpg doctor            # one line per check
+wpg doctor --json     # the same data for scripts
+```
+
+The exit status is non-zero when a check fails.
 
 ## The `wpg doctor` checks
 
-| Check id | State when unmet | Meaning and fix |
+Each check reports `ok`, `warn`, `fail` or `skip` (not applicable on this OS).
+
+| Check id | When unmet | Meaning and fix |
 |---|---|---|
-| `caps.raw_socket` | fail (Windows: per Npcap admin-only mode) | Raw-socket privilege: `CAP_NET_RAW` / root on Linux, BPF access on macOS, an elevated terminal on Windows only when Npcap is in administrator-only mode. See [Permissions](../getting-started/permissions.md) |
-| `iface.any_up` | warn | A non-loopback interface is up with carrier. Check the cable / link |
-| `kernel.af_xdp` | warn | Kernel 5.10+ for the AF_XDP backend |
-| `kernel.tpacket_v3` | warn | Kernel 3.2+; without it afpacket falls back to `sendmmsg` |
-| `hugepages` | warn | Hugepages configured; needed only for the DPDK backend |
-| `npcap` | fail / warn (Windows only) | Npcap installed and `wpcap.dll` present (`System32\Npcap` or `System32`); skipped on other OSes |
-| `backend.pcap` | fail (Windows, macOS) | This `wpg` was built with the pcap backend (`pcap` feature), the only way to send on Windows and macOS. On Windows a build without the Npcap SDK fails here: unpack the SDK to `C:\Npcap-SDK` and run `scripts\build.ps1` again (see [Install on Windows](../getting-started/install-windows.md)); on macOS run `scripts/build.sh` again. Skipped on Linux |
-| `pcap_lib` | warn | libpcap found (needed for the `pcap` backend); skipped on Windows and when the backend is not built in |
-| `webui.embedded` | warn | The web UI was built before `wpg`; otherwise `wpg serve` shows a placeholder page. Run `scripts/build.sh` (`scripts\build.ps1` on Windows) again |
+| `caps.raw_socket` | fail | The process may open raw sockets. Linux needs `CAP_NET_RAW` or root. macOS needs access to `/dev/bpf*`. Windows needs an Administrator terminal only when Npcap is in administrator-only mode. See [Permissions](../getting-started/permissions.md). |
+| `iface.any_up` | warn | A non-loopback interface is up with carrier. Check the cable or link. |
+| `kernel.af_xdp` | warn | The kernel is 5.10 or later, which the AF_XDP backend needs. |
+| `kernel.tpacket_v3` | warn | The kernel is 3.2 or later. On older kernels `afpacket` falls back to `sendmmsg`. |
+| `hugepages` | warn | Hugepages are configured. Only the DPDK backend needs them. |
+| `npcap` | fail or warn | Windows only. Npcap is installed and `wpcap.dll` is in `System32\Npcap` or `System32`. Install Npcap from <https://npcap.com/#download>. |
+| `backend.pcap` | fail | Windows and macOS only. This `wpg` was built with the `pcap` backend, the only way to send on these systems. On Windows, run `.\scripts\setup.ps1` to get the Npcap SDK, then run `scripts\build.ps1` again. See [Install on Windows](../getting-started/install-windows.md). On macOS, run `scripts/build.sh` again. |
+| `pcap_lib` | warn | libpcap is found. The `pcap` backend needs it. Skipped on Windows and when the backend is not built in. |
+| `webui.embedded` | warn | The web UI is included in this binary. Otherwise `wpg serve` shows a placeholder page. Run `scripts/build.sh` (Windows: `scripts\build.ps1`) again. |
 
-Each result is `ok`, `warn`, `fail` or `skip` (not applicable on this OS).
+## Sending
 
-## Common questions
+### Sending is refused with "permission denied"
 
-### Transmission is refused with "permission denied"
+Sending raw frames needs privileges. Run `wpg doctor` and apply the command on the `caps.raw_socket` line. On Linux the command looks like this:
 
-Raw-socket transmission needs privilege. Run `wpg doctor` and apply the command it prints on the `caps.raw_socket` line (on Linux, something like `sudo setcap cap_net_raw,cap_net_admin+ep $(command -v wpg)`). A file capability is lost when the binary is replaced. See [Permissions](../getting-started/permissions.md).
+```sh
+sudo setcap cap_net_raw,cap_net_admin+eip /path/to/wpg
+```
+
+The capability is lost when the binary is replaced, so apply it again after every build or upgrade. See [Permissions](../getting-started/permissions.md).
 
 ### The rate falls short of the target
 
-- When `average` is below the target and `dropped` is large, the backend cannot keep up. Try raising `--burst`, using `--qdisc-bypass` with `afpacket`, or adding `--workers` (one worker per core). See [Performance tuning](../operations/tuning.md).
-- `--rate 50%` needs a real interface whose link speed is known. On `lo` it reports `Cannot determine the link speed`. Give an absolute rate such as `1Gbps`.
-- `unlimited` on the `null` backend measures how fast frames are built, not a network figure.
+| Symptom | Cause and fix |
+|---|---|
+| `average` is below the target and `dropped` is large | The backend cannot keep up. Raise `--burst`, add `--qdisc-bypass` with `afpacket`, or add `--workers` (one worker per core). See [Performance tuning](../operations/tuning.md). |
+| `--rate 50%` fails with `Cannot determine the link speed` | A percentage needs an interface with a known link speed, which `lo` does not have. Give an absolute rate such as `1Gbps`. |
+| `unlimited` on the `null` backend reports a very high rate | That figure is how fast wpg builds frames. It is not a network rate. |
 
-### I want to check without transmitting
+### Check a template without sending
 
-Dry-run with `--backend null` (build and count only) or `--backend pcapfile -i out.pcapng` (write to a file). `wpg render FILE -o out.pcapng` also writes a pcapng without transmitting.
+| Command | Result |
+|---|---|
+| `wpg render FILE -o out.pcapng` | Writes the frames to a pcapng file |
+| `wpg send FILE --backend pcapfile -i out.pcapng` | Runs the send path, with rate control, into a pcapng file |
+| `wpg send FILE --backend null -i lo` | Builds and counts the frames, and discards them |
 
-### I want to catch template errors before sending
+In the web UI, turn on **Write to a file instead of sending** in the new-job form.
 
-`wpg template lint FILE` reports unknown fields, out-of-range values, malformed generators and length / checksum mismatches. Deliberately broken templates (`templates/malformed/`) stay at the warning level (`diag-*`) and can still be sent.
+## Templates
 
-### Is an imported template identical to the original capture?
+### Find template errors before sending
 
-The `wpg import` → `wpg render` round-trip matches byte for byte (timestamps differ, since wpg assigns its own). Confirm with `diff <(tshark -r a.pcapng -x) <(tshark -r b.pcapng -x)`.
+```sh
+wpg template lint FILE
+```
 
-### I want to verify in Wireshark
+`lint` reports unknown fields, out-of-range values, bad generator syntax and length or checksum mismatches. Deliberately broken templates, such as those in `templates/malformed/`, only produce warnings (`diag-*`) and can still be sent.
 
-The tshark cross-check of the golden pcaps is `WPG_TSHARK=1 cargo test -p wpg-golden-tests -- --ignored`. For your own capture, `tshark -r out.pcapng -V` shows, for instance, that checksums read `[correct]`.
+### Is an imported template identical to the capture?
 
-### User-facing text is still in English
+Yes. `wpg import` followed by `wpg render` reproduces the capture byte for byte. Only the timestamps differ, because wpg writes its own. To confirm:
 
-The language is set by the settings screen in the GUI, by the `LANG` / `LC_MESSAGES` / `LC_ALL` environment variables (POSIX precedence) for the CLI, and by the `Accept-Language` header for the API. Untranslated strings fall back to English. To add keys, see [Adding i18n strings](../dev/add-i18n.md).
+```sh
+diff <(tshark -r a.pcapng -x) <(tshark -r b.pcapng -x)
+```
 
-If your problem is not here, report it in an issue with the output of `wpg doctor --json`. Entries are added as issues come in.
+### Verify frames in Wireshark
+
+Render the template and open the file in Wireshark, or run `tshark -r out.pcapng -V`. Checksums that wpg computed are shown as `[correct]`.
+
+Developers can cross-check the golden pcaps against tshark with `WPG_TSHARK=1 cargo test -p wpg-golden-tests -- --ignored`.
+
+## Language
+
+### The text is in the wrong language
+
+| Where | How the language is chosen |
+|---|---|
+| Web UI | The language menu in the header, or **Settings** |
+| CLI | The `LC_ALL`, `LC_MESSAGES` and `LANG` environment variables, in that order |
+| API | The `Accept-Language` header |
+
+Strings without a translation appear in English. To add translations, see [Adding i18n strings](../dev/add-i18n.md).
+
+## Report a problem
+
+If your problem is not listed, open an issue and attach the output of `wpg doctor --json`.
