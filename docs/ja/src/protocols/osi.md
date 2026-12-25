@@ -2,30 +2,43 @@
 
 Status: draft
 
-CLNP / ES-IS / IS-IS に共通する OSI ネットワーク層のカプセル化と、NSAP アドレス型の補足です (M7)。定義は `crates/wpg-protocols/src/osi.rs`、サンプルは `templates/protocols/l2/dot3-llc-osi.wpg.yaml` にあります。
+CLNP、ES-IS、IS-IS は、同じ OSI ネットワーク層のカプセル化と NSAP アドレス型を使います。サンプル: `templates/protocols/l2/dot3-llc-osi.wpg.yaml`。ソース: `crates/wpg-protocols/src/osi.rs`。
 
-## 到達経路
+## レイヤの積み方
 
 | 下位レイヤ | 選択子 | 上位レイヤ |
 |---|---|---|
 | `llc` | DSAP / SSAP `0xfe` | PDU 先頭の NLPID オクテットで判別 |
 | `ppp` | protocol `0x0023` (RFC 1377) | 同上 |
 
-OSI の PDU の前には「次は何か」を示す番号がなく、PDU 自身の先頭オクテット NLPID (ISO/IEC TR 9577) が種類を表します (`0x81` CLNP、`0x82` ES-IS、`0x83` IS-IS)。そのため `llc` と `ppp` はペイロードの先頭 8 ビットを覗いて (`Binding::peek`) 次のレイヤを決めます。専用の定義はこの peek の表に登録されています: CLNP (`0x81`) と ES-IS (`0x82`) は [CLNP / ES-IS](clnp.md)、IS-IS (`0x83`) は [IS-IS](isis.md) を参照。それ以外の NLPID (ISO 8473 の非活性サブセット `0x00` など) と、定義に対して短すぎる PDU は汎用 PDU `osi` (NLPID + 残りの不透明なバイト列) としてデコードされます。
+`llc` または `ppp` の上に、`osi` か専用 PDU (`clnp`、`esis_ish`、`isis_l1_lan_hello` など) を積みます。LLC の DSAP / SSAP は `0xfe`、PPP の `protocol` は `0x0023` に自動で設定されます。
 
-ビルド時は `llc` の上に `osi` または専用 PDU (`clnp`、`esis_ish`、`isis_l1_lan_hello` など) を積むだけで、DSAP / SSAP は Auto で `0xfe` になります。PPP の `protocol` も同様に Auto で `0x0023` になります。
+`llc` の下の 802.3 レイヤには、サンプルと同じく `length: auto` を書いてください。書かなくても長さは自動計算されますが、`wpg template lint` が「`length` は手動になる」という警告を出します。
 
-## NSAP 型
+## キャプチャのデコード
 
-- `nsap` 型の値はアドレス本体 (1..=20 オクテット) で、ワイヤ上では OSI の慣例どおり 1 オクテットの長さ指示子が前に付きます。長さ指示子は合成時に自動で書かれ、解析時に読まれます。
-- 表記は `49.0001.1921.6800.1001.00` のような 16 進 (`.` と空白は無視、`0x` 接頭辞可)。
-- GUI のフィールドエディタは入力中の NSAP を AFI / エリア / System ID (6 オクテット) / NSEL に分解して表示します (8 オクテット未満のアドレスは分解しません)。
-- ジェネレータ `range` は System ID 部分を増分します (例 `49.0001.1921.6800.1001.00-49.0001.1921.6800.1004.00`)。
+OSI の PDU の前には、次のプロトコルを示す番号がありません。PDU の先頭オクテット NLPID (ISO/IEC TR 9577) が PDU の種類を表すので、`llc` と `ppp` はこのオクテットを見て次のレイヤを決めます。
+
+| NLPID | デコード結果 |
+|---|---|
+| `0x81` | CLNP ([CLNP / ES-IS](clnp.md) を参照) |
+| `0x82` | ES-IS ([CLNP / ES-IS](clnp.md) を参照) |
+| `0x83` | IS-IS ([IS-IS](isis.md) を参照) |
+| その他の値 (ISO 8473 の非活性サブセット `0x00` など) | 汎用 PDU の `osi` (NLPID と、残りの不透明なオクテット列) |
+
+専用の定義に対して短すぎる PDU も `osi` としてデコードされます。
+
+## NSAP アドレスの書き方
+
+- `49.0001.1921.6800.1001.00` のように 16 進で書きます。`.` と空白は無視され、`0x` 接頭辞も使えます。
+- `nsap` 型の値はアドレス本体 (1〜20 オクテット) だけです。ワイヤ上でアドレスの前に付く 1 オクテットの長さは、ビルド時に自動で書かれ、解析時に読み取られます。
+- Web UI のフィールドエディタは、アドレスを AFI / エリア / System ID (6 オクテット) / NSEL に分けて表示します。8 オクテット未満のアドレスは分けません。
+- `range` ジェネレータは System ID を増やします (例: `49.0001.1921.6800.1001.00-49.0001.1921.6800.1004.00`)。
 
 ## 制約
 
-- `osi` の NLPID は Auto ではありません。
-- NLPID `0x81` / `0x82` / `0x83` の PDU は (十分な長さがあれば) 常に CLNP / ES-IS / IS-IS としてデコードされるため、これらを載せた汎用 `osi` レイヤは専用のプロトコルとして読み戻されます。
+- `osi` の NLPID は自動ではありません。値を指定してください。
+- NLPID が `0x81` / `0x82` / `0x83` の汎用 `osi` レイヤは、十分な長さがあれば CLNP / ES-IS / IS-IS として読み戻されます。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

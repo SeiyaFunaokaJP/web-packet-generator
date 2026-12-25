@@ -2,9 +2,9 @@
 
 Status: draft
 
-PTP (IEEE 1588-2008)、SyncE ESMC (ITU-T G.8264)、Ethernet CFM / OAM (IEEE 802.1Q 21 章 = 802.1ag、ITU-T Y.1731) と ERPS の R-APS メッセージ (ITU-T G.8032)、EFM OAM (IEEE 802.3 57 章 = 802.3ah) の補足 (M7)。定義は `crates/wpg-protocols/src/{ptp,esmc,cfm,efm_oam}.rs`、サンプルは `templates/protocols/timing/` と `templates/protocols/oam/` にあります。
+PTP (IEEE 1588-2008)、SyncE の ESMC (ITU-T G.8264)、Ethernet CFM / OAM (IEEE 802.1Q 21 章 = 802.1ag、ITU-T Y.1731)、ERPS の R-APS (ITU-T G.8032)、EFM OAM (IEEE 802.3 57 章 = 802.3ah) のフレームを組み立てます。サンプル: `templates/protocols/timing/` と `templates/protocols/oam/`。ソース: `crates/wpg-protocols/src/{ptp,esmc,cfm,efm_oam}.rs`。
 
-## スタックとサンプル
+## レイヤの積み方
 
 ```text
 ethernet2 / ptp_*                         # EtherType 0x88f7 (IEEE 1588 附属書 F)
@@ -14,7 +14,9 @@ ethernet2 [/ dot1q] / cfm_*               # EtherType 0x8902。802.1Q / 802.1ad 
 ethernet2 / efm_oam_*                     # Slow Protocols 0x8809、サブタイプ 0x03
 ```
 
-Slow Protocols の EtherType `0x8809` は先頭オクテット (サブタイプ) で振り分けます: 1 LACP、2 Marker、3 OAM、0x0a ESMC (`l2control::slow_protocols_peek`。その他のサブタイプは `raw`)。Marker PDU は `lacp` ではなく `marker` としてデコードされるようになりました。UDP の宛先ポートは自動ではありません。Sync / Delay_Req / Pdelay_Req / Pdelay_Resp は 319、その他は 320 を指定します。
+- UDP 上の PTP では、宛先ポートは自動では設定されません。Sync / Delay_Req / Pdelay_Req / Pdelay_Resp には 319、その他のメッセージには 320 を指定します。
+- Slow Protocols の EtherType `0x8809` は、先頭オクテットのサブタイプで振り分けられます。1 が LACP、2 が Marker、3 が OAM、0x0a が ESMC です。その他のサブタイプは `raw` としてデコードされます。
+- Marker PDU は `lacp` ではなく `marker` としてデコードされます。
 
 | サンプル | 内容 |
 |---|---|
@@ -42,9 +44,12 @@ Slow Protocols の EtherType `0x8809` は先頭オクテット (サブタイプ)
 | `efm-oam-loopback` | Loopback Control (リモートループバックの有効化) |
 | `efm-oam-organization-specific` | Organization Specific OAMPDU |
 
-## 汎用レイヤと専用メッセージ
+## 汎用レイヤと専用メッセージの使い分け
 
-PTP、CFM、802.3ah OAM は IS-IS と同じ方式です: メッセージタイプ (PTP)、OpCode (CFM)、コード (OAM) ごとに 1 プロトコルと、汎用レイヤ (`ptp`、`cfm`、`efm_oam`: 共通ヘッダと残りを `data` オクテット列で) があります。パーサーはまず汎用レイヤとしてデコードし、`message_type` / `opcode` / `code` から専用レイヤに読み直します。専用定義のない値 (CFM の Linear APS、MCC、EXM / VSM など) は汎用のままです。合成時は専用プロトコルを置くだけで EtherType / サブタイプが決まります。
+PTP、CFM、802.3ah OAM には、メッセージタイプ (PTP)、OpCode (CFM)、コード (OAM) ごとの専用プロトコルと、汎用レイヤ (`ptp`、`cfm`、`efm_oam`) があります。汎用レイヤは共通ヘッダを持ち、残りを `data` のオクテット列で持ちます。
+
+- ビルド時: 専用プロトコルを置けば、EtherType やサブタイプは自動で決まります。
+- 解析時: まず汎用レイヤとしてデコードし、`message_type` / `opcode` / `code` に応じて専用レイヤとして読み直します。CFM の Linear APS、MCC、EXM / VSM など、専用の定義がない値は汎用レイヤのままです。
 
 | プロトコル | `message_type` | 本体 |
 |---|---|---|
@@ -60,9 +65,16 @@ PTP、CFM、802.3ah OAM は IS-IS と同じ方式です: メッセージタイ�
 
 ## PTP
 
-34 オクテットの共通ヘッダは `major_sdo_id` (transportSpecific)、`message_type`、`minor_version`、`version`、`message_length` (自動)、`domain_number`、`minor_sdo_id`、`flags` (16 ビット: `two_step` はビット 9、`unicast` はビット 10、`ptp_timescale` はビット 3 など)、`correction_field` (符号付き、ナノ秒 × 2^16)、`message_type_specific`、送信元ポート ID (`clock_identity`、`port_number`)、`sequence_id`、`control_field`、`log_message_interval` (符号付き) です。`control_field` と `log_message_interval` の既定値はメッセージに合わせてあります (該当しない場合は 0x7f)。
+34 オクテットの共通ヘッダは全メッセージで共通です。フィールドの一覧は自動生成リファレンスにあります。注意点は次のとおりです。
 
-各メッセージの最後は `tlvs` (16 ビット型、値の 16 ビット長、自動) です。TLV は `message_length` で終わるため、短い Ethernet フレームのゼロ詰めを TLV と誤読しません。
+- `major_sdo_id` は transportSpecific フィールドです。
+- `message_length` は自動です。
+- `flags` は 16 ビットです。`two_step` がビット 9、`unicast` がビット 10、`ptp_timescale` がビット 3 です。
+- `correction_field` は符号付きで、単位はナノ秒 × 2^16 です。`log_message_interval` も符号付きです。
+- 送信元ポート ID は `clock_identity` と `port_number` です。
+- `control_field` と `log_message_interval` の既定値はメッセージに合わせてあります。該当しないメッセージでは 0x7f です。
+
+どのメッセージも `tlvs` で終わります。TLV は 16 ビットの型と、値を数える 16 ビットの長さ (自動) を持ちます。TLV は `message_length` で終わるので、短い Ethernet フレームのゼロ詰めが TLV として読まれることはありません。
 
 ```yaml
 - protocol: ptp_signaling
@@ -85,11 +97,22 @@ PTP、CFM、802.3ah OAM は IS-IS と同じ方式です: メッセージタイ�
 
 ## ESMC
 
-`esmc` は OSSP ヘッダ (`subtype` 0x0a、`itu_oui` 00-19-a7、`itu_subtype` 1)、`version` (1)、`event_flag` と TLV (8 ビット型、3 オクテットのヘッダを含む 16 ビット長、自動) です: `ql` (`ssm_code`: `prc`、`ssu_a`、`ssu_b`、`sec`、`dnu` とオプション 2 のコード)、`extended_ql` (`enhanced_ssm_code`、`synce_clock_identity`、`flags` (EEC / eEEC 混在、部分チェーン)、`cascaded_eeecs`、`cascaded_eecs`)。TLV の後の詰め物は 1 つの raw 項目としてデコードされます。
+`esmc` は、OSSP ヘッダ (`subtype` 0x0a、`itu_oui` 00-19-a7、`itu_subtype` 1)、`version` (1)、`event_flag`、TLV を持ちます。TLV は 8 ビットの型と、3 オクテットのヘッダを含む 16 ビットの長さ (自動) を持ちます。
+
+| TLV | フィールド |
+|---|---|
+| `ql` | `ssm_code`: `prc`、`ssu_a`、`ssu_b`、`sec`、`dnu` とオプション 2 のコード |
+| `extended_ql` | `enhanced_ssm_code`、`synce_clock_identity`、`flags` (EEC / eEEC 混在、部分チェーン)、`cascaded_eeecs`、`cascaded_eecs` |
+
+TLV の後の詰め物は、1 つの raw 項目としてデコードされます。
 
 ## CFM / Y.1731 / R-APS
 
-共通ヘッダは `md_level`、`version`、`opcode`、フラグ、`first_tlv_offset` です。フラグは OpCode ごとに分けてあります (CCM: `rdi`、`period`、LTM / LTR: `use_fdb_only`、`fwd_yes`、`terminal_mep`、AIS / LCK / CSF: `period`、CSF の `type`、その他: `flags`)。`first_tlv_offset` は OpCode ごとに一定です (変えると警告)。TLV は End TLV (`end`、タイプ 0) で終わり、その後の Ethernet の詰め物は End TLV の繰り返しではなく詰め物として扱います (wpg-core の `Length::UntilTlv`)。
+共通ヘッダは `md_level`、`version`、`opcode`、フラグ、`first_tlv_offset` です。
+
+- フラグは OpCode ごとに分かれています。CCM は `rdi` と `period`、LTM / LTR は `use_fdb_only`、`fwd_yes`、`terminal_mep`、AIS / LCK / CSF は `period` (CSF は `type` も)、その他は `flags` です。
+- `first_tlv_offset` は OpCode ごとに一定です。変更すると警告が出ます。
+- TLV は End TLV (`end`、タイプ 0) で終わります。End TLV の後の Ethernet の詰め物は、End TLV の繰り返しではなく詰め物として扱われます。
 
 | OpCode | プロトコル | フィールド |
 |---|---|---|
@@ -107,13 +130,26 @@ PTP、CFM、802.3ah OAM は IS-IS と同じ方式です: メッセージタイ�
 | 53 | `cfm_1sl` | `source_mep_id`、`test_id`、`tx_fcf` |
 | 54 / 55 | `cfm_slr` / `cfm_slm` | `source_mep_id`、`responder_mep_id`、`test_id`、`tx_fcf`、`tx_fcb` |
 
-TLV (8 ビット型、値の 16 ビット長、自動): `end` (0)、`sender_id` (1: `chassis_id_length` は自動、`chassis_id_subtype`、`chassis_id`、`management_address` オクテット列)、`port_status` (2)、`data_tlv` (3: `value`)、`interface_status` (4)、`reply_ingress` / `reply_egress` (5 / 6: 動作、MAC、ポート ID のオクテット列)、`ltm_egress_identifier` (7)、`ltr_egress_identifier` (8)、`organization_specific` (31)、`test` (32: `pattern_type`、`test_pattern`)。
+TLV は 8 ビットの型と、値を数える 16 ビットの長さ (自動) を持ちます。
 
-R-APS (`cfm_raps`、OpCode 40) の既定はバージョン 1 (G.8032v2)、`first_tlv_offset` 32、R-APS(NR, RB) です。宛先は `01:19:a7:00:00:<リング ID>`、通常は R-APS 用 VLAN 上の MEL 7 で送ります。
+| 型 | TLV (`name`) | 値 |
+|---|---|---|
+| 0 | `end` | |
+| 1 | `sender_id` | `chassis_id_length` (自動)、`chassis_id_subtype`、`chassis_id`、`management_address` (オクテット列) |
+| 2 | `port_status` | |
+| 3 | `data_tlv` | `value` |
+| 4 | `interface_status` | |
+| 5 / 6 | `reply_ingress` / `reply_egress` | 動作、MAC、ポート ID (オクテット列) |
+| 7 | `ltm_egress_identifier` | |
+| 8 | `ltr_egress_identifier` | |
+| 31 | `organization_specific` | |
+| 32 | `test` | `pattern_type`、`test_pattern` |
+
+R-APS (`cfm_raps`、OpCode 40) の既定は、バージョン 1 (G.8032v2)、`first_tlv_offset` 32、R-APS(NR, RB) です。R-APS は `01:19:a7:00:00:<リング ID>` 宛てに、通常は R-APS 用 VLAN 上の MEL 7 で送ります。
 
 ## 802.3ah OAM
 
-OAMPDU は `subtype` (3)、`flags` (リンク障害、Dying Gasp、重大イベント、ローカル / リモートの評価中・安定。既定 0x0050)、`code` で始まります。
+OAMPDU は `subtype` (3)、`flags`、`code` で始まります。フラグは、リンク障害、Dying Gasp、重大イベント、ローカル / リモートの評価中・安定です。既定値は 0x0050 です。
 
 | コード | プロトコル | フィールド |
 |---|---|---|
@@ -124,13 +160,13 @@ OAMPDU は `subtype` (3)、`flags` (リンク障害、Dying Gasp、重大イベ�
 | 0x04 | `efm_oam_loopback_control` | `remote_loopback_command` (1 有効化、2 無効化) |
 | 0xfe | `efm_oam_organization_specific` | `oui`、`data` |
 
-Information / Event TLV の長さは 2 オクテットのヘッダを含み (自動)、リストは `end` で終わります。
+Information TLV と Event TLV の長さは 2 オクテットのヘッダを含み、自動です。TLV のリストは `end` で終わります。
 
-## 対象外
+## 制約
 
-- PTP: 認証 / セキュリティ TLV (IEEE 1588-2019 附属書 P)、管理 ID ごとの Management TLV データの型付け、その他のトランスポート (附属書 C、E〜G のうち IPv6 / Ethernet 以外)、状態機械と送信時のタイムスタンプ付与。
-- CFM: MAID / MEG ID は送信される 48 オクテットのまま (名前形式ごとに分解しない)、Test TLV の CRC-32 は計算しない。Linear APS、MCC、EXM / EXR、VSM / VSR は専用定義なし (汎用 `cfm`)。
-- 802.3ah OAM: 変数記述子 / コンテナはオクテット列。OAM ディスカバリの状態機械。
+- PTP: 認証 / セキュリティ TLV (IEEE 1588-2019 附属書 P)、管理 ID ごとの Management TLV データの型付け、その他のトランスポート (附属書 C、E〜G のうち IPv6 / Ethernet 以外)、状態機械、送信時のタイムスタンプ付与には対応していません。
+- CFM: MAID / MEG ID は送信される 48 オクテットのままで、名前形式ごとには分解しません。Test TLV の CRC-32 は計算しません。Linear APS、MCC、EXM / EXR、VSM / VSR には専用の定義がなく、汎用の `cfm` を使います。
+- 802.3ah OAM: 変数記述子と変数コンテナはオクテット列です。OAM ディスカバリの状態機械はありません。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

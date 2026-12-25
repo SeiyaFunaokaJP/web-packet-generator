@@ -2,9 +2,9 @@
 
 Status: draft
 
-Notes on LDP (RFC 5036), RSVP-TE (RFC 2205 / RFC 3209) and BFD (RFC 5880 / 5881 / 5883, Micro-BFD RFC 7130) (M7). The definitions live in `crates/wpg-protocols/src/{ldp,rsvp,bfd}.rs`, the samples in `templates/protocols/mpls/` and `templates/protocols/oam/`.
+Build LDP (RFC 5036), RSVP-TE (RFC 2205 / RFC 3209) and BFD (RFC 5880 / 5881 / 5883, Micro-BFD RFC 7130) packets. Samples: `templates/protocols/mpls/` and `templates/protocols/oam/`. Source: `crates/wpg-protocols/src/{ldp,rsvp,bfd}.rs`.
 
-## Stacks and samples
+## Stack the layers
 
 ```text
 ethernet2 / ipv4 / udp / ldp       # UDP 646: Hello (basic discovery to 224.0.0.2, extended to a unicast address)
@@ -14,7 +14,9 @@ ethernet2 / ipv6 / rsvp            # IPv6 next header 46 (Auto)
 ethernet2 / ipv4 / udp / bfd       # UDP 3784 (single hop), 4784 (multihop), 6784 (Micro-BFD)
 ```
 
-LDP over IPv6 (RFC 7552) is `ipv6 / udp|tcp / ldp`. UDP / TCP destination ports are not Auto: set 646, 3784, ... (decoding also recognises the source port). The BFD echo port 3785 is not decoded: its contents only mean something to the sender.
+- LDP over IPv6 (RFC 7552) is `ipv6 / udp|tcp / ldp`.
+- UDP and TCP destination ports are not Auto: set 646, 3784 and so on yourself. When a capture is parsed, the source port is recognised too.
+- The BFD echo port 3785 is not decoded, because echo packets only mean something to the sender.
 
 | Sample | Contents |
 |---|---|
@@ -35,9 +37,9 @@ LDP over IPv6 (RFC 7552) is `ipv6 / udp|tcp / ldp`. UDP / TCP destination ports 
 
 ## LDP: one layer is one PDU
 
-The `ldp` layer is the PDU header (`version`, `pdu_length`, `lsr_id`, `label_space`) and every message of the PDU (`messages`). Messages end at the PDU length, so a further PDU in the same TCP segment becomes the next layer (`raw`).
+The `ldp` layer holds the PDU header (`version`, `pdu_length`, `lsr_id`, `label_space`) and every message of the PDU in `messages`. The messages end at the PDU length, so a second PDU in the same TCP segment becomes the next layer (`raw`).
 
-Messages and TLVs are items of the same shape: a 16-bit type (the U bit, and for TLVs the F bit, are its top bits), a 16-bit length of the value only, and the value. Every message starts with `message_id`, followed by `tlvs`.
+Messages and TLVs are items of the same shape: a 16-bit type, a 16-bit length of the value only, and the value. The top bits of the type are the U bit and, for TLVs, the F bit. Every message starts with `message_id`, followed by `tlvs`.
 
 ```yaml
 - protocol: ldp
@@ -69,11 +71,11 @@ Messages and TLVs are items of the same shape: a 16-bit type (the U bit, and for
 | 0x0403 | `label_release` | 0x0500 | `common_session_parameters` (`protocol_version`, `keepalive_time`, `a`, `d`, `pv_lim`, `max_pdu_length`, `receiver_lsr_id`, `receiver_label_space`) |
 | 0x0404 | `label_abort_request` | 0x0600 | `label_request_message_id` |
 
-The FEC TLV is decoded as `fec_wildcard` or `fec` from the first value octet (the element type), the Address List as IPv4 or IPv6 from the first two (the address family). Other types (ATM / Frame Relay labels and session parameters, vendor TLVs, ...) are kept as `{ type: N, data: "..." }`.
+The first value octet of a FEC TLV, the element type, selects `fec_wildcard` or `fec`. The first two octets of an Address List, the address family, select IPv4 or IPv6. Other types, such as ATM / Frame Relay labels and session parameters or vendor TLVs, are kept as `{ type: N, data: "..." }`.
 
 ## RSVP-TE: objects are "length, then type"
 
-The `rsvp` layer is the common header (`version`, `flags`, `msg_type`, `checksum`, `send_ttl`, `length`) and every object of the message (`objects`). An object is a 16-bit length (counting the 4-octet header) followed by the Class-Num and C-Type, read together as one 16-bit type (`class_num << 8 | c_type`; wpg-core `TlvDef::len_first`). Item names combine the class and the C-Type.
+The `rsvp` layer holds the common header (`version`, `flags`, `msg_type`, `checksum`, `send_ttl`, `length`) and every object of the message in `objects`. An object starts with a 16-bit length that counts the 4-octet header. The Class-Num and C-Type follow and are read together as one 16-bit type, `class_num << 8 | c_type`. Item names combine the class and the C-Type.
 
 | Type | Name (`name`) | Type | Name (`name`) |
 |---|---|---|---|
@@ -88,15 +90,21 @@ The `rsvp` layer is the common header (`version`, `flags`, `msg_type`, `checksum
 | 0x0a01 | `filter_spec_ipv4` | 0x1701 / 0x1801 / 0x1802 | `message_id` / `message_id_ack` / `message_id_nack` (RFC 2961) |
 | 0x0a07 / 0x0a08 | `filter_spec_lsp_tunnel_ipv4` / `_ipv6` | 0xcf07 / 0xcf01 | `session_attribute` / `session_attribute_ra` (with resource affinities) |
 
-EXPLICIT_ROUTE subobjects are `ipv4_prefix`, `ipv6_prefix`, `unnumbered_interface` and `as_number`; the names ending in `_loose` have the L bit (loose hop). RECORD_ROUTE subobjects are `ipv4_address`, `ipv6_address`, `label` and `unnumbered_interface` (each with `flags`). ADSPEC, POLICY_DATA, INTEGRITY and other objects keep their value octets.
-
-The token bucket of SENDER_TSPEC / FLOWSPEC (`token_bucket_rate`, `token_bucket_size`, `peak_data_rate`) is given as IEEE 754 single-precision bit patterns in 32-bit integers (1,000,000 octets/s = `0x49742400`, infinity = `0x7f800000`). The default is 125,000 octets/s (1 Mbit/s).
-
-Path, PathTear and ResvConf are normally sent with the IP Router Alert option (`ipv4` `options: [router_alert: 0]`).
+- EXPLICIT_ROUTE subobjects: `ipv4_prefix`, `ipv6_prefix`, `unnumbered_interface` and `as_number`. The names ending in `_loose` set the L bit for a loose hop.
+- RECORD_ROUTE subobjects: `ipv4_address`, `ipv6_address`, `label` and `unnumbered_interface`, each with `flags`.
+- ADSPEC, POLICY_DATA, INTEGRITY and other objects keep their value as octets.
+- Token bucket of SENDER_TSPEC / FLOWSPEC (`token_bucket_rate`, `token_bucket_size`, `peak_data_rate`): write each value as the IEEE 754 single-precision bit pattern in a 32-bit integer. 1,000,000 octets/s is `0x49742400` and infinity is `0x7f800000`. The default is 125,000 octets/s (1 Mbit/s).
+- Path, PathTear and ResvConf are normally sent with the IP Router Alert option: `options: [router_alert: 0]` on `ipv4`.
 
 ## BFD
 
-The `bfd` layer is the mandatory section and the optional authentication section (`authentication`). The flags are the 1-bit fields `p`, `f`, `c`, `a`, `d` and `m`. Authentication types are simple password (`simple_password`: `key_id`, `password`), `keyed_md5` / `meticulous_keyed_md5` (`key_id`, `sequence_number`, a 16-octet `digest`) and `keyed_sha1` / `meticulous_keyed_sha1` (a 20-octet `hash`).
+The `bfd` layer holds the mandatory section and the optional authentication section (`authentication`). The flags are the 1-bit fields `p`, `f`, `c`, `a`, `d` and `m`.
+
+| Authentication type | Fields |
+|---|---|
+| `simple_password` | `key_id`, `password` |
+| `keyed_md5` / `meticulous_keyed_md5` | `key_id`, `sequence_number`, `digest` (16 octets) |
+| `keyed_sha1` / `meticulous_keyed_sha1` | `key_id`, `sequence_number`, `hash` (20 octets) |
 
 ```yaml
 - protocol: bfd
@@ -122,13 +130,13 @@ The `bfd` layer is the mandatory section and the optional authentication section
 | `bfd.length` | Control packet length including the authentication section |
 | `bfd.a` | 1 when there is an authentication section |
 
-## Limitations
+## Limits
 
-- No state: no LDP session setup, RSVP refresh, or BFD state machine and timers. Values are sent as given; use generators to vary them.
-- BFD MD5 digests / SHA1 hashes and the RSVP INTEGRITY object are Manual (nothing is computed from a key).
-- One LDP layer is one PDU; further PDUs in the same segment decode as `raw`.
-- RSVP does not type the GMPLS objects (RFC 3473), ADSPEC or POLICY_DATA; RSVP over UDP (RFC 2205 appendix C) is out of scope.
-- Only the first IntServ parameter (the token bucket) is typed; later ones (the guaranteed service rate / slack term, ...) are `parameters` octets.
+- No protocol state: wpg does not set up LDP sessions, refresh RSVP state or run the BFD state machine and timers. Values are sent as written. Use generators to vary them.
+- BFD MD5 digests, SHA1 hashes and the RSVP INTEGRITY object are Manual. Nothing is computed from a key.
+- One `ldp` layer is one PDU. Further PDUs in the same segment decode as `raw`.
+- RSVP does not type the GMPLS objects (RFC 3473), ADSPEC or POLICY_DATA. RSVP over UDP (RFC 2205 appendix C) is out of scope.
+- Only the first IntServ parameter, the token bucket, is typed. Later parameters, such as the guaranteed service rate and slack term, are `parameters` octets.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

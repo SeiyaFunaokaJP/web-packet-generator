@@ -2,9 +2,9 @@
 
 Status: draft
 
-Notes on MACsec (IEEE 802.1AE, structure only), GTPv2-C (3GPP TS 29.274), Diameter (RFC 6733, Credit-Control RFC 4006), SIP (RFC 3261) and RTP / RTCP (RFC 3550) (M7). The definitions live in `crates/wpg-protocols/src/{macsec,gtpv2,diameter,sip,rtp}.rs`, the samples in `templates/protocols/l2/macsec.wpg.yaml`, `templates/protocols/mobile/` and `templates/protocols/voip/`.
+Build MACsec (IEEE 802.1AE, structure only), GTPv2-C (3GPP TS 29.274), Diameter (RFC 6733, Credit-Control RFC 4006), SIP (RFC 3261) and RTP / RTCP (RFC 3550) packets. Samples: `templates/protocols/l2/macsec.wpg.yaml`, `templates/protocols/mobile/` and `templates/protocols/voip/`. Source: `crates/wpg-protocols/src/{macsec,gtpv2,diameter,sip,rtp}.rs`.
 
-## Stacks and samples
+## Stack the layers
 
 ```text
 ethernet2 / macsec                          # EtherType 0x88e5 (Auto); also after dot1q
@@ -15,7 +15,7 @@ ethernet2 / ipv4 / udp / rtp / payload      # any port (explicit layer); UDP 500
 ethernet2 / ipv4 / udp / rtcp_sr / rtcp_sdes ...  # compound RTCP; UDP 5005 is decoded
 ```
 
-UDP / TCP destination ports are not Auto: set 2123, 3868, 5060, ... (decoding also recognises the source port).
+UDP and TCP destination ports are not Auto: set 2123, 3868, 5060 and so on yourself. When a capture is parsed, the source port is recognised too.
 
 | Sample | Contents |
 |---|---|
@@ -34,7 +34,7 @@ UDP / TCP destination ports are not Auto: set 2123, 3868, 5060, ... (decoding al
 
 ## MACsec: structure only
 
-The `macsec` layer is the SecTAG and the protected part of the frame:
+The `macsec` layer holds the SecTAG and the protected part of the frame. wpg does not encrypt the data or compute the ICV.
 
 | Field | Contents |
 |---|---|
@@ -46,15 +46,19 @@ The `macsec` layer is the SecTAG and the protected part of the frame:
 | `secure_data` | Opaque octets: what you write is sent, nothing is encrypted |
 | `icv` | 16 opaque octets: not computed |
 
-When parsing, the last 16 octets of the frame are the ICV and everything between the SecTAG and the ICV is the secure data. A frame shorter than the Ethernet minimum is padded after the ICV (as on the wire); parsing it back keeps the padding inside the secure data / ICV. Integrity-only frames (E = C = 0) are not decoded further: the user data stays in `secure_data`.
+When a capture is parsed:
+
+- The last 16 octets of the frame are the ICV. Everything between the SecTAG and the ICV is the secure data.
+- A frame shorter than the Ethernet minimum is padded after the ICV, as on the wire. Parsing such a frame keeps the padding inside the secure data / ICV.
+- Integrity-only frames (E = C = 0) are not decoded further: the user data stays in `secure_data`.
 
 ## GTPv2-C: one layer is one message
 
-The `gtpv2` layer is the header (`version` 2, `p`, `t`, `mp`, `message_type`, `message_length`, `teid`, `sequence_number`, `message_priority`) and the IEs (`ies`).
+The `gtpv2` layer holds the header (`version` 2, `p`, `t`, `mp`, `message_type`, `message_length`, `teid`, `sequence_number`, `message_priority`) and the IEs in `ies`.
 
-- `t` is Auto from `teid`: `teid: [0x1001]` sends a TEID, `teid: []` (Echo) leaves it out.
-- `message_length` is Auto (the octets after the first four). The IEs end at that length, so a piggybacked message (`p: 1`) is the next `gtpv2` layer.
-- An IE is an 8-bit type, a 16-bit length of the IE data, and a spare / instance octet that the length does not count (wpg-core `TlvDef::uncounted_octets`). Every typed IE has the `spare` and `instance` fields first.
+- `t` is Auto from `teid`: `teid: [0x1001]` sends a TEID, and `teid: []` leaves the TEID out, as in an Echo.
+- `message_length` is Auto and counts the octets after the first four. The IEs end at that length, so a piggybacked message (`p: 1`) is the next `gtpv2` layer.
+- An IE has an 8-bit type, a 16-bit length of the IE data, and a spare / instance octet that the length does not count. Every typed IE starts with the `spare` and `instance` fields.
 
 ```yaml
 - protocol: gtpv2
@@ -92,13 +96,20 @@ The `gtpv2` layer is the header (`version` 2, `p`, `t`, `mp`, `message_type`, `m
 | 114 / 127 / 128 | `ue_time_zone`, `apn_restriction`, `selection_mode` |
 | 255 | `private_extension` (`enterprise_id`, `value`) |
 
-Other IEs are kept as `{ type: N, data: "..." }` (the data starts with the instance octet). GTPv1-C (version 1, also on UDP 2123) is not modelled: such a message decodes as `gtpv2` with a version warning.
+Other IEs are kept as `{ type: N, data: "..." }`, where the data starts with the instance octet. GTPv1-C (version 1, also on UDP 2123) is not modelled: a GTPv1-C message decodes as `gtpv2` with a version warning.
 
 ## Diameter: header and AVPs
 
-The `diameter` layer is the header (`version`, `message_length` (Auto), the `r` / `p` / `e` / `t` flags, `command_code`, `application_id`, `hop_by_hop`, `end_to_end`) and the AVPs (`avps`). The AVPs end at the message length, so a second message in the same TCP segment is the next layer (`raw`).
+The `diameter` layer holds the header and the AVPs in `avps`. The header fields are `version`, `message_length` (Auto), the `r` / `p` / `e` / `t` flags, `command_code`, `application_id`, `hop_by_hop` and `end_to_end`. The AVPs end at the message length, so a second message in the same TCP segment is the next layer (`raw`).
 
-An AVP is a 32-bit code, the flags octet (between the code and the length: wpg-core `TlvDef::head_octets`), a 24-bit length counting the header and data but not the padding (Auto), the Vendor-ID when the V flag is set, and the data padded to 4 octets (Auto). Every typed AVP has the fields `v` (Auto from `vendor_id`), `m`, `p`, `reserved`, `vendor_id` (`[]` or `[10415]`), then its data:
+An AVP is laid out as follows:
+
+- a 32-bit code, then the flags octet
+- a 24-bit length that counts the header and data but not the padding (Auto)
+- the Vendor-ID, when the V flag is set
+- the data, padded to 4 octets (Auto)
+
+Every typed AVP has the fields `v` (Auto from `vendor_id`), `m`, `p`, `reserved` and `vendor_id` (`[]` or `[10415]`), followed by its data:
 
 | Data type | AVPs (`name`) | Data field |
 |---|---|---|
@@ -109,11 +120,13 @@ An AVP is a 32-bit code, the flags octet (between the code and the length: wpg-c
 | Address | `host_ip_address` / `host_ip_address_ipv6`, by the AVP length | `address_family`, `address` |
 | Grouped | `vendor_specific_application_id`, `failed_avp`, `proxy_info`, `experimental_result`, `subscription_id` | `avps` (the AVPs above, one level deep) |
 
-Vendor-specific AVPs (3GPP and others) whose code is not listed are kept as `{ type: N, data: "..." }` with the flags octet, the Vendor-ID and the value in `data`. Diameter over SCTP is built by putting the message octets into the user data of an SCTP DATA chunk; SCTP does not decode its user data (see [SCTP](sctp.md)).
+Vendor-specific AVPs, such as 3GPP ones, whose code is not listed are kept as `{ type: N, data: "..." }`, with the flags octet, the Vendor-ID and the value in `data`.
+
+For Diameter over SCTP, put the message octets into the user data of an SCTP DATA chunk. SCTP does not decode its user data (see [SCTP](sctp.md)).
 
 ## SIP: text lines
 
-The `sip` layer is text. `start_line` and every element of `headers` are CRLF-terminated lines (wpg-core `Length::Until`): write them without the CRLF, the builder adds it, and the empty line after the headers. `body` is the rest of the message (an SDP offer / answer, ...).
+The `sip` layer is text. `start_line` and every element of `headers` are lines. Write them without the CRLF: wpg adds the CRLF to each line and the empty line after the headers. `body` is the rest of the message, for example an SDP offer or answer.
 
 ```yaml
 - protocol: sip
@@ -126,15 +139,19 @@ The `sip` layer is text. `start_line` and every element of `headers` are CRLF-te
     body: '"v=0\r\no=alice ...\r\n"'
 ```
 
-`Content-Length` is an ordinary header line and stays Manual: keep it in step with the body (the samples do). A message without the empty line does not decode as `sip`.
+`Content-Length` is an ordinary header line and stays Manual: keep it in step with the body, as the samples do. A message without the empty line does not decode as `sip`.
 
 ## RTP and RTCP
 
-There is no well-known RTP port: the session ports come from SDP. Put the `rtp` / `rtcp_*` layer after `udp` explicitly; when parsing, only the IANA `rtp-avp` / `rtcp-avp` ports 5004 / 5005 select RTP / RTCP (tshark needs `-d udp.port==N,rtp` as well).
+RTP has no well-known port: the session ports come from SDP. Put the `rtp` / `rtcp_*` layer after `udp` explicitly. When a capture is parsed, only the IANA `rtp-avp` / `rtcp-avp` ports 5004 / 5005 select RTP / RTCP. tshark needs `-d udp.port==N,rtp` for other ports as well.
 
-`rtp` is the fixed header, `csrc` (count `cc` Auto) and `header_extension` (`[]` or `[{ profile, data }]`: X bit and the length in words Auto, `data` is a list of 32-bit words; `profile` 0xBEDE is RFC 8285 one-byte elements). The media payload is the next layer (`payload` / `raw`). The padding bit and the padding octets are Manual.
+`rtp` holds the fixed header, `csrc` and `header_extension`. The media payload is the next layer (`payload` / `raw`).
 
-RTCP is one layer per packet, so a compound packet is a stack of RTCP layers. The count (`report_count` / `source_count`) and `length` (32-bit words minus one) are Auto; every packet ends at its length.
+- `cc`, the CSRC count, is Auto.
+- `header_extension` is `[]` or `[{ profile, data }]`. The X bit and the length in words are Auto. `data` is a list of 32-bit words. `profile` 0xBEDE means RFC 8285 one-byte elements.
+- The padding bit and the padding octets are Manual.
+
+RTCP is one layer per packet, so build a compound packet as a stack of RTCP layers. The count (`report_count` / `source_count`) and `length` (32-bit words minus one) are Auto. Every packet ends at its length.
 
 | Layer | Packet type | Body fields |
 |---|---|---|
@@ -145,7 +162,9 @@ RTCP is one layer per packet, so a compound packet is a stack of RTCP layers. Th
 | `rtcp_app` | 204 | `subtype` (the count field), `ssrc`, `name` (4 octets), `data` |
 | `rtcp` | any | `count`, `body` (octets); parsing re-decodes it as the typed packet for 200-204 |
 
-## Not covered
+## Limits
+
+wpg does not support the following:
 
 - MACsec encryption / ICV computation, XPN (64-bit packet numbers), decoding of integrity-only user data
 - GTPv1-C, GTPv2-C IEs not listed above as typed (ULI, Indication flags, PCO contents are octets), nested Bearer Contexts

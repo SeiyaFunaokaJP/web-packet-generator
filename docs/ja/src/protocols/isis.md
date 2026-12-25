@@ -2,9 +2,9 @@
 
 Status: draft
 
-IS-IS (ISO/IEC 10589、RFC 1195 と下記の TLV 関連 RFC) の補足です (M7)。定義は `crates/wpg-protocols/src/isis.rs`、サンプルは `templates/protocols/routing/isis-*.wpg.yaml` にあります。IS-IS は [OSI カプセル化](osi.md) の上で直接動作します。
+IS-IS (ISO/IEC 10589、RFC 1195、下記 TLV の各 RFC) の PDU を組み立てます。IS-IS は [OSI カプセル化](osi.md) の上で直接動作します。サンプル: `templates/protocols/routing/isis-*.wpg.yaml`。ソース: `crates/wpg-protocols/src/isis.rs`。
 
-## PDU・到達経路・サンプル
+## PDU の選択とレイヤの積み方
 
 | id | PDU (種別) | サンプル |
 |---|---|---|
@@ -23,19 +23,19 @@ dot3 / llc / isis_p2p_hello         # Ethernet では 09:00:2b:00:00:05 (AllISs)
 ppp / isis_l2_lsp                   # PPP protocol 0x0023
 ```
 
-LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は Auto です。解析時は NLPID `0x83` で汎用の `isis` が選ばれ、その `pdu_type` でレイヤが専用 PDU として読み直されます。未知の PDU 種別は `isis` のままです。
+LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は自動で設定されます。キャプチャの解析では、NLPID `0x83` で汎用の `isis` が選ばれ、`pdu_type` に応じて専用 PDU として読み直されます。未知の PDU 種別は `isis` のままです。
 
-## Auto フィールド
+## 自動計算フィールド
 
 | フィールド | 規則 |
 |---|---|
 | `pdu_length` | PDU 全体の長さ |
 | LSP の `checksum` | LSP ID から PDU 末尾までの ISO 8473 Fletcher チェックサム。LSP ID より前のフィールド (共通ヘッダ・PDU 長・残り寿命) は除外されるので、寿命の値によらず正しい |
-| Hello のパディング | Hello の `pdu_length` を Manual にすると、PDU がちょうどその長さになるまで Padding TLV (種別 8、1 つ最大 255 オクテット) を追加します。例: Ethernet MTU 1500 なら LLC ヘッダ 3 オクテットを引いて `pdu_length: 1497`。Auto ならパディングしません。不足分が TLV で作れない (1 オクテット) 場合は警告が出ます |
+| Hello のパディング | Hello の `pdu_length` を手動で指定すると、PDU がちょうどその長さになるまで Padding TLV (種別 8、1 つ最大 255 オクテット) が追加されます。Ethernet の MTU が 1500 なら、LLC ヘッダの 3 オクテットを引いて `pdu_length: 1497` とします。`pdu_length` が自動ならパディングは追加されません。不足が 1 オクテットで TLV では埋められないときは警告が出ます |
 | `sub_tlvs_length` (拡張 IS / IP / IPv6 到達性) | 続く `sub_tlvs` のサイズ |
 | `sub_tlvs_present` (TLV 135 / 236 の S ビット) | エントリに `sub_tlv_block` があれば 1、なければ 0 |
 
-`header_length` は PDU 種別ごとの定数 (27 / 20 / 33 / 17) で、Auto ではなく既定値を持ちます。変更すると警告が出ます。
+`header_length` は PDU 種別ごとの定数 (27 / 20 / 33 / 17) です。自動計算ではなく既定値を持ち、変更すると警告が出ます。
 
 ## TLV
 
@@ -65,7 +65,7 @@ LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は Auto です。�
 - 拡張 IP / IPv6 到達性 (135 / 236): 32 / 64 ビット管理タグ (1 / 2)、Prefix-SID (3)、プレフィックス属性フラグ (4)。
 - ルータ能力 (242): SR 能力 (2)、SR アルゴリズム (19)。
 
-`prefix` は `ceil(prefix_length / 8)` オクテットで、有効なオクテットだけを書きます (`192.0.2.0/24` は `prefix_length: 24, prefix: "c00002"`)。プレフィックスの省略可能なサブ TLV は要素 1 個の `sub_tlv_block` リストとして書きます。
+`prefix` は `ceil(prefix_length / 8)` オクテットなので、有効なオクテットだけを書きます。`192.0.2.0/24` は `prefix_length: 24, prefix: "c00002"` です。プレフィックスに付けるサブ TLV は、要素 1 個の `sub_tlv_block` リストとして書きます。
 
 ```yaml
 - extended_ip_reachability:
@@ -82,10 +82,10 @@ LLC の DSAP / SSAP (`0xfe`) と PPP の protocol (`0x0023`) は Auto です。�
 
 ## 制約
 
-- System ID は 6 オクテット (`id_length` 0) 固定で、それ以外の ID 長はモデル化していません。
-- TE の帯域は 32 ビット IEEE 浮動小数点の生値です。SID / ラベルと SR 能力の範囲はオクテット列 (3 オクテットのラベルまたは 4 オクテットのインデックス) です。
-- HMAC-MD5 認証値 (および RFC 5310 の暗号認証) は計算しません。
-- TLV 240 は 15 オクテット形式でモデル化しています。短い形式 (1 / 5 オクテット) は `data` として読み戻されます。
+- System ID は 6 オクテット固定です (`id_length` 0)。ほかの ID 長は扱いません。
+- TE の帯域は 32 ビット IEEE 浮動小数点数の生の値です。SID、ラベル、SR 能力の範囲はオクテット列で、ラベルは 3 オクテット、インデックスは 4 オクテットです。
+- HMAC-MD5 の認証値と RFC 5310 の暗号認証は計算しません。
+- TLV 240 は 15 オクテット形式で扱います。短い形式 (1 オクテット、5 オクテット) は `data` として読み戻されます。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス
