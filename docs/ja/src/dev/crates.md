@@ -26,10 +26,10 @@
 
 ## wasm32 制約
 
-Web UI は `wpg-core`・`wpg-protocols`・`wpg-i18n`・`wpg-web` をブラウザで動かします。そのため、この 4 クレートは `wasm32-unknown-unknown` でもビルドできなければなりません。ファイル I/O、スレッド、OS 依存のクレートは使わないでください。CI と `just check-wasm` が次のチェックを実行します。
+Web UI は `wpg-core`・`wpg-protocols`・`wpg-i18n`・`wpg-web` をブラウザで動かすので、この 4 クレートは `wasm32-unknown-unknown` でもビルドできる必要があります。ファイル I/O、スレッド、OS 依存のクレートは使わないでください。CI と `just check-wasm` が次のチェックを実行します。
 
 ```sh
 cargo check -p wpg-core -p wpg-protocols -p wpg-i18n --target wasm32-unknown-unknown
 ```
 
-合成・解析のロジックは、置けるなら OS 非依存の `wpg-core` に置いてください。
+新しい合成・解析のロジックは、置けるなら OS 非依存の `wpg-core` に置いてください。

@@ -24,7 +24,7 @@ cargo audit
 cargo deny check
 ```
 
-The v1.0 release gate ([ROADMAP.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/ROADMAP.md), M12) additionally requires:
+The v1.0 release gate ([ROADMAP.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/ROADMAP.md), M12) also requires:
 
 - The golden pcaps and tshark cross-checks of every P0 and P1 protocol pass.
 - wpg builds, starts and sends with the pcap backend on all three operating systems.
@@ -46,7 +46,7 @@ A tag with a hyphen (`v1.0.0-rc.1`) becomes a pre-release. `scripts/release.sh` 
 
 ### Test the pipeline without releasing
 
-The workflow also builds and tests the archives without publishing anything, and keeps them as workflow artifacts, in two cases:
+In two cases, the workflow builds and tests the archives, keeps them as workflow artifacts and publishes nothing:
 
 - You run the workflow manually (`workflow_dispatch`).
 - A pull request touches the packaging: `scripts/release.sh`, `scripts/smoke-archive.sh`, `scripts/build.ps1`, `packaging/`, the Docker files, the workflow itself or the Npcap loading code.
@@ -76,7 +76,7 @@ Each archive holds `wpg` or `wpg.exe` with the web UI embedded, `README.md`, `RE
 | Job | Checks |
 |---|---|
 | `build (<target>)` | `scripts/smoke-archive.sh`: the `.sha256` file, the archive contents, `wpg --version`, `wpg doctor --json`, `wpg render`, and `wpg serve` answering `/api/health` with the embedded UI (contents only for the cross-built Intel macOS archive) |
-| `macOS (launchd, pcap)` | Installs the Apple silicon archive and the launchd daemon as in [Running as a service](../operations/services.md), checks `/api/health`, removes it; then sends 16 frames with `--backend pcap` on a `feth` pair and receives them with `wpg capture --backend pcap` |
+| `macOS (launchd, pcap)` | Installs the Apple silicon archive and the launchd daemon as in [Running as a service](../operations/services.md), checks `/api/health`, removes both; then sends 16 frames with `--backend pcap` on a `feth` pair and receives them with `wpg capture --backend pcap` |
 | `Windows (scheduled task, no Npcap)` | `wpg doctor` fails the `npcap` check, `wpg send --backend pcap` stops with the "Npcap is not installed" message instead of crashing, and `packaging\windows\wpg-service.ps1` installs, starts (checked through `/api/health`), stops and removes the task, with `C:\ProgramData\wpg` and `wpg.toml` not readable by `BUILTIN\Users` |
 | `Windows (build.ps1)` | `scripts\build.ps1` with the Npcap SDK in `C:\Npcap-SDK` (so it adds `pcap`), then runs the result |
 | `Docker (compose)` | `docker compose up --build --wait`, `/api/health` and `wpg doctor` in the container |
@@ -104,11 +104,11 @@ The roadmap planned cargo-dist. The pipeline uses a small script instead, for tw
 - Trunk must build the frontend before `cargo build`, because the UI is embedded in the binary.
 - The archives carry templates and service files beside the binary.
 
-cargo-dist can do both, but its generated workflow has to be regenerated at every cargo-dist upgrade. `release.sh` is the same script locally and in CI. Revisit cargo-dist if installers (shell, PowerShell, Homebrew or MSI) are wanted.
+cargo-dist can do both, but its generated workflow has to be regenerated at every cargo-dist upgrade. `release.sh` is the same script locally and in CI. Revisit cargo-dist if the project needs installers (shell, PowerShell, Homebrew or MSI).
 
 ### Signing
 
-The binaries are not signed: the project has no Apple Developer ID or code-signing certificate. Until then:
+The binaries are not signed: the project has no Apple Developer ID or code-signing certificate. As a result:
 
 - macOS users have to remove the quarantine attribute ([Install on macOS](../getting-started/install-macos.md)).
 - Windows SmartScreen may warn about an unknown publisher ([Install on Windows](../getting-started/install-windows.md)).

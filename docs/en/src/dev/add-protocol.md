@@ -31,7 +31,7 @@ Before you leave a field as opaque octets or as a Manual value, check whether on
 | TLV items padded to a multiple of N octets, padding outside the length | `TlvDef::align` (`unpadded_last`: the enclosing item pads the last one) | SCTP chunks, parameters and error causes |
 | TLV items of one type whose layout depends on the value | `TlvVariant::when_value_starts` / `when_value_len` (variants sharing a type; one without a discriminator is the fallback) | BGP `MP_REACH_NLRI` per AFI / SAFI, OSPF SR SIDs of 3 or 4 octets, EVPN IPv4 / IPv6 IP Prefix routes |
 | TLV items with the length before the type | `TlvDef::len_first` (not with `head_octets` / `long_length`) | RSVP objects (length, Class-Num, C-Type) |
-| TLV value octets after the length that it does not count | `TlvDef::uncounted_octets` (only with a length without the header) | GTPv2-C IE spare / instance octet |
+| TLV value octets after the length that the length does not count | `TlvDef::uncounted_octets` (only with a length without the header) | GTPv2-C IE spare / instance octet |
 | TLV list closed by an End item, followed by padding | `Length::UntilTlv { type_value }` (`tlv` fields only) | CFM and 802.3ah OAM TLVs (End TLV 0) |
 | A type flag that widens the TLV length | `TlvDef::long_length` (`TlvLongLength { flag, len_bits }`, set automatically when the value is too long) | BGP Extended Length path attributes |
 | Pad to a requested PDU size with filler TLVs | `TlvDef::fill` (`TlvFill { variant, until }`) | IS-IS Hello Padding TLVs |
@@ -43,7 +43,7 @@ Before you leave a field as opaque octets or as a Manual value, check whether on
 | Messages that differ only in length | `BindingEntry::with_min_len` | IGMPv3 / MLDv2 queries |
 | Same number, different layout | `BindingEntry::reparsing` | VRRPv2/v3, HSRPv1/v2, TFTP |
 
-The specification describes the order in which bindings are evaluated: see "次プロトコルの選択 (demux)" in `docs/spec/02-packet-builder.md` (Japanese).
+The specification gives the binding evaluation order: see "次プロトコルの選択 (demux)" in `docs/spec/02-packet-builder.md` (Japanese).
 
 ## Reference docs
 

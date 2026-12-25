@@ -12,7 +12,7 @@ specification in [`docs/spec/`](docs/spec/README.md) (Japanese).
 3. Run `just release && ./target/release/wpg serve`, then open <http://127.0.0.1:8080>.
 
 The setup script installs the pinned toolchain, the WASM target, trunk and `just`, then lists the system packages
-you have to install yourself.
+you must install yourself.
 
 Optional tools for `just run`, `just deny`, `just audit` and `just docs`:
 `cargo install cargo-watch cargo-deny cargo-audit mdbook --locked`.
@@ -41,7 +41,7 @@ The recipes work on Linux, macOS and Windows. CI runs the same checks on all thr
 - Keep each PR to one logical change. Reference the ROADMAP.md milestone or the issue.
 - Add tests. Protocol work needs a golden pcap and, where possible, a `tshark -V` cross-check.
 - Update the docs. Tick a ROADMAP.md item only when it is fully done.
-- Do not force-push over review comments. Commits are squashed on merge.
+- Do not force-push once review has started. Commits are squashed on merge.
 - To change a decision recorded in `docs/adr/`, add a new ADR.
 
 ## Adding a protocol

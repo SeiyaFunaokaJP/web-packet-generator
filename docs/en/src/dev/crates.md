@@ -1,6 +1,6 @@
 # Crate layout
 
-The repository is a Cargo workspace with its crates in `crates/`. Beside `crates/` are the user-facing strings ([`locales/`](add-i18n.md)), the sample templates (`templates/`), the golden pcap tests (`tests/`), the documentation (`docs/`) and the end-to-end tests (`e2e/`).
+The repository is a Cargo workspace with its crates in `crates/`. The top level also holds the user-facing strings ([`locales/`](add-i18n.md)), the sample templates (`templates/`), the golden pcap tests (`tests/`), the documentation (`docs/`) and the end-to-end tests (`e2e/`).
 
 ## The crates
 
@@ -32,4 +32,4 @@ The web UI runs `wpg-core`, `wpg-protocols`, `wpg-i18n` and `wpg-web` in the bro
 cargo check -p wpg-core -p wpg-protocols -p wpg-i18n --target wasm32-unknown-unknown
 ```
 
-Put new build or parse logic in the OS-independent `wpg-core` when it fits there.
+Put new build or parse logic in the OS-independent `wpg-core` when it fits.

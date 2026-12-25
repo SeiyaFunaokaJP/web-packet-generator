@@ -32,13 +32,13 @@
 | `just docs-gen` | ドキュメントのリファレンスの章をコードから再生成する |
 
 レシピは Linux、macOS、Windows で動きます。CI は同じチェックを 3 つの OS で実行し、`cargo deny` と `cargo audit` も
-確認します。
+実行します。
 
 ## コミットと PR
 
 - [Conventional Commits](https://www.conventionalcommits.org) を使います: `feat(core): ...`、`fix(tx): ...`、
   `docs: ...`、`ci: ...`、`chore: ...`。scope は `wpg-` を除いたクレート名です。
-- 1 つの PR は 1 つの論理的な変更にします。ROADMAP.ja.md のマイルストーンか issue を参照してください。
+- PR は変更のまとまりごとに分けます。ROADMAP.ja.md のマイルストーンか issue を参照してください。
 - テストを追加してください。プロトコルには golden pcap が必要です。可能なら `tshark -V` とも突合します。
 - ドキュメントも更新してください。ROADMAP.ja.md のチェックは、項目が完全に終わったときだけ付けます。
 - レビューコメントが付いたあとは force-push しないでください。コミットはマージ時に squash されます。

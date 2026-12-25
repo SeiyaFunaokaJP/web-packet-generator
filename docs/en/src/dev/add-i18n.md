@@ -55,7 +55,7 @@ The tests fail when:
 - a field-description key used by the protocol catalog does not exist;
 - no source file mentions a key (`no_unused_keys`). Remove such a key. Keys built at run time from the prefixes `docgen-` and `rtcp-` are exempt.
 
-These tests are the "i18n parity lint" of the specification (`docs/spec/11-risks.md`). CI runs the tests as part of `cargo test --workspace`. The end-to-end tests of the web UI (`just e2e`, [e2e/README.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/e2e/README.md)) also switch the language in the browser.
+These tests are the "i18n parity lint" of the specification (`docs/spec/11-risks.md`). CI runs them as part of `cargo test --workspace`. The end-to-end tests of the web UI (`just e2e`, [e2e/README.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/e2e/README.md)) also switch the language in the browser.
 
 ## Protocol names and field descriptions
 
@@ -76,8 +76,8 @@ Diagnostic (`diag-*`) and lint (`lint-*`) messages work the same way. `diag::key
 ## Add a language
 
 1. Create `locales/<tag>/main.ftl` and translate every key (`<tag>` is a BCP 47 language tag, e.g. `pt-BR`).
-2. Add a variant to `Locale` in `wpg-i18n`, and handle it in `Locale::ALL`, `as_str()`, `source()` and `from_langid`, which detects the language from `Accept-Language` or `LANG`. The doc comment in `crates/wpg-i18n/src/lib.rs` has the details.
-3. Add the key `ui-lang-<tag>` to every `.ftl` file. The value is the language's own name, for example `ui-lang-pt-br = Português (Brasil)`. Map the key in `locale_label_key` in `crates/wpg-web/src/i18n.rs`. The language menus in the header and on the settings page then list the language automatically.
+2. Add a variant to `Locale` in `wpg-i18n` and handle it in `Locale::ALL`, `as_str()`, `source()` and `from_langid`. `from_langid` detects the language from `Accept-Language` or `LANG`. The doc comment in `crates/wpg-i18n/src/lib.rs` has the details.
+3. Add the key `ui-lang-<tag>` to every `.ftl` file. The value is the language's own name, for example `ui-lang-pt-br = Português (Brasil)`. Map the key in `locale_label_key` in `crates/wpg-web/src/i18n.rs`. The language then appears in the language menus in the header and on the settings page.
 4. Run `cargo test -p wpg-i18n -p wpg-web` to confirm no key is missing.
 
 ## How the language is chosen
