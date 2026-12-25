@@ -42,7 +42,7 @@ fn AuthCard(#[prop(into)] title: Signal<String>, children: Children) -> impl Int
                     <h1 class="mb-4 text-lg font-semibold">{move || title.get()}</h1>
                     {children()}
                 </section>
-                <div class="mt-4 flex justify-center gap-3 text-xs" role="group" aria-label=tr("ui-language")>
+                <div class="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs" role="group" aria-label=tr("ui-language")>
                     {wpg_i18n::Locale::ALL
                         .into_iter()
                         .map(|l| {
@@ -51,7 +51,7 @@ fn AuthCard(#[prop(into)] title: Signal<String>, children: Children) -> impl Int
                                     type="button"
                                     lang=l.as_str()
                                     aria-pressed=move || (i18n.locale.get() == l).to_string()
-                                    class="text-slate-500 underline-offset-2 hover:underline aria-pressed:font-semibold aria-pressed:text-slate-900 dark:aria-pressed:text-slate-100"
+                                    class="text-slate-500 underline-offset-2 hover:underline aria-pressed:font-semibold aria-pressed:text-slate-900 dark:text-slate-400 dark:aria-pressed:text-slate-100"
                                     on:click=move |_| i18n.locale.set(l)
                                 >
                                     {move || i18n.t(locale_label_key(l))}
@@ -168,19 +168,11 @@ pub(crate) fn LoginPage() -> impl IntoView {
                     class=format!("{BTN_PRIMARY} w-full")
                     disabled=move || { busy.get() || wait.get() > 0 }
                 >
-                    {move || {
-                        if busy.get() {
-                            i18n.t("ui-login-busy")
-                        } else if wait.get() > 0 {
-                            i18n.ta("ui-login-wait", &[("secs", wait.get().to_string())])
-                        } else {
-                            i18n.t("ui-login-submit")
-                        }
-                    }}
+                    {move || i18n.t(if busy.get() { "ui-login-busy" } else { "ui-login-submit" })}
                 </button>
             </form>
             <Show when=move || matches!(auth.phase.get(), AuthPhase::Unreachable(_))>
-                <p class="mt-3 text-xs text-rose-600">{tr("ui-server-unreachable")}</p>
+                <p class="mt-3 text-sm text-rose-600 dark:text-rose-400">{tr("ui-server-unreachable")}</p>
             </Show>
         </AuthCard>
     }
@@ -245,7 +237,7 @@ pub(crate) fn SetupPage() -> impl IntoView {
                         prop:value=move || password.get()
                         on:input=move |ev| password.set(event_target_value(&ev))
                     />
-                    <p id="setup-hint" class="mt-1 text-xs text-slate-500">
+                    <p id="setup-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {move || i18n.ta("ui-setup-hint", &[("min", MIN_PASSWORD.to_string())])}
                     </p>
                 </div>

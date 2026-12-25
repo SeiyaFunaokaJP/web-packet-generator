@@ -107,7 +107,7 @@ pub(crate) fn ErrorBox(#[prop(into)] error: Signal<ApiError>) -> impl IntoView {
 #[component]
 pub(crate) fn Loading() -> impl IntoView {
     view! {
-        <p class="animate-pulse py-4 text-sm text-slate-500" role="status">
+        <p class="animate-pulse py-4 text-sm text-slate-500 dark:text-slate-400" role="status">
             {tr("ui-loading")}
         </p>
     }
@@ -120,7 +120,7 @@ pub(crate) fn Empty(
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
-        <div class="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-700">
+        <div class="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
             <p>{move || text.get()}</p>
             {children
                 .map(|c| {

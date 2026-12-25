@@ -7,7 +7,7 @@ use leptos::prelude::*;
 use crate::api::{self, Iface, JobBrief, TemplateQuery, TemplateSummary};
 use crate::components::{
     Empty, ErrorBox, Icon, IconName, Loading, PageHeader, Stat, StateBadge, BTN, BTN_PRIMARY, CARD,
-    TD, TH,
+    TD, TD_NUM, TH,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n};
@@ -79,24 +79,27 @@ pub(crate) fn DashboardPage() -> impl IntoView {
         })
     };
 
+    // Shown until the first overview arrives.
+    let dash = || "–".to_owned();
+
     view! {
         <PageHeader title=tr("ui-nav-dashboard") />
         <section aria-labelledby="dash-totals" class=format!("{CARD} mb-6")>
             <h2 id="dash-totals" class="sr-only">{tr("ui-dash-totals")}</h2>
             <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                <Stat label=tr("ui-dash-active-jobs") value=Signal::derive(move || totals().map(|t| t.0.to_string()).unwrap_or_default()) />
-                <Stat label=tr("ui-dash-running-jobs") value=Signal::derive(move || totals().map(|t| t.1.to_string()).unwrap_or_default()) />
-                <Stat label=tr("ui-dash-total-pps") value=Signal::derive(move || totals().map(|t| fmt::si(t.2, "pps")).unwrap_or_default()) />
-                <Stat label=tr("ui-dash-total-bps") value=Signal::derive(move || totals().map(|t| fmt::si(t.3, "bps")).unwrap_or_default()) />
-                <Stat label=tr("ui-dash-templates") value=Signal::derive(move || totals().map(|t| t.4.to_string()).unwrap_or_default()) />
-                <Stat label=tr("ui-dash-uptime") value=Signal::derive(move || totals().map(|t| fmt::duration(t.5 as f64)).unwrap_or_default()) />
+                <Stat label=tr("ui-dash-active-jobs") value=Signal::derive(move || totals().map_or_else(dash, |t| t.0.to_string())) />
+                <Stat label=tr("ui-state-running") value=Signal::derive(move || totals().map_or_else(dash, |t| t.1.to_string())) />
+                <Stat label=tr("ui-dash-total-pps") value=Signal::derive(move || totals().map_or_else(dash, |t| fmt::si(t.2, "pps"))) />
+                <Stat label=tr("ui-dash-total-bps") value=Signal::derive(move || totals().map_or_else(dash, |t| fmt::si(t.3, "bps"))) />
+                <Stat label=tr("ui-dash-templates") value=Signal::derive(move || totals().map_or_else(dash, |t| t.4.to_string())) />
+                <Stat label=tr("ui-dash-uptime") value=Signal::derive(move || totals().map_or_else(dash, |t| fmt::duration(t.5 as f64))) />
             </dl>
         </section>
 
         <div class="grid gap-6 xl:grid-cols-3">
             <section aria-labelledby="dash-running" class="xl:col-span-2">
                 <div class="mb-3 flex items-center justify-between">
-                    <h2 id="dash-running" class="text-sm font-semibold">{tr("ui-dash-running")}</h2>
+                    <h2 id="dash-running" class="text-sm font-semibold">{tr("ui-dash-active-jobs")}</h2>
                     <a href="/jobs?new=1" class=format!("{BTN} hidden md:inline-flex")>
                         <Icon name=IconName::Plus class="h-4 w-4" />
                         {tr("ui-jobs-new")}
@@ -143,7 +146,7 @@ pub(crate) fn DashboardPage() -> impl IntoView {
                                     <span class=format!("rounded-full px-2.5 py-0.5 text-sm font-semibold {cls}")>
                                         {move || i18n.t(key)}
                                     </span>
-                                    <span class="text-xs text-slate-500 tabular-nums">
+                                    <span class="text-xs text-slate-500 tabular-nums dark:text-slate-400">
                                         {move || {
                                             i18n.ta(
                                                 "ui-doctor-counts",
@@ -156,7 +159,7 @@ pub(crate) fn DashboardPage() -> impl IntoView {
                                         }}
                                     </span>
                                 </div>
-                                <ul class="mt-3 space-y-1 text-xs">
+                                <ul class="mt-3 space-y-1.5 text-sm">
                                     {r
                                         .checks
                                         .into_iter()
@@ -167,7 +170,7 @@ pub(crate) fn DashboardPage() -> impl IntoView {
                                                 <li class="flex gap-1.5">
                                                     <Icon
                                                         name=IconName::Warning
-                                                        class=if c.status == "fail" { "h-4 w-4 text-rose-500" } else { "h-4 w-4 text-amber-500" }
+                                                        class=if c.status == "fail" { "mt-0.5 h-4 w-4 text-rose-500" } else { "mt-0.5 h-4 w-4 text-amber-500" }
                                                     />
                                                     <span>{c.summary}</span>
                                                 </li>
@@ -175,7 +178,7 @@ pub(crate) fn DashboardPage() -> impl IntoView {
                                         })
                                         .collect_view()}
                                 </ul>
-                                <a href="/settings#doctor" class="mt-3 inline-block text-xs text-sky-700 underline dark:text-sky-400">
+                                <a href="/settings#doctor" class="mt-3 inline-block text-sm text-sky-700 underline dark:text-sky-400">
                                     {tr("ui-doctor-details")}
                                 </a>
                             }
@@ -278,7 +281,7 @@ fn JobCard(job: JobBrief) -> impl IntoView {
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="truncate font-medium">{job.name.clone()}</p>
-                    <p class="truncate text-xs text-slate-500">
+                    <p class="truncate text-xs text-slate-500 dark:text-slate-400">
                         {format!("{} · {}", job.backend, job.iface)}
                     </p>
                 </div>
@@ -313,8 +316,8 @@ pub(crate) fn IfaceTable(list: Vec<Iface>) -> impl IntoView {
                         <th scope="col" class=TH>{tr("ui-iface-state")}</th>
                         <th scope="col" class=TH>{tr("ui-iface-mac")}</th>
                         <th scope="col" class=TH>{tr("ui-iface-addrs")}</th>
-                        <th scope="col" class=TH>{tr("ui-iface-mtu")}</th>
-                        <th scope="col" class=TH>{tr("ui-iface-speed")}</th>
+                        <th scope="col" class=format!("{TH} text-right")>{tr("ui-iface-mtu")}</th>
+                        <th scope="col" class=format!("{TH} text-right")>{tr("ui-iface-speed")}</th>
                         <th scope="col" class=TH>{tr("ui-iface-allowed")}</th>
                     </tr>
                 </thead>
@@ -332,23 +335,25 @@ pub(crate) fn IfaceTable(list: Vec<Iface>) -> impl IntoView {
                             let speed = i.speed_mbps.map(|s| fmt::si(s as f64 * 1e6, "bps")).unwrap_or_else(|| "–".to_owned());
                             let allowed = i.allowed;
                             view! {
-                                <tr>
+                                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                                     <td class=TD>
-                                        <span class=if device.is_some() { "" } else { "font-mono" }>{label}</span>
-                                        {i.loopback.then(|| view! { <span class="ml-1 text-xs text-slate-400">"(lo)"</span> })}
-                                        {device.map(|d| view! { <span class="block font-mono text-xs text-slate-400">{d}</span> })}
-                                        {i.driver.clone().map(|d| view! { <span class="block text-xs text-slate-400">{d}</span> })}
+                                        <span class=if device.is_some() { "font-medium" } else { "font-mono font-medium" }>{label}</span>
+                                        {i.loopback.then(|| view! {
+                                            <span class="ml-1.5 text-xs text-slate-500 dark:text-slate-400">{tr("ifaces-state-loopback")}</span>
+                                        })}
+                                        {device.map(|d| view! { <span class="block font-mono text-xs text-slate-500 dark:text-slate-400">{d}</span> })}
+                                        {i.driver.clone().map(|d| view! { <span class="block text-xs text-slate-500 dark:text-slate-400">{d}</span> })}
                                     </td>
-                                    <td class=TD>
+                                    <td class=format!("{TD} whitespace-nowrap")>
                                         <span class="inline-flex items-center gap-1.5">
                                             <span class=format!("h-2 w-2 rounded-full {dot}")></span>
                                             {move || i18n.t(state_key)}
                                         </span>
                                     </td>
-                                    <td class=format!("{TD} font-mono text-xs")>{i.mac.clone().unwrap_or_else(|| "–".to_owned())}</td>
+                                    <td class=format!("{TD} font-mono text-xs whitespace-nowrap")>{i.mac.clone().unwrap_or_else(|| "–".to_owned())}</td>
                                     <td class=format!("{TD} font-mono text-xs break-all")>{addrs}</td>
-                                    <td class=TD>{i.mtu.map_or_else(|| "–".to_owned(), |m| m.to_string())}</td>
-                                    <td class=TD>{speed}</td>
+                                    <td class=TD_NUM>{i.mtu.map_or_else(|| "–".to_owned(), |m| m.to_string())}</td>
+                                    <td class=format!("{TD_NUM} whitespace-nowrap")>{speed}</td>
                                     <td class=TD>{move || yes_no(allowed)}</td>
                                 </tr>
                             }
