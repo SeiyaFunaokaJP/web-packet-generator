@@ -15,7 +15,7 @@ mod cmd;
 #[command(
     name = "wpg",
     version,
-    about = "Web Packet Generator",
+    about = "Web Packet Generator: build, send and capture packets from templates",
     propagate_version = true
 )]
 struct Cli {
@@ -40,21 +40,21 @@ struct Cli {
 enum Command {
     /// Start the web UI / API server.
     Serve(ServeArgs),
-    /// Send a template headlessly.
+    /// Send the packets of a template.
     Send(SendArgs),
-    /// Render a template to a pcapng file without transmitting.
+    /// Write the packets of a template to a pcapng file without sending them.
     Render(RenderArgs),
     /// Convert a pcap/pcapng capture into a template.
     Import(ImportArgs),
     /// Template tools (lint, list, migrate, export, import).
     Template(TemplateArgs),
-    /// List network interfaces usable for transmission.
+    /// List the network interfaces.
     Ifaces(IfacesArgs),
-    /// Diagnose privileges, drivers, hugepages and Npcap.
+    /// Check that this machine can send: privileges, interfaces, kernel, Npcap.
     Doctor(DoctorArgs),
     /// Measure transmit performance.
     Bench(BenchArgs),
-    /// Receive: counters, the first frames, pcapng output, signature verification.
+    /// Capture frames: counters, a frame list, a pcapng file, signature verification.
     Capture(cmd::capture::CaptureArgs),
     /// Configuration file tools (init, show, validate) and API tokens.
     Config(ConfigArgs),
@@ -368,7 +368,7 @@ pub(crate) enum TemplateAction {
 /// Arguments of `wpg ifaces`.
 #[derive(Debug, Args)]
 pub(crate) struct IfacesArgs {
-    /// Output JSON.
+    /// Print the interfaces as JSON on stdout.
     #[arg(long)]
     pub(crate) json: bool,
 }
@@ -376,7 +376,7 @@ pub(crate) struct IfacesArgs {
 /// Arguments of `wpg doctor`.
 #[derive(Debug, Args)]
 pub(crate) struct DoctorArgs {
-    /// Output JSON.
+    /// Print the checks as JSON on stdout.
     #[arg(long)]
     pub(crate) json: bool,
 }
@@ -401,7 +401,7 @@ pub(crate) struct BenchArgs {
     pub(crate) template: Option<PathBuf>,
     #[command(flatten)]
     pub(crate) inputs: cmd::overrides::TemplateInputArgs,
-    /// Output JSON.
+    /// Print the result as JSON on stdout.
     #[arg(long)]
     pub(crate) json: bool,
     #[command(flatten)]

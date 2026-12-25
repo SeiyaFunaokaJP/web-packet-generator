@@ -156,7 +156,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
             <button
                 type="button"
                 aria-pressed=move || (source.get() == v).to_string()
-                class="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs aria-pressed:border-sky-600 aria-pressed:bg-sky-600 aria-pressed:text-white dark:border-slate-700"
+                class="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs hover:border-sky-500 aria-pressed:border-sky-600 aria-pressed:bg-sky-600 aria-pressed:text-white dark:border-slate-700 dark:aria-pressed:border-sky-600"
                 on:click=move |_| source.set(v2.clone())
             >
                 {tr(key)}
@@ -215,7 +215,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                     {tr("ui-tpl-favorites-only")}
                 </label>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label=tr("ui-tpl-tags")>
+            <div class=move || if tags().is_empty() { "hidden" } else { "flex flex-wrap items-center gap-1.5" } role="group" aria-label=tr("ui-tpl-tags")>
                 <span class="text-xs text-slate-500">{tr("ui-tpl-tags")}</span>
                 {move || {
                     tags()
@@ -227,7 +227,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                                 <button
                                     type="button"
                                     aria-pressed=move || (tag.get().as_deref() == Some(t2.as_str())).to_string()
-                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200 aria-pressed:bg-sky-600 aria-pressed:text-white dark:bg-slate-800 dark:text-slate-300"
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200 aria-pressed:bg-sky-600 aria-pressed:text-white dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:aria-pressed:bg-sky-600 dark:aria-pressed:text-white"
                                     on:click=move |_| {
                                         tag.update(|cur| {
                                             *cur = if cur.as_deref() == Some(t3.as_str()) { None } else { Some(t3.clone()) };
@@ -251,7 +251,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                                 view! {
                                     <a
                                         href=builder_url(&t.id)
-                                        class="rounded border border-slate-200 px-1.5 py-0.5 hover:border-sky-500 dark:border-slate-700"
+                                        class="rounded border border-slate-200 px-1.5 py-0.5 hover:border-sky-500 dark:border-slate-700 dark:hover:border-sky-500"
                                     >
                                         {t.name}
                                     </a>
@@ -327,7 +327,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                                                         {t.name.clone()}
                                                     </a>
                                                 </h2>
-                                                <p class="truncate font-mono text-xs text-slate-400">{t.path.clone()}</p>
+                                                <p class="truncate font-mono text-xs text-slate-500 dark:text-slate-400" title=t.path.clone()>{t.path.clone()}</p>
                                             </div>
                                             <span class=format!("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium {badge}")>
                                                 {move || i18n.t(source_key)}
@@ -336,7 +336,7 @@ pub(crate) fn TemplatesPage() -> impl IntoView {
                                         <p class="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                                             {t.description.clone().unwrap_or_default()}
                                         </p>
-                                        {t.error.clone().map(|e| view! { <p class="mt-1 text-xs text-rose-600" role="alert">{e}</p> })}
+                                        {t.error.clone().map(|e| view! { <p class="mt-1 text-xs text-rose-600 dark:text-rose-400" role="alert">{e}</p> })}
                                         <p class="mt-2 truncate font-mono text-xs text-slate-500">{t.protocols.join(" / ")}</p>
                                         <div class="mt-1 flex flex-wrap gap-1">
                                             {t.tags.iter().map(|g| view! { <span class="text-xs text-sky-700 dark:text-sky-400">{format!("#{g}")}</span> }).collect_view()}

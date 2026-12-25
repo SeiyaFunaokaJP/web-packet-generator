@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: sctp-abort
   descriptions:
-    ja: "SCTP (RFC 9260): T ビットとユーザ起因 ABORT 原因付きの ABORT"
+    ja: "SCTP (RFC 9260): T ビットとユーザー起因 ABORT 原因付きの ABORT"
     en: "SCTP (RFC 9260): an ABORT with the T bit and a user initiated abort cause"
   tags: ["protocol:ethernet2", "protocol:ipv4", "protocol:sctp", "layer:l4", sample]
   author: wpg

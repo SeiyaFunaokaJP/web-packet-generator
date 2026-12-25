@@ -9,20 +9,20 @@
 ### `wpg`
 
 ```text
-Web Packet Generator
+Web Packet Generator: build, send and capture packets from templates
 
 Usage: wpg [OPTIONS] <COMMAND>
 
 Commands:
   serve      Start the web UI / API server
-  send       Send a template headlessly
-  render     Render a template to a pcapng file without transmitting
+  send       Send the packets of a template
+  render     Write the packets of a template to a pcapng file without sending them
   import     Convert a pcap/pcapng capture into a template
   template   Template tools (lint, list, migrate, export, import)
-  ifaces     List network interfaces usable for transmission
-  doctor     Diagnose privileges, drivers, hugepages and Npcap
+  ifaces     List the network interfaces
+  doctor     Check that this machine can send: privileges, interfaces, kernel, Npcap
   bench      Measure transmit performance
-  capture    Receive: counters, the first frames, pcapng output, signature verification
+  capture    Capture frames: counters, a frame list, a pcapng file, signature verification
   config     Configuration file tools (init, show, validate) and API tokens
   remote     Drive a running server with an API token (jobs, templates)
   protocols  Protocol tools (list, show, check user-defined protocol files)
@@ -102,7 +102,7 @@ Options:
 テンプレートを送出します。`--plan` は、全フレームを先に展開する (`prerender`) か、送出しながら組み立てる (`onthefly`) かを選びます。`--json` は最終レポートを標準出力に JSON で出します。
 
 ```text
-Send a template headlessly
+Send the packets of a template
 
 Usage: wpg send [OPTIONS] <TEMPLATE>
 
@@ -242,7 +242,7 @@ Options:
 送出せずに、テンプレートのフレームを pcapng ファイルへ書き出します。
 
 ```text
-Render a template to a pcapng file without transmitting
+Write the packets of a template to a pcapng file without sending them
 
 Usage: wpg render [OPTIONS] --output <OUTPUT> <TEMPLATE>
 
@@ -625,13 +625,13 @@ Options:
 MAC、アドレス、MTU、リンク状態、ドライバ付きでインタフェースを一覧します。
 
 ```text
-List network interfaces usable for transmission
+List the network interfaces
 
 Usage: wpg ifaces [OPTIONS]
 
 Options:
       --json
-          Output JSON
+          Print the interfaces as JSON on stdout
 
       --protocols-dir <DIR>
           Directory of user-defined protocol files (`*.yaml`, repeatable; added to `[protocols] dirs` of the configuration)
@@ -655,13 +655,13 @@ Options:
 [権限設定](../getting-started/permissions.md)にある環境チェックを実行します。チェックが fail のとき終了ステータスは 0 以外です。
 
 ```text
-Diagnose privileges, drivers, hugepages and Npcap
+Check that this machine can send: privileges, interfaces, kernel, Npcap
 
 Usage: wpg doctor [OPTIONS]
 
 Options:
       --json
-          Output JSON
+          Print the checks as JSON on stdout
 
       --protocols-dir <DIR>
           Directory of user-defined protocol files (`*.yaml`, repeatable; added to `[protocols] dirs` of the configuration)
@@ -732,7 +732,7 @@ Options:
           Vary a field with a generator, repeatable, e.g. `udp.src_port=range:1000..1999`, `ipv4.dst=list:10.0.0.1,10.0.0.2`, `ipv4.id=random`
 
       --json
-          Output JSON
+          Print the result as JSON on stdout
 
       --batch <N>
           Frames per `send_batch` call
@@ -787,7 +787,7 @@ Options:
 ### `wpg capture`
 
 ```text
-Receive: counters, the first frames, pcapng output, signature verification
+Capture frames: counters, a frame list, a pcapng file, signature verification
 
 Usage: wpg capture [OPTIONS]
 
@@ -838,7 +838,7 @@ Options:
           Also count frames this host transmits
 
       --json
-          Machine-readable output
+          Print the result as JSON on stdout
 
   -h, --help
           Print help
@@ -1085,7 +1085,7 @@ Options:
           Data directory holding `wpg.sqlite` (default: `data_dir` of the configuration)
 
       --json
-          Print JSON
+          Print the tokens as JSON on stdout
 
       --protocols-dir <DIR>
           Directory of user-defined protocol files (`*.yaml`, repeatable; added to `[protocols] dirs` of the configuration)
@@ -1616,7 +1616,7 @@ Usage: wpg protocols list [OPTIONS]
 
 Options:
       --json
-          Output JSON
+          Print the list as JSON on stdout
 
       --protocols-dir <DIR>
           Directory of user-defined protocol files (`*.yaml`, repeatable; added to `[protocols] dirs` of the configuration)
@@ -1648,7 +1648,7 @@ Arguments:
 
 Options:
       --json
-          Output the definition as JSON instead of YAML
+          Print the definition as JSON instead of YAML
 
       --protocols-dir <DIR>
           Directory of user-defined protocol files (`*.yaml`, repeatable; added to `[protocols] dirs` of the configuration)

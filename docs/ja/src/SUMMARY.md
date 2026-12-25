@@ -19,7 +19,7 @@
 - [IPv6 と近隣探索 (NDP)](tutorials/ipv6-ndp.md)
 - [負荷とレート制御](tutorials/rate-control.md)
 - [pcap からテンプレートへ変換して再生](tutorials/pcap-replay.md)
-- [DHCP サーバの負荷試験](tutorials/dhcp-load.md)
+- [DHCP サーバーの負荷試験](tutorials/dhcp-load.md)
 - [IS-IS Hello で隣接を Up にする](tutorials/isis-adjacency.md)
 
 # 機能ガイド
@@ -239,7 +239,7 @@
   - [SRv6 SRH / SR-MPLS (P2)](protocols/srv6.md)
   - [PTP / ESMC / CFM / R-APS / 802.3ah OAM (P2)](protocols/timing-oam.md)
   - [MACsec / GTPv2-C / Diameter / SIP / RTP (P2)](protocols/mobile-voip.md)
-  - [ユーザ定義プロトコル (protocols.d)](protocols/user-defined.md)
+  - [ユーザー定義プロトコル (protocols.d)](protocols/user-defined.md)
 - [テンプレートスキーマ](reference/template-schema.md)
 - [API リファレンス](reference/api.md)
 - [CLI リファレンス](reference/cli.md)

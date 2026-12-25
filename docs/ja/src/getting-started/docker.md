@@ -12,7 +12,7 @@ cd web-packet-generator
 WPG_PASSWORD='change me' WPG_ALLOWED_IFACES='["eth1"]' docker compose up -d --build
 ```
 
-- `WPG_PASSWORD` は必須です。サーバはホストの全アドレスで待ち受けるため、パスワードがないと起動しません。自分で決めた値にしてください。Web UI の管理者パスワードになります。
+- `WPG_PASSWORD` は必須です。サーバーはホストの全アドレスで待ち受けるため、パスワードがないと起動しません。自分で決めた値にしてください。Web UI の管理者パスワードになります。
 - `WPG_ALLOWED_IFACES` はジョブが送信してよいインタフェースの一覧です。検証用インタフェースの名前を指定します (`ip -br link` で一覧できます)。省略するとすべて許可します。
 - 初回のビルドはすべてをコンパイルするので時間がかかります。2 回目以降はイメージを再利用します。
 
@@ -21,7 +21,7 @@ WPG_PASSWORD='change me' WPG_ALLOWED_IFACES='["eth1"]' docker compose up -d --bu
 ## 2. 確認する
 
 ```sh
-docker compose ps                         # サーバが応答すると STATUS が "healthy" になる
+docker compose ps                         # サーバーが応答すると STATUS が "healthy" になる
 docker compose exec wpg wpg doctor        # コンテナから見た raw ソケットとインタフェース
 ```
 

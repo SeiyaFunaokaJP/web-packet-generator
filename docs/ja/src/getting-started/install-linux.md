@@ -58,7 +58,7 @@ sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg
 
 capability はファイルを置き換えると失われるため、ビルドのたびに `setcap` を実行し直してください。[権限設定](permissions.md) を参照してください。
 
-## 5. サーバを起動する
+## 5. サーバーを起動する
 
 ```sh
 ./target/release/wpg serve

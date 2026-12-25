@@ -1,6 +1,7 @@
 //! Dialogs: [`Modal`], [`Confirm`] and the side [`Drawer`]. All are `role="dialog"`
-//! with `aria-modal`, close on Escape / backdrop click and take focus on open; a
-//! [`Modal`] with unsaved input asks before it closes.
+//! with `aria-modal`, close on Escape / backdrop click, take focus on open, keep Tab
+//! inside and give the focus back on close; a [`Modal`] with unsaved input asks
+//! before it closes.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -17,6 +18,16 @@ fn next_id(prefix: &str) -> String {
 /// Focuses `id` once the dialog is in the DOM.
 fn focus_soon(id: String) {
     request_animation_frame(move || crate::dom::focus_id(&id));
+}
+
+/// Tab and Shift+Tab stay inside the dialog `id`.
+fn trap_tab(ev: &leptos::ev::KeyboardEvent, id: &str) {
+    if ev.key() == "Tab" {
+        ev.stop_propagation();
+        if crate::dom::wrap_tab(id, ev.shift_key()) {
+            ev.prevent_default();
+        }
+    }
 }
 
 /// A centred dialog.
@@ -39,7 +50,9 @@ pub(crate) fn Modal(
     let heading = format!("{panel}-title");
     let labelledby = heading.clone();
     let keep_id = next_id("keep");
+    let ask_id = StoredValue::new(format!("{keep_id}-dlg"));
     let ask_heading = format!("{keep_id}-title");
+    crate::dom::return_focus_on_cleanup();
     focus_soon(focus.unwrap_or_else(|| panel.clone()));
     let width = if wide { "max-w-4xl" } else { "max-w-lg" };
     let asking = RwSignal::new(false);
@@ -81,6 +94,7 @@ pub(crate) fn Modal(
                     "w-full {width} rounded-lg border border-slate-200 bg-white shadow-xl focus:outline-none dark:border-slate-700 dark:bg-slate-900",
                 )
                 on:keydown=move |ev| {
+                    trap_tab(&ev, &panel_id.get_value());
                     if ev.key() == "Escape" {
                         ev.stop_propagation();
                         request_close();
@@ -108,6 +122,7 @@ pub(crate) fn Modal(
             <div
                 class="fixed inset-0 z-[60] flex items-start justify-center bg-slate-900/40 p-4 pt-[20vh]"
                 on:keydown=move |ev| {
+                    trap_tab(&ev, &ask_id.get_value());
                     if ev.key() == "Escape" {
                         ev.stop_propagation();
                         keep_editing();
@@ -115,6 +130,7 @@ pub(crate) fn Modal(
                 }
             >
                 <div
+                    id=ask_id.get_value()
                     role="alertdialog"
                     aria-modal="true"
                     aria-labelledby=ask_heading.clone()
@@ -190,6 +206,8 @@ pub(crate) fn Drawer(
     let panel = next_id("drawer");
     let heading = format!("{panel}-title");
     let labelledby = heading.clone();
+    let panel_id = StoredValue::new(panel.clone());
+    crate::dom::return_focus_on_cleanup();
     focus_soon(panel.clone());
     view! {
         <div class="fixed inset-0 z-40 bg-slate-900/40" on:click=move |_| on_close.run(())></div>
@@ -201,6 +219,7 @@ pub(crate) fn Drawer(
             tabindex="-1"
             class="fixed inset-y-0 right-0 z-40 flex w-full max-w-3xl flex-col border-l border-slate-200 bg-white shadow-2xl focus:outline-none dark:border-slate-800 dark:bg-slate-900"
             on:keydown=move |ev| {
+                trap_tab(&ev, &panel_id.get_value());
                 if ev.key() == "Escape" {
                     ev.stop_propagation();
                     on_close.run(());

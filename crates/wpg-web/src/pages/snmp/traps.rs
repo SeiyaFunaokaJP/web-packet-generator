@@ -11,7 +11,7 @@ use super::use_snmp;
 use crate::api::snmp::{self as api, ReceiverStatus, TrapOut};
 use crate::api::ApiError;
 use crate::components::{
-    use_toasts, Empty, ErrorBox, Icon, IconName, Loading, BTN, BTN_DANGER, BTN_GHOST, BTN_PRIMARY,
+    use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading, BTN, BTN_GHOST, BTN_PRIMARY,
     CARD, INPUT, LABEL, TD, TH,
 };
 use crate::fmt;
@@ -91,7 +91,8 @@ fn ReceiverCard() -> impl IntoView {
             }
         });
     });
-    let start = move |_| {
+    let start = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
         let body = json!({
             "listen": listen.get_untracked().trim(),
             "communities": communities
@@ -151,6 +152,7 @@ fn ReceiverCard() -> impl IntoView {
                     }}
                 </span>
             </div>
+            <form novalidate on:submit=start>
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                     <label for="snmp-rx-listen" class=LABEL>{tr("ui-snmp-listen")}</label>
@@ -163,7 +165,7 @@ fn ReceiverCard() -> impl IntoView {
                         prop:value=move || communities.get() on:input=move |ev| communities.set(event_target_value(&ev)) />
                 </div>
                 <div class="flex items-end gap-2">
-                    <button type="button" class=BTN_PRIMARY disabled=move || busy.get() on:click=start>
+                    <button type="submit" class=BTN_PRIMARY disabled=move || busy.get()>
                         <Icon name=IconName::Play class="h-4 w-4" />
                         {move || i18n.t(if running() { "ui-snmp-receiver-restart" } else { "ui-snmp-receiver-start" })}
                     </button>
@@ -175,7 +177,7 @@ fn ReceiverCard() -> impl IntoView {
                     </Show>
                 </div>
             </div>
-            <p id="snmp-rx-listen-hint" class="mt-1 text-xs text-slate-500">{tr("ui-snmp-listen-hint")}</p>
+            <p id="snmp-rx-listen-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("ui-snmp-listen-hint")}</p>
             <div class="mt-3 space-y-2">
                 <p class="text-xs font-medium text-slate-600 dark:text-slate-400">{tr("ui-snmp-receiver-users")}</p>
                 <For each=move || users.get() key=|u| u.id let:u>
@@ -206,10 +208,13 @@ fn ReceiverCard() -> impl IntoView {
                     <Icon name=IconName::Plus class="h-4 w-4" />
                     {tr("ui-snmp-add-user")}
                 </button>
-                <p class="text-xs text-slate-500">
-                    {move || i18n.ta("ui-snmp-receiver-engine", &[("id", status.get().map(|s| s.engine_id).unwrap_or_default())])}
-                </p>
+                {move || status.get().map(|s| s.engine_id).filter(|id| !id.is_empty()).map(|id| view! {
+                    <p class="font-mono text-xs text-slate-500 dark:text-slate-400">
+                        {move || i18n.ta("ui-snmp-receiver-engine", &[("id", id.clone())])}
+                    </p>
+                })}
             </div>
+            </form>
             {move || error.get().map(|e| view! { <div class="mt-3"><ErrorBox error=e /></div> })}
         </section>
     }
@@ -234,7 +239,9 @@ fn TrapList() -> impl IntoView {
         reload.track();
         api::traps()
     });
-    let clear = move |_| {
+    let confirming = RwSignal::new(false);
+    let clear = move || {
+        confirming.set(false);
         leptos::task::spawn_local(async move {
             match api::clear_traps().await {
                 Ok(()) => reload.update(|r| *r += 1),
@@ -242,6 +249,7 @@ fn TrapList() -> impl IntoView {
             }
         });
     };
+    let none = move || !matches!(list.get(), Some(Ok(l)) if !l.is_empty());
     let matches = move |t: &TrapOut, f: &str| {
         if f.is_empty() {
             return true;
@@ -259,7 +267,7 @@ fn TrapList() -> impl IntoView {
                 <h2 id="snmp-traps-h" class="text-base font-semibold">{tr("ui-snmp-received")}</h2>
                 <input class=format!("{INPUT} max-w-xs") type="search" placeholder=tr("ui-snmp-filter") aria-label=tr("ui-snmp-filter")
                     prop:value=move || filter.get() on:input=move |ev| filter.set(event_target_value(&ev)) />
-                <button type="button" class=BTN_DANGER on:click=clear>
+                <button type="button" class=BTN disabled=none on:click=move |_| confirming.set(true)>
                     <Icon name=IconName::Trash class="h-4 w-4" />
                     {tr("ui-snmp-clear-traps")}
                 </button>
@@ -270,6 +278,10 @@ fn TrapList() -> impl IntoView {
                 Some(Ok(l)) if l.is_empty() => view! { <Empty text=tr("ui-snmp-no-traps") /> }.into_any(),
                 Some(Ok(l)) => {
                     let f = filter.get();
+                    let l: Vec<TrapOut> = l.into_iter().filter(|t| matches(t, &f)).collect();
+                    if l.is_empty() {
+                        return view! { <Empty text=tr("ui-snmp-no-match") /> }.into_any();
+                    }
                     view! {
                         <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                             <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
@@ -283,7 +295,7 @@ fn TrapList() -> impl IntoView {
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                    {l.into_iter().filter(|t| matches(t, &f)).map(|t| view! { <TrapRow trap=t /> }).collect_view()}
+                                    {l.into_iter().map(|t| view! { <TrapRow trap=t /> }).collect_view()}
                                 </tbody>
                             </table>
                         </div>
@@ -291,6 +303,17 @@ fn TrapList() -> impl IntoView {
                     .into_any()
                 }
             }}
+            <Show when=move || confirming.get()>
+                <Confirm
+                    title=tr("ui-snmp-clear-traps-title")
+                    confirm_label=tr("ui-snmp-clear-traps")
+                    danger=true
+                    on_confirm=move || clear()
+                    on_cancel=move || confirming.set(false)
+                >
+                    <p>{tr("ui-snmp-clear-traps-body")}</p>
+                </Confirm>
+            </Show>
         </section>
     }
 }
@@ -315,17 +338,17 @@ fn TrapRow(trap: TrapOut) -> impl IntoView {
             <td class=format!("{TD} whitespace-nowrap text-xs")>{move || fmt::datetime(i18n.locale.get(), when)}</td>
             <td class=format!("{TD} text-xs")>
                 <span class="font-mono">{trap.source.clone()}</span>
-                <span class="block text-slate-500">{sec}</span>
+                <span class="block text-slate-500 dark:text-slate-400">{sec}</span>
             </td>
             <td class=TD>
                 <span class="font-medium break-all">{trap_title(&trap)}</span>
-                <span class="block text-xs text-slate-500">
+                <span class="block text-xs text-slate-500 dark:text-slate-400">
                     {kind}
                     {trap.uptime_text.clone().map(|u| format!(" · {u}"))}
                     {trap.acknowledged.then(|| view! { " · " {tr("ui-snmp-acknowledged")} })}
                 </span>
                 {trap.v1.clone().map(|h| view! {
-                    <span class="block font-mono text-xs text-slate-500">
+                    <span class="block font-mono text-xs text-slate-500 dark:text-slate-400">
                         {format!("{} {} {}/{}", h.enterprise, h.agent_addr, h.generic, h.specific)}
                     </span>
                 })}
@@ -338,7 +361,7 @@ fn TrapRow(trap: TrapOut) -> impl IntoView {
                     </summary>
                     <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
                         {trap.varbinds.into_iter().map(|v| view! {
-                            <dt class="break-all text-slate-500" title=v.oid.clone()>{v.name.clone()}</dt>
+                            <dt class="break-all text-slate-500 dark:text-slate-400" title=v.oid.clone()>{v.name.clone()}</dt>
                             <dd class="font-mono break-all">{v.value.clone()}</dd>
                         }).collect_view()}
                     </dl>
@@ -414,8 +437,7 @@ fn SenderCard() -> impl IntoView {
     };
     view! {
         <section class=CARD aria-labelledby="snmp-send-h">
-            <h2 id="snmp-send-h" class="mb-1 text-base font-semibold">{tr("ui-snmp-send")}</h2>
-            <p class="mb-3 text-xs text-slate-500">{tr("ui-snmp-send-hint")}</p>
+            <h2 id="snmp-send-h" class="mb-2 text-base font-semibold">{tr("ui-snmp-send")}</h2>
             <p class="mb-3 text-sm">
                 {move || ctx.target.with(|t| i18n.ta("ui-snmp-send-to", &[("target", if t.host.is_empty() { "—".to_owned() } else { t.host.clone() }), ("version", t.version.clone())]))}
                 " "
@@ -446,7 +468,7 @@ fn SenderCard() -> impl IntoView {
                     <label for="snmp-trap-vbs" class=LABEL>{tr("ui-snmp-varbinds")}</label>
                     <textarea id="snmp-trap-vbs" rows="4" class=format!("{INPUT} font-mono") spellcheck="false" aria-describedby="snmp-trap-vbs-hint"
                         prop:value=move || lines.get() on:input=move |ev| lines.set(event_target_value(&ev))></textarea>
-                    <p id="snmp-trap-vbs-hint" class="mt-1 text-xs text-slate-500">{tr("ui-snmp-varbind-lines-hint")}</p>
+                    <p id="snmp-trap-vbs-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("ui-snmp-varbind-lines-hint")}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <label class="flex items-center gap-2 text-sm">

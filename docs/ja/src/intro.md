@@ -1,6 +1,6 @@
 # はじめに
 
-wpg (web-packet-generator) は、Web GUI でパケットを組み立て、高レートで送信してネットワーク機器を検証するツールです。IS-IS や CLNP などの OSI 系を含む 180 以上のプロトコルに対応しています。Linux / macOS / Windows で動く `wpg` バイナリ 1 つに、サーバ、Web UI、コマンドラインツールが入っています。
+wpg (web-packet-generator) は、Web GUI でパケットを組み立て、高レートで送信してネットワーク機器を検証するツールです。IS-IS や CLNP などの OSI 系を含む 180 以上のプロトコルに対応しています。Linux / macOS / Windows で動く `wpg` バイナリ 1 つに、サーバー、Web UI、コマンドラインツールが入っています。
 
 送信は、自分が所有するか、試験を許可されたネットワークでだけ行ってください。[法的注意](legal.md) を参照してください。
 
@@ -27,7 +27,7 @@ wpg (web-packet-generator) は、Web GUI でパケットを組み立て、高レ
 | バックエンド | フレームを送り出す方式。Linux では `afpacket`、`afxdp`、`dpdk` が使えます。`pcap` (libpcap / Npcap / BPF) は全 OS で使えます。`pcapfile` は送信せずに pcapng ファイルへ書き出し (ドライラン)、`null` はベンチマーク用です。 |
 | `wpg doctor` | 権限、インタフェース、カーネル機能、ライブラリの自己診断。失敗した項目ごとに対処方法を表示します。 |
 
-`wpg` バイナリは、サーバ (`wpg serve`) とコマンドラインツール (`wpg send`、`wpg render`、`wpg template lint` など) を兼ねます。[CLI リファレンス](reference/cli.md) を参照してください。
+`wpg` バイナリは、サーバー (`wpg serve`) とコマンドラインツール (`wpg send`、`wpg render`、`wpg template lint` など) を兼ねます。[CLI リファレンス](reference/cli.md) を参照してください。
 
 ## このマニュアルの構成
 

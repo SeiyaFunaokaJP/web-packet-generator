@@ -692,6 +692,7 @@ pub(crate) fn JobForm(
                                     <select
                                         id="job-iface"
                                         class=move || input_class(iface_check().is_ok())
+                                        aria-invalid=move || (iface_check().is_err() && submitted.get()).to_string()
                                         disabled=move || !needs_iface()
                                         on:change=move |ev| iface.set(event_target_value(&ev))
                                     >
@@ -745,6 +746,7 @@ pub(crate) fn JobForm(
                                 <input
                                     id="job-dry"
                                     class=move || input_class(capture_check().is_ok())
+                                    aria-invalid=move || (capture_check().is_err() && submitted.get()).to_string()
                                     aria-describedby="job-dry-hint"
                                     prop:value=move || file_name.get()
                                     on:input=move |ev| file_name.set(event_target_value(&ev))
@@ -786,6 +788,7 @@ pub(crate) fn JobForm(
                         <input
                             id="job-count"
                             class=move || input_class(count_check().is_ok())
+                            aria-invalid=move || (count_check().is_err() && submitted.get()).to_string()
                             inputmode="numeric"
                             placeholder=tr("ui-jobs-from-template")
                             prop:value=move || count.get()
@@ -798,6 +801,7 @@ pub(crate) fn JobForm(
                         <input
                             id="job-duration"
                             class=move || input_class(duration_check().is_ok())
+                            aria-invalid=move || (duration_check().is_err() && submitted.get()).to_string()
                             placeholder="10s · 5m"
                             prop:value=move || duration.get()
                             on:input=move |ev| duration.set(event_target_value(&ev))
@@ -819,6 +823,7 @@ pub(crate) fn JobForm(
                                 <input
                                     id="job-burst"
                                     class=move || input_class(burst_check().is_ok())
+                                    aria-invalid=move || (burst_check().is_err() && submitted.get()).to_string()
                                     inputmode="numeric"
                                     placeholder="1"
                                     prop:value=move || burst.get()
@@ -831,6 +836,7 @@ pub(crate) fn JobForm(
                                 <input
                                     id="job-workers"
                                     class=move || input_class(workers_check().is_ok())
+                                    aria-invalid=move || (workers_check().is_err() && submitted.get()).to_string()
                                     inputmode="numeric"
                                     placeholder="1"
                                     disabled=move || !workers_ok()
