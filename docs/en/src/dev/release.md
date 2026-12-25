@@ -2,20 +2,20 @@
 
 ## Versioning
 
-The workspace has a single version (`[workspace.package] version` in `Cargo.toml`; each crate uses `version.workspace = true`). It follows [Semantic Versioning](https://semver.org/); breaking changes are possible until v1.0.
+The workspace has one version: `[workspace.package] version` in `Cargo.toml`. Each crate uses `version.workspace = true`. Versions follow [Semantic Versioning](https://semver.org/). Breaking changes are possible until v1.0.
 
 ## Release gates
 
-Before tagging, make sure all of the following are green. On top of the usual pre-push checks (CLAUDE.md) there are protocol, security and documentation gates.
+Before you tag, all of the following must pass: the usual pre-push checks, plus the protocol and security checks.
 
 ```sh
-# Pre-push checks
+# Pre-push checks (just ci)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 cargo check -p wpg-core -p wpg-protocols -p wpg-i18n --target wasm32-unknown-unknown
 
-# Protocols (golden pcaps and the tshark cross-check)
+# Protocols: golden pcaps and the tshark cross-check (just tshark)
 cargo test -p wpg-golden-tests
 WPG_TSHARK=1 cargo test -p wpg-golden-tests -- --ignored
 
@@ -26,26 +26,40 @@ cargo deny check
 
 The v1.0 release gate ([ROADMAP.md](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/ROADMAP.md), M12) additionally requires:
 
-- All P0 + P1 protocol golden pcaps and tshark cross-checks green.
-- Build, start and pcap-backend transmission confirmed on all three OSes.
-- The web UI end-to-end tests (`just e2e`) green, and zero i18n gaps in every language (`cargo test -p wpg-i18n`).
-- The screenshots and the builder GIF in `docs/{ja,en}/src/images/` regenerated with `just screenshots` when the UI changed (review them before committing).
-- Documentation complete in ja and en, with `docs/build.sh` passing.
-- `CHANGELOG.md` updated.
+- The golden pcaps and tshark cross-checks of every P0 and P1 protocol pass.
+- wpg builds, starts and sends with the pcap backend on all three operating systems.
+- The end-to-end tests of the web UI pass (`just e2e`), and no language lacks a key (`cargo test -p wpg-i18n`).
+- If the UI changed, the screenshots and the builder GIF in `docs/{ja,en}/src/images/` are regenerated with `just screenshots`. Review the images before you commit them.
+- The documentation is complete in ja and en, and `docs/build.sh` passes.
+- `CHANGELOG.md` is up to date.
 
 ## Steps
 
 1. Pass every gate above.
-2. Move the **Unreleased** entries of `CHANGELOG.md` into a section for the new version (`## [X.Y.Z] - YYYY-MM-DD`), adding anything since the last tag from the Conventional Commits. Call out upgrade notes (template schema, database or configuration changes, see [Upgrading](../operations/upgrade.md)).
-3. Bump the workspace version in `Cargo.toml` (also the `version` of the internal `wpg-*` entries in `[workspace.dependencies]`) and update `Cargo.lock` (`cargo check`).
+2. In `CHANGELOG.md`, move the **Unreleased** entries into a section for the new version (`## [X.Y.Z] - YYYY-MM-DD`). Add anything missing since the last tag from the Conventional Commits. Call out upgrade notes: changes to the template schema, the database or the configuration (see [Upgrading](../operations/upgrade.md)).
+3. Bump the workspace version in `Cargo.toml`, and the `version` of the internal `wpg-*` entries in `[workspace.dependencies]`. Run `cargo check` to update `Cargo.lock`.
 4. Commit as `release: vX.Y.Z` and create an annotated tag `vX.Y.Z` (`git tag -a vX.Y.Z -m "wpg X.Y.Z"`).
-5. Push the tag (`git push origin vX.Y.Z`). `.github/workflows/release.yml` builds the archives, writes `SHA256SUMS` and creates the GitHub Release with generated notes; edit the notes afterwards. Tags with a hyphen (`v1.0.0-rc.1`) become pre-releases. `scripts/release.sh` fails when the tag does not match the workspace version.
+5. Push the tag (`git push origin vX.Y.Z`). `.github/workflows/release.yml` builds the archives, writes `SHA256SUMS` and creates the GitHub Release with generated notes.
+6. Edit the release notes on GitHub.
 
-A manual run of the workflow (`workflow_dispatch`), or a pull request that touches the packaging (`scripts/release.sh`, `scripts/smoke-archive.sh`, `scripts/build.ps1`, `packaging/`, the Docker files, the workflow itself, or the Npcap loading code), builds and tests the archives and keeps them as workflow artifacts without publishing anything; use it to test the pipeline.
+A tag with a hyphen (`v1.0.0-rc.1`) becomes a pre-release. `scripts/release.sh` fails when the tag does not match the workspace version.
+
+### Test the pipeline without releasing
+
+The workflow also builds and tests the archives without publishing anything, and keeps them as workflow artifacts, in two cases:
+
+- You run the workflow manually (`workflow_dispatch`).
+- A pull request touches the packaging: `scripts/release.sh`, `scripts/smoke-archive.sh`, `scripts/build.ps1`, `packaging/`, the Docker files, the workflow itself or the Npcap loading code.
 
 ## Binary distribution
 
-Releases are built by `.github/workflows/release.yml`. Each target is built on its own runner by `scripts/release.sh` and checked by `scripts/smoke-archive.sh`; further jobs test the archives on their OS (below), and a final job publishes a GitHub Release with all archives and a `SHA256SUMS` file once every other job has passed. The release builds use a pinned trunk version (set in the workflow), so re-running a tag builds the same web UI.
+`.github/workflows/release.yml` builds the releases in three stages:
+
+1. Each target is built on its own runner by `scripts/release.sh` and checked by `scripts/smoke-archive.sh`.
+2. Further jobs test the archives on their operating system (see [What CI checks](#what-ci-checks)).
+3. Once every other job has passed, a final job publishes a GitHub Release with all archives and a `SHA256SUMS` file.
+
+The workflow pins the trunk version, so re-running a tag builds the same web UI.
 
 ### Targets
 
@@ -56,7 +70,12 @@ Releases are built by `.github/workflows/release.yml`. Each target is built on i
 | `wpg-<ver>-x86_64-apple-darwin.tar.gz` | `macos-14` (cross) | `pcap` | Intel Macs |
 | `wpg-<ver>-x86_64-pc-windows-msvc.zip` | `windows-latest` | `pcap` | Starts without Npcap; sending needs Npcap |
 
-Each archive holds `wpg` / `wpg.exe` (with the web UI embedded), `README.md`, `README.ja.md`, `CHANGELOG.md`, both licences, `templates/` and `packaging/` (systemd, launchd and Windows service samples). macOS and Windows can only send through libpcap / Npcap, so those binaries are built with the `pcap` feature. For Windows, `release.sh` downloads the Npcap SDK (version and SHA-256 pinned in the script, cached under `target/`) to link `wpcap.lib`; the SDK is not shipped. `wpg.exe` delay-loads `wpcap.dll` (`crates/wpg-cli/build.rs`), so it starts, and `wpg doctor` runs, on machines without Npcap. The binaries are **not signed or notarised**; see the macOS and Windows install pages for what users have to do.
+Each archive holds `wpg` or `wpg.exe` with the web UI embedded, `README.md`, `README.ja.md`, `CHANGELOG.md`, both licences, `templates/` and `packaging/` (systemd, launchd and Windows service samples).
+
+- **`pcap` feature.** macOS and Windows can only send through libpcap or Npcap, so those binaries are built with `pcap`.
+- **Npcap SDK.** For Windows, `release.sh` downloads the Npcap SDK to link `wpcap.lib`. The script pins the SDK version and SHA-256 and caches the download under `target/`. The SDK is not shipped.
+- **Starting without Npcap.** `wpg.exe` delay-loads `wpcap.dll` (`crates/wpg-cli/build.rs`). On a machine without Npcap, `wpg.exe` still starts and `wpg doctor` still runs.
+- **Signing.** The binaries are **not signed or notarised** (see [Signing](#signing)).
 
 ### What CI checks
 
@@ -68,7 +87,7 @@ Each archive holds `wpg` / `wpg.exe` (with the web UI embedded), `README.md`, `R
 | `Windows (build.ps1)` | `scripts\build.ps1` with the Npcap SDK in `C:\Npcap-SDK` (so it adds `pcap`), then runs the result |
 | `Docker (compose)` | `docker compose up --build --wait`, `/api/health` and `wpg doctor` in the container |
 
-Npcap cannot be installed unattended on the runners (silent installation is limited to the OEM edition), so sending through Npcap is not covered by CI; check it by hand on a Windows machine before a release.
+CI does not cover sending through Npcap. Only the OEM edition of Npcap installs silently, so the runners cannot install Npcap unattended. Before a release, test sending by hand on a Windows machine.
 
 ### Building an archive locally
 
@@ -80,12 +99,24 @@ scripts/smoke-archive.sh dist/wpg-*.tar.gz            # or: just smoke-archive <
 scripts/release.sh --checksums dist                   # SHA256SUMS of everything in dist/
 ```
 
-It needs `trunk` (`cargo install trunk --locked`) unless `--skip-frontend` is given, and refuses to package without `crates/wpg-web/dist/index.html` so no release ships without the web UI. On Windows run it from Git Bash (it uses `7z` or `zip`).
+- `release.sh` needs `trunk` (`cargo install trunk --locked`) unless you pass `--skip-frontend`.
+- `release.sh` refuses to package when `crates/wpg-web/dist/index.html` is missing, so no release ships without the web UI.
+- On Windows, run `release.sh` from Git Bash. The script uses `7z` or `zip`.
 
 ### Why not cargo-dist
 
-The roadmap planned cargo-dist. The pipeline uses a small script instead because wpg needs the Trunk front-end build before `cargo build` (the UI is embedded by `rust-embed`), and the archives carry templates and service files beside the binary. cargo-dist can do both through custom build-setup steps and `include`, but its generated workflow has to be regenerated whenever cargo-dist is upgraded. `release.sh` is the same script locally and in CI. Installers (shell / PowerShell / Homebrew / MSI) are not produced; revisit cargo-dist if they are wanted.
+The roadmap planned cargo-dist. The pipeline uses a small script instead, for two reasons:
+
+- Trunk must build the frontend before `cargo build`, because `rust-embed` embeds the UI in the binary.
+- The archives carry templates and service files beside the binary.
+
+cargo-dist can do both through custom build-setup steps and `include`. However, the workflow that cargo-dist generates has to be regenerated at every cargo-dist upgrade, while `release.sh` is the same script locally and in CI.
+
+The pipeline produces no installers (shell, PowerShell, Homebrew or MSI). Revisit cargo-dist if installers are wanted.
 
 ### Signing
 
-Not done yet. macOS users have to remove the quarantine attribute ([Install on macOS](../getting-started/install-macos.md)); Windows SmartScreen may warn about the unknown publisher ([Install on Windows](../getting-started/install-windows.md)). Signing and notarisation need an Apple Developer ID and a code-signing certificate, which the project does not have.
+The binaries are not signed yet. Signing and notarisation need an Apple Developer ID and a code-signing certificate, and the project has neither. Until then:
+
+- macOS users have to remove the quarantine attribute ([Install on macOS](../getting-started/install-macos.md)).
+- Windows SmartScreen may warn about an unknown publisher ([Install on Windows](../getting-started/install-windows.md)).
