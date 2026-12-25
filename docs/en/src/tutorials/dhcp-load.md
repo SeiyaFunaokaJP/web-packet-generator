@@ -12,7 +12,7 @@ Only use this against DHCP servers you own or are authorised to test. A burst of
 
 ## Before you start
 
-Build wpg and run from the repository root ([Installing on Linux](../getting-started/install-linux.md)). The template is `templates/scenarios/dhcp-discover-flood.wpg.yaml`; a single-frame example is `templates/protocols/app/dhcpv4-discover.wpg.yaml`. From Step 4 you need Linux, iproute2, dnsmasq (`sudo apt install dnsmasq-base`) and root.
+Build wpg and run from the repository root ([Install on Linux](../getting-started/install-linux.md)). The template is `templates/scenarios/dhcp-discover-flood.wpg.yaml`; a single-frame example is `templates/protocols/app/dhcpv4-discover.wpg.yaml`. From Step 4 you need Linux, iproute2, dnsmasq (`sudo apt install dnsmasq-base`) and root.
 
 ## Step 1. Read the template
 

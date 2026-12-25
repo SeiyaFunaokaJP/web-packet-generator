@@ -84,7 +84,7 @@ $ wpg render templates/scenarios/vlan-syn-flood.wpg.yaml -o /tmp/syn.pcapng \
 
 MAC アドレスは `--var src_mac=…` と `--var dst_mac=…` で設定します。宛先 MAC は、送信インタフェースから見た試験対象 (ネクストホップ) の MAC にします。
 
-## ステップ 4. count・seed・事前レンダリング
+## ステップ 4. 事前レンダリングとその場での展開
 
 ストリームの長さは固定 (`stream.count: 100000`) です。`wpg send` は小さなストリームをメモリに事前レンダリングし (既定のしきい値 256 MiB)、大きなものはその場で展開します。`--plan prerender` または `--plan onthefly` で強制できます。
 

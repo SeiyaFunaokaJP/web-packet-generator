@@ -6,59 +6,28 @@
 [![Security audit](https://github.com/SeiyaFunaokaJP/web-packet-generator/actions/workflows/audit.yml/badge.svg)](https://github.com/SeiyaFunaokaJP/web-packet-generator/actions/workflows/audit.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
-A high-performance, browser-driven packet generator for network verification, written entirely in Rust
-(backend, packet engine and the WASM frontend). Build arbitrary packets in a GUI and send them at very
-high rates to test network devices and topologies.
-
-> **Status: pre-release (0.x).** Milestones M0 to M11 (engine, transmit and receive, server, GUI, templates,
-> P0 to P2 protocols, deployment, documentation) are in place; the v1.0 release gate (M12) is in progress, and
-> some paths (AF_XDP zero-copy and DPDK on physical NICs, CML2) are not yet verified on real hardware. See
-> [ROADMAP.md](ROADMAP.md) for the roadmap and [CHANGELOG.md](CHANGELOG.md) for what has changed.
-
-## What is wpg?
-
-wpg lets network engineers, test engineers, lab users (CML2, EVE-NG, ...) and protocol implementers
-assemble packets layer by layer in a web GUI, and transmit them with a fast backend. The binary is named
-`wpg`; the web frontend is embedded in it, so a single executable is all you need.
+wpg builds packets in a web GUI and sends them at high rates to test network devices and topologies. It is
+written entirely in Rust: the packet engine, the server and the WASM frontend. The web UI is embedded in the `wpg`
+binary, so a single executable is all you need.
 
 ![Building Ethernet / IPv4 / UDP in the packet builder, with a source-address range](docs/en/src/images/builder.gif)
 
-What sets it apart:
+- **Deep protocol support**: more than 180 protocols, including OSI-family protocols such as IS-IS and CLNP.
+- **Fast transmission** through AF_PACKET, AF_XDP and DPDK.
+- **A GUI and shareable templates**, so anyone can reproduce a test.
 
-1. **Deep protocol support**, including OSI-family protocols such as IS-IS and CLNP.
-2. **Fast transmission** through AF_PACKET, AF_XDP and DPDK.
-3. **GUI plus shareable templates**, so anyone can reproduce a test.
+> **Status: pre-release (0.x).** Milestones M0 to M11 (engine, transmit and receive, server, GUI, templates,
+> P0 to P2 protocols, deployment, documentation) are in place, and the v1.0 release gate (M12) is in progress.
+> AF_XDP zero-copy and DPDK on physical NICs, and CML2, are not yet verified on real hardware. See
+> [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 
-Non-goals for v1: a full capture/analysis tool (this is not a Wireshark replacement), stateful sessions
-such as full TCP handshakes, and optimisation for attack tooling.
-
-## Key features
-
-- More than 180 protocols, from Ethernet, VLAN, IPv4/IPv6, TCP/UDP to routing (OSPF, BGP, IS-IS), OSI (CLNP, ES-IS),
-  MPLS / SR / SRv6, tunnels, timing / OAM and application protocols ([protocol reference](docs/en/src/reference/protocols.md))
-- Declarative protocol definitions that drive build, parse, GUI generation and documentation from one source
-- Auto-computed lengths, checksums and next-header fields, with Auto/Manual toggles and deliberate malformed packets
-- Field generators (range, list, random, counter, file, expr) and mass stream generation
-- Instant in-browser preview: `wpg-core` is compiled to WASM and shared with the server
-- YAML templates (`.wpg.yaml`) and bundles (`.wpgbundle`) for sharing; pcap/pcapng import
-- Rate control (pps / bps / line-rate %), bursts, multi-queue / multi-core sending, live statistics over WebSocket
-- Receive counters with tcpdump-style filters, signature-based loss / order / latency checks, pcapng capture
-- REST API with OpenAPI, password authentication (argon2id), optional TLS
-- UI and messages in Japanese, English, Chinese (Simplified / Traditional), Korean, German, French and Spanish (manual in Japanese and English)
+Use wpg only on networks and devices you own or are authorised to test. See
+[Legal notice and responsible use](#legal-notice-and-responsible-use).
 
 ## Quick start
 
-Three ways to get wpg running; [Choose how to install](docs/en/src/getting-started/overview.md) compares them:
-
-- **Linux lab host over SSH**: `scripts/deploy.sh` (or double-click `scripts\deploy.bat` on Windows) builds wpg on
-  the host and installs a service ([Deploying](docs/en/src/operations/deploy.md)).
-- **Docker on a Linux host**: `WPG_PASSWORD='change me' docker compose up -d --build`
-  ([Run with Docker](docs/en/src/getting-started/docker.md)).
-- **Build from source** on Linux, macOS or Windows, as below.
-
-You need [rustup](https://rustup.rs) and a clone of this repository. The setup script installs the rest (the
-pinned Rust toolchain with the WASM target, [trunk](https://trunkrs.dev), and on Windows the Npcap SDK) and lists the
-system packages it cannot install for you.
+Release binaries are not published yet, so you build wpg from source. You need [rustup](https://rustup.rs) and a
+clone of this repository.
 
 Linux / macOS:
 
@@ -68,7 +37,7 @@ Linux / macOS:
 ./target/release/wpg serve
 ```
 
-Windows (PowerShell; also install [Npcap](https://npcap.com/#download), which wpg needs to send):
+Windows (PowerShell). Also install [Npcap](https://npcap.com/#download), which wpg needs to send:
 
 ```powershell
 .\scripts\setup.ps1                # add -Just to also install the just task runner
@@ -76,21 +45,63 @@ Windows (PowerShell; also install [Npcap](https://npcap.com/#download), which wp
 .\target\release\wpg.exe serve
 ```
 
-Then open <http://127.0.0.1:8080> in your browser. `./scripts/run.sh` (Windows: `.\scripts\run.ps1`) does the last
-two steps in one go.
+Open <http://127.0.0.1:8080>, set the administrator password, and build or send a packet.
 
-How each OS sends: Linux uses AF_PACKET and needs no extra library (`--features pcap` adds the optional libpcap
-backend, which needs `libpcap-dev`). On macOS and Windows libpcap / Npcap is the only way to send, so the build
-scripts add the `pcap` backend by themselves: macOS ships libpcap, and on Windows `build.ps1` finds the Npcap SDK that
-`setup.ps1` unpacked to `C:\Npcap-SDK`.
+From the command line, render a bundled template to a file, then send it on a lab interface. On Linux and macOS:
 
-Sending needs privileges: on Linux run as root or use
-`sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg`; on Windows install Npcap (run as Administrator
-only if Npcap was installed in administrator-only mode); on macOS grant access to `/dev/bpf*`. Run `wpg doctor` to
-see what is missing.
+```sh
+./target/release/wpg render templates/examples/arp-sweep.wpg.yaml -o arp.pcapng   # needs no privileges
+./target/release/wpg ifaces                                                       # list the interfaces
+./target/release/wpg send templates/examples/arp-sweep.wpg.yaml -i eth1 --rate 1000pps
+```
 
-For development with hot reload (needs `cargo install cargo-watch --locked`): `just run` or `./scripts/run.sh --dev`.
-The step-by-step guides per OS are in [the manual](docs/en/src/getting-started/overview.md).
+Sending needs privileges. `wpg doctor` shows what is missing and how to fix it:
+
+| OS | What sending needs |
+|---|---|
+| Linux | Run as root, or `sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg` |
+| macOS | Run with `sudo`, or get access to `/dev/bpf*` |
+| Windows | Npcap. An Administrator terminal is needed only if Npcap was installed in administrator-only mode. |
+
+Notes on the build:
+
+- The setup script installs the pinned Rust toolchain with the WASM target and [trunk](https://trunkrs.dev), and on
+  Windows the Npcap SDK. It lists the system packages it cannot install for you.
+- `./scripts/run.sh` (Windows: `.\scripts\run.ps1`) builds and starts the server in one step.
+- Linux sends through AF_PACKET and needs no extra library. macOS and Windows send through libpcap / Npcap, and
+  the build scripts add that backend automatically.
+- For development with hot reload, use `just run` or `./scripts/run.sh --dev` (needs
+  `cargo install cargo-watch --locked`).
+
+Other ways to run wpg:
+
+- **On a Linux lab host over SSH**: `scripts/deploy.sh`, or double-click `scripts\deploy.bat` on Windows. The script
+  builds wpg on the host and installs a service. See [Deploying](docs/en/src/operations/deploy.md).
+- **With Docker on a Linux host**: `WPG_PASSWORD='change me' docker compose up -d --build`. See
+  [Run with Docker](docs/en/src/getting-started/docker.md).
+
+[Choose how to install](docs/en/src/getting-started/overview.md) compares the methods and links to the step-by-step
+guide for each OS.
+
+## Key features
+
+- More than 180 protocols: Ethernet, VLAN, IPv4/IPv6, TCP/UDP, routing (OSPF, BGP, IS-IS), OSI (CLNP, ES-IS),
+  MPLS / SR / SRv6, tunnels, timing / OAM and application protocols
+  ([protocol reference](docs/en/src/reference/protocols.md))
+- Lengths, checksums and next-header fields computed automatically, with a manual override for deliberately
+  malformed packets
+- Field generators (range, list, random, counter, file, expr) that turn one template into a stream of many frames
+- Instant preview in the browser: `wpg-core` is compiled to WASM and shared with the server
+- YAML templates (`.wpg.yaml`) and bundles (`.wpgbundle`) for sharing, and pcap / pcapng import
+- Rate control (pps, bps, % of line rate), bursts, multi-queue and multi-core sending, live statistics
+- Receive counters with tcpdump-style filters, signature-based loss / order / latency checks, pcapng capture
+- REST API with OpenAPI, password authentication (argon2id), optional TLS
+- Declarative protocol definitions: one source drives build, parse, the GUI and the documentation
+- UI and messages in Japanese, English, Chinese (Simplified / Traditional), Korean, German, French and Spanish.
+  The manual is in Japanese and English.
+
+Not goals for v1: a capture and analysis tool (wpg does not replace Wireshark), stateful sessions such as full TCP
+handshakes, and optimisation for attack tooling.
 
 ## Architecture
 
@@ -126,16 +137,17 @@ Workspace crates: `wpg-core`, `wpg-protocols`, `wpg-tx`, `wpg-rx`, `wpg-template
 | `pcapfile` | all | n/a | Writes pcapng instead of sending (dry run, CI) |
 | `null` | all | n/a | Benchmarks and tests |
 
-Minimum supported OS: Windows 10 21H2+, macOS 12+, Ubuntu 20.04+ (glibc 2.31). Windows transmission uses
-Npcap only and is positioned as "GUI plus low-to-medium rate".
+Minimum supported OS: Windows 10 21H2, macOS 12, Ubuntu 20.04 (glibc 2.31). Windows sends through Npcap only,
+which suits GUI use at low to medium rates.
 
 ## Documentation
 
-The user and developer manual is an mdBook in English ([`docs/en`](docs/en/src/SUMMARY.md)) and Japanese
-([`docs/ja`](docs/ja/src/SUMMARY.md)): installation on the three OSes, tutorials, the generated protocol, CLI,
-API and configuration references, operations (deployment, services, DPDK / AF_XDP, CML2, tuning) and the
-developer guide. It is published at <https://seiyafunaokajp.github.io/web-packet-generator/> and built locally with
-`just docs` (needs `cargo install mdbook --locked`).
+The manual is published at <https://seiyafunaokajp.github.io/web-packet-generator/> in English and Japanese. It
+covers installation, tutorials, the protocol, CLI, API and configuration references, operations and the developer
+guide.
+
+The sources are mdBook projects in [`docs/en`](docs/en/src/SUMMARY.md) and [`docs/ja`](docs/ja/src/SUMMARY.md).
+Build them locally with `just docs` (needs `cargo install mdbook --locked`).
 
 ## Roadmap
 

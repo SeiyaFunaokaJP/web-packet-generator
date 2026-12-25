@@ -1,13 +1,17 @@
 # Web UI end-to-end tests
 
-[Playwright](https://playwright.dev) tests that drive the real web UI against a
-real `wpg serve` (ROADMAP.md M4). They cover login / logout, the packet builder
-(layer stack, hex / tree preview, browser-vs-server parity, generators, the
-stream and send-time estimates, undo / redo, saving and loading templates), job
-creation on the `null` backend, the receive page (a signed dry-run job replayed
-by a `pcapfile` capture with verification: counters, the per-stream loss table,
-the first frames with a decoded frame, live filter validation), and the
-language switch, and smoke tests of the SNMP tool and the web terminal.
+[Playwright](https://playwright.dev) tests that drive the web UI against a real
+`wpg serve` (ROADMAP.md M4).
+
+| Spec | Covers |
+|---|---|
+| `auth.spec.ts` | Login and logout |
+| `builder.spec.ts` | Layer stack, hex / tree preview, browser-vs-server parity, generators, stream and send-time estimates, undo / redo, saving and loading templates |
+| `jobs.spec.ts` | Creating a job on the `null` backend |
+| `rx.spec.ts` | A signed dry-run job replayed by a `pcapfile` capture with verification: counters, the per-stream loss table, the first frames with one decoded, live filter validation |
+| `test.spec.ts` | A traffic test on the `null` backend and its result |
+| `i18n.spec.ts` | The language switch |
+| `snmp.spec.ts`, `terminal.spec.ts` | Smoke tests of the SNMP tool and the web terminal |
 
 ## Running
 
@@ -15,7 +19,8 @@ language switch, and smoke tests of the SNMP tool and the web terminal.
 just e2e
 ```
 
-or step by step, from the repository root:
+`just e2e` needs trunk and Node.js 20 or later. To run the steps by hand, from
+the repository root:
 
 ```sh
 (cd crates/wpg-web && trunk build --release)   # the UI; a debug build is ~100 MB of WASM and too slow
