@@ -2,77 +2,100 @@
 
 Status: draft
 
-Measure first with `wpg bench` and compare against the baseline in `docs/perf.md` (measured on `lo`, `null` and a veth / dummy interface on WSL2, not on real NICs; afpacket reached 2-3 Mpps on one core on WSL2). All flags below exist on both `wpg send` and `wpg bench` unless noted; see the [CLI reference](../reference/cli.md).
+```sh
+wpg bench --backend null                                        # the ceiling: frame generation only
+wpg bench --backend afpacket -i ens3 --duration 10              # baseline on the real interface
+wpg bench --backend afpacket -i ens3 --duration 10 --qdisc-bypass --batch 256 --auto-pin
+```
+
+Measure first with `wpg bench`, then compare with the baseline in `docs/perf.md`. That baseline was measured on `lo`, `null` and a veth / dummy interface on WSL2, not on real NICs. afpacket reached 2-3 Mpps on one core on WSL2.
+
+Unless noted, the options on this page exist on both `wpg send` and `wpg bench`. See the [CLI reference](../reference/cli.md).
 
 ## Where to start
 
-Change one thing at a time and measure each step with `wpg bench` (64-byte frames, about `--duration 10` seconds).
+Change one thing at a time. Measure each step with `wpg bench`, 64-byte frames and `--duration 10`.
 
-1. **Know the ceiling**: `wpg bench --backend null` measures frame generation without any transmit path. If a real interface gets close to it, wpg itself is the limit.
-2. **afpacket basics**: `--qdisc-bypass` (unless you need tc), `--batch` 64 / 128 / 256 / 512, and a comparison with `--no-tx-ring`.
-3. **Pin cores**: `--pin-core` (one worker) or `--auto-pin`. Keep the thread on the NIC's NUMA node with its interrupts, and set the governor to `performance` (see "IRQ affinity and CPU governor" below).
-4. **Add workers**: `--workers 2`, `4`, ... up to the number of queues, until the gain stops.
-5. **Change the backend**: if that is still not enough, try `afxdp` (`--xdp-mode`, `--busy-poll`), then `dpdk` ([DPDK and AF_XDP setup](dpdk-afxdp.md)). On virtual NICs (CML2 and the like) the gap is often small; see [CML2 notes](cml2.md#choosing-a-backend-on-cml2).
-6. **Tighten the rate**: run `wpg send` at the target rate, read the achieved rate and lateness in the final report, and adjust `--wait` / `--clock` (see "Rate accuracy" below).
-7. **Record it**: keep the environment (CPU, NIC and driver, kernel, command, `wpg bench --json` output) with the checklist in `docs/perf.md`.
+1. **Know the ceiling**: `wpg bench --backend null` measures frame generation without any transmit path. If a real interface gets close to that figure, wpg is the limit.
+2. **afpacket basics**: add `--qdisc-bypass` unless you need tc. Try `--batch` 64, 128, 256 and 512. Compare with `--no-tx-ring`.
+3. **Pin cores**: use `--pin-core` for one worker, or `--auto-pin`. Keep the thread on the NIC's NUMA node and set the governor to `performance`. See [IRQ affinity and CPU governor](#irq-affinity-and-cpu-governor).
+4. **Add workers**: `--workers 2`, `4` and so on, up to the number of queues, until the gain stops.
+5. **Change the backend**: try `afxdp` with `--xdp-mode` and `--busy-poll`, then `dpdk`. See [DPDK and AF_XDP setup](dpdk-afxdp.md). On virtual NICs such as CML2 the gap is often small. See [Choosing a backend on CML2](cml2.md#choosing-a-backend-on-cml2).
+6. **Tighten the rate**: run `wpg send` at the target rate and read the achieved rate and lateness in the final report. Then adjust `--wait` and `--clock`. See [Rate accuracy](#rate-accuracy-wait-mode---wait-and-clock---clock).
+7. **Record the result**: keep the CPU, NIC and driver, kernel, command and `wpg bench --json` output. Use the checklist in `docs/perf.md`.
 
 ## Core pinning: `--pin-core`
 
-`--pin-core <CORE>` pins the transmit thread to one CPU core (Linux). This stops the scheduler from migrating the thread and keeps caches warm. Choose a core that is not handling the NIC's interrupts, and preferably on the same NUMA node as the NIC (`lscpu`, `/sys/class/net/<if>/device/numa_node`). Keep the core free of other work (`isolcpus` or `taskset` for the rest).
+`--pin-core <CORE>` pins the transmit thread to one CPU core (Linux). The scheduler can no longer migrate the thread, and the caches stay warm.
+
+- Choose a core that does not handle the NIC's interrupts.
+- Prefer a core on the same NUMA node as the NIC. Check with `lscpu` and `/sys/class/net/<if>/device/numa_node`.
+- Keep other work off the core with `isolcpus`, or with `taskset` for the other processes.
 
 ## Batch size and ring depth
 
-- `--batch <N>`: frames handed to the backend per `send_batch` call. Larger batches mean fewer system calls (default 64 for `wpg send`, 256 for `wpg bench`). Too large a batch delays the rate limiter's pacing granularity. Try 64, 128, 256, 512.
-- `--ring-depth <N>`: number of frame slots in the afpacket TX ring (default 4096). The ring (and the afxdp UMEM) is capped at `--ring-bytes` / `tx.ring_bytes` in total (default 16 MiB), so on `lo` (16 KiB slots) the effective depth is 1024. Larger rings absorb bursts; they do not raise the sustained rate.
-- `--burst <N>` (`wpg send`): frames sent back to back per rate-control grant.
+| Option | Default | Effect |
+|---|---|---|
+| `--batch <N>` | 64 for `wpg send`, 256 for `wpg bench` | Frames handed to the backend per `send_batch` call. Larger batches mean fewer system calls, but too large a batch makes rate pacing coarser. Try 64, 128, 256 and 512. |
+| `--ring-depth <N>` | 4096 | Frame slots in the TX ring (afpacket, afxdp) or TX descriptors per queue (dpdk). A deeper ring absorbs bursts. It does not raise the sustained rate. |
+| `--burst <N>` | | `wpg send` only. Frames sent back to back per rate-control grant. |
+
+The afpacket ring and the afxdp UMEM are capped at `--ring-bytes` / `tx.ring_bytes` in total (default 16 MiB). On `lo`, where a slot is 16 KiB, the effective depth is therefore 1024.
 
 ## Memory limits
 
-These defaults suit most hosts; raise them only for the cases below. Each has a `wpg.toml` key (see the [configuration reference](../reference/config.md)) and, for `wpg send`, a command-line override.
+The defaults suit most hosts. Raise a limit only for the cases below. Each limit is a `wpg.toml` key; see the [configuration reference](../reference/config.md). `wpg send` can override the `tx.*` limits on the command line.
 
-- `tx.prerender_max_bytes` (256 MiB) and `tx.prerender_max_packets` (100M), `--prerender-max-bytes` / `--prerender-max-packets`: streams within both limits are built in full before sending (`--plan auto`); larger ones are built on the fly. Pre-rendered streams reach higher rates for templates whose fields cannot be patched in place, so raise the limits when such a stream just misses them and the host has the memory to spare. Lower them on small hosts that run several jobs at once.
-- `tx.ring_bytes` (16 MiB), `--ring-bytes`: memory per worker for the afpacket TX ring or the afxdp UMEM. Raise it together with `--ring-depth` when jumbo frames or long bursts need a deeper ring than 16 MiB holds. The memory is locked, so raise `ulimit -l` (systemd: `LimitMEMLOCK`) to match.
-- `server.preview_max` (256): most packets one preview request may render. Raise it to look further into a stream in one request; each request renders that many packets on the server.
-- `server.job_history` (100) and `server.job_history_db` (1000): finished jobs listed on the Jobs screen and kept in the database.
+| Key (default) | Option | What the limit controls | When to change it |
+|---|---|---|---|
+| `tx.prerender_max_bytes` (256 MiB), `tx.prerender_max_packets` (100M) | `--prerender-max-bytes`, `--prerender-max-packets` | With `--plan auto`, a stream within both limits is built in full before sending. A larger stream is built on the fly. | Pre-rendered streams reach higher rates when the template's fields cannot be patched in place. Raise the limits when such a stream slightly exceeds them and the host has memory to spare. Lower them on small hosts that run several jobs at once. |
+| `tx.ring_bytes` (16 MiB) | `--ring-bytes` | Memory per worker for the afpacket TX ring or the afxdp UMEM. | Raise it together with `--ring-depth` when jumbo frames or long bursts need a ring deeper than 16 MiB holds. The memory is locked, so raise `ulimit -l` (systemd: `LimitMEMLOCK`) to match. |
+| `server.preview_max` (256) | | Most packets one preview request may render. | Raise it to see further into a stream in one request. The server renders that many packets per request. |
+| `server.job_history` (100), `server.job_history_db` (1000) | | Finished jobs listed on the Jobs screen, and finished jobs kept in the database. | Raise them to keep a longer history. |
 
-## Ring versus `sendmmsg`: `--no-tx-ring`
+## TX ring or `sendmmsg`: `--no-tx-ring`
 
-The default afpacket path is the TPACKET_V3 TX ring: frames are copied into shared slots and a single `send()` per batch triggers transmission. `--no-tx-ring` uses `sendmmsg` instead (also the automatic fallback when the ring cannot be set up). On `lo` the two are within a few percent of each other (ring 1.44, sendmmsg 1.50 Mpps in release); on other drivers the result can differ, so measure both. The bench header prints which mode is active.
+By default, afpacket uses the TPACKET_V3 TX ring: wpg copies frames into shared slots, and one `send()` per batch starts transmission. `--no-tx-ring` uses `sendmmsg` instead. wpg also falls back to `sendmmsg` automatically when the ring cannot be set up.
+
+On `lo` the two paths are within a few percent of each other (release build: ring 1.44 Mpps, `sendmmsg` 1.50 Mpps). Other drivers can behave differently, so measure both. The bench header shows which path is active.
 
 ## `--qdisc-bypass`
 
-Skips the qdisc layer, about 30% faster on `lo`, but disables tc shaping/netem for the traffic. See [CML2 notes](cml2.md).
+`--qdisc-bypass` skips the qdisc layer and is about 30% faster on `lo`. tc shaping and netem no longer apply to the traffic. See [`--qdisc-bypass` in the CML2 notes](cml2.md#--qdisc-bypass).
 
 ## Rate accuracy: wait mode (`--wait`) and clock (`--clock`)
 
-The rate limiter (`wpg send`) is a token bucket. `--wait` chooses how it waits:
+`wpg send` paces frames with a token bucket. `--wait` chooses how the rate limiter waits:
 
-| `--wait` | Behaviour | CPU |
+| `--wait` | Behaviour | CPU use |
 |---|---|---|
-| `hybrid` (default) | `sleep` while the deadline is far away, busy-spin for the last 50 microseconds | a little, proportional to waiting |
-| `sleep` | `sleep` only | lowest |
-| `spin` | busy-spin only | a full core |
-| `busy-poll` | spin and service the backend meanwhile (afxdp: reap the completion ring, wake the driver); the default with `--busy-poll` | a full core |
+| `hybrid` (default) | Sleeps while the deadline is far away, then busy-spins for the last 50 microseconds | A little, in proportion to the waiting |
+| `sleep` | Sleeps only | Lowest |
+| `spin` | Busy-spins only | A full core |
+| `busy-poll` | Spins and services the backend meanwhile. With afxdp, the limiter reaps the completion ring and wakes the driver. This mode is the default with `--busy-poll` | A full core |
 
-Precision work (M8):
+wpg improves precision in three ways:
 
-- **The TX thread's timer slack is lowered from 50 to 1 microsecond** (`PR_SET_TIMERSLACK`, Linux, for the modes that sleep).
-- **Oversleep is learned**: a moving average of how late `sleep` actually woke up is subtracted from the next sleep (the rest is spun away).
-- **The clock is the TSC** (`--clock auto`, the default): on x86_64 with an invariant TSC (CPUID, or the Linux flags `constant_tsc` and `nonstop_tsc`) the pacer reads `rdtsc` directly, with the frequency calibrated once against `Instant`. A read costs a few ns, so each spin iteration is shorter and the lateness about halves. `--clock monotonic` restores `Instant`; where the TSC is not usable the pacer falls back automatically.
+- **Lower timer slack**: wpg lowers the TX thread's timer slack from 50 to 1 microsecond (`PR_SET_TIMERSLACK`, Linux) in the modes that sleep.
+- **Oversleep correction**: wpg keeps a moving average of how late `sleep` woke up and subtracts it from the next sleep. The rest of the wait is spun away.
+- **TSC clock**: with `--clock auto` (the default), the pacer reads `rdtsc` directly on x86_64 CPUs with an invariant TSC. wpg detects an invariant TSC from CPUID, or from the Linux flags `constant_tsc` and `nonstop_tsc`. A read costs a few nanoseconds, so each spin iteration is shorter and the lateness roughly halves. `--clock monotonic` switches back to the monotonic clock. Where the TSC is not usable, the pacer falls back to the monotonic clock automatically.
 
-Measurements in a container on `lo` (including a before/after comparison) are in `docs/perf.md`, section "Rate control precision". In short: `hybrid` at 1 kpps went from 74.5 to 10-15 microseconds mean lateness, `sleep` from 62-121 to 2-44 microseconds; the median lateness of the spinning modes is about 0.1 microsecond (0.03-0.06 with the TSC). The maximum (milliseconds) comes from the shared host taking the vCPU away and no wait mode removes it; for precision combine `--pin-core` / `--auto-pin` with `isolcpus`.
+Results measured in a container on `lo`, from the rate-control precision section of `docs/perf.md`:
 
-When the interval between frames is shorter than the wait resolution, the limiter grants several frames at once (`--burst`), so the *average* rate follows the target while individual spacing does not. `ifg=<duration>` forces a burst of 1. If the achieved rate is lower than requested, the path is the limit: a catch-up burst is capped (10 ms) so it never floods after a stall. The final report of `wpg send` includes the achieved ratio and the lateness (max, mean); `--json` also has p50 / p99 (`p50_jitter`, `p99_jitter`) and whether the TSC was used (`tsc`).
+| Mode at 1 kpps | Mean lateness before | Mean lateness after |
+|---|---|---|
+| `hybrid` | 74.5 µs | 10-15 µs |
+| `sleep` | 62-121 µs | 2-44 µs |
 
-## Multi-queue, multi-core sending (`--workers`)
+The median lateness of the spinning modes is about 0.1 µs, or 0.03-0.06 µs with the TSC. The maximum lateness is in the millisecond range. Such spikes occur when the shared host takes the vCPU away, and no wait mode removes them. For precision, combine `--pin-core` or `--auto-pin` with `isolcpus`.
 
-`--workers N` starts N TX workers. Each has its own thread and backend instance (afpacket: socket and TX ring; afxdp: socket and UMEM; dpdk: a TX queue of the shared port) and gets 1/N of the stream and of the rate (`--rate 1Mpps --workers 4` is 250 kpps per worker). Counters are summed and the final report lists every worker. `pcap` and `pcapfile` are limited to one worker.
+What to expect from the limiter:
 
-Queue assignment:
+- **Short intervals**: when the interval between frames is shorter than the wait resolution, the limiter grants several frames at once (`--burst`). The average rate follows the target, but the spacing of individual frames does not. `--rate ifg=<duration>` forces a burst of 1.
+- **Rate below the target**: the path is the limit. After a stall, the catch-up burst is capped at 10 ms of traffic, so wpg never floods the link.
+- **Report**: the final report of `wpg send` shows the achieved ratio and the lateness (max and mean). `--json` adds `p50_jitter`, `p99_jitter` and `tsc`, which tells whether the TSC was used.
 
-- **afxdp**: worker `i` binds NIC queue `--queue` + `i`. Create the queues with `ethtool -L <if> combined N` ([DPDK / AF_XDP](dpdk-afxdp.md)).
-- **dpdk**: the port is configured with `--queue` + N TX queues and worker `i` sends on TX queue `--queue` + `i`; the mbuf pool lives on the NIC's NUMA socket ([DPDK](dpdk-afxdp.md#dpdk)).
-- **afpacket**: the queue cannot be chosen directly; the kernel derives it from the sending CPU. With XPS configured (`/sys/class/net/<if>/queues/tx-<n>/xps_cpus`) it follows that map, otherwise with `--qdisc-bypass` it is "CPU number mod queue count". Pinning the workers to different cores spreads them over different queues.
+## Multi-queue, multi-core sending: `--workers`
 
 ```sh
 # 4 workers on a 4-queue NIC, pinned automatically to cores on the NIC's NUMA node
@@ -80,15 +103,28 @@ wpg bench --backend afxdp -i ens3 --workers 4 --auto-pin
 wpg send tpl.wpg.yaml -i ens3 --backend afpacket --qdisc-bypass --workers 4 --pin-cores 2,3,4,5
 ```
 
-## NUMA awareness (`--auto-pin`)
+`--workers N` starts N TX workers. Each worker has its own thread and backend instance, and gets 1/N of the stream and of the rate. For example, `--rate 1Mpps --workers 4` gives 250 kpps per worker. The counters are summed, and the final report lists every worker. `pcap` and `pcapfile` are limited to one worker.
 
-- `--auto-pin` pins the workers, in order, to cores on the NIC's NUMA node (`/sys/class/net/<if>/device/numa_node`). Only cores the process may use (`taskset` / cgroup cpuset) are chosen, and core 0 (which tends to collect interrupts and housekeeping) comes last. Without NUMA information (virtual NICs, single-node machines) the allowed cores are used in order. `--pin-cores` takes precedence.
-- Workers allocate their frame buffers after pinning themselves, so Linux's first-touch policy puts that memory on the core's node.
-- The afxdp UMEM is allocated on the NIC's node (`mbind(MPOL_PREFERRED)`); the backend line shows `NUMA node N`.
-- Keep the (TX completion) interrupts on cores of the same node too (see "IRQ affinity" below).
+How each backend assigns workers to queues:
+
+| Backend | Per worker | Queue assignment |
+|---|---|---|
+| `afxdp` | A socket and a UMEM | Worker `i` binds NIC queue `--queue` + `i`. Create the queues with `ethtool -L <if> combined N`. See [AF_XDP](dpdk-afxdp.md#af_xdp). |
+| `dpdk` | A TX queue of the shared port | The port is configured with `--queue` + N TX queues, and worker `i` sends on TX queue `--queue` + `i`. The mbuf pool is on the NIC's NUMA socket. See [DPDK](dpdk-afxdp.md#dpdk). |
+| `afpacket` | A socket and a TX ring | The queue cannot be chosen directly. The kernel derives the queue from the sending CPU. With XPS configured (`/sys/class/net/<if>/queues/tx-<n>/xps_cpus`), the kernel follows that map. Otherwise, with `--qdisc-bypass`, the queue is the CPU number modulo the queue count. Pin the workers to different cores to spread them over different queues. |
+
+## NUMA placement: `--auto-pin`
+
+- `--auto-pin` pins the workers, in order, to cores on the NIC's NUMA node (`/sys/class/net/<if>/device/numa_node`).
+- wpg uses only the cores the process may use (`taskset`, cgroup cpuset). Core 0 comes last because it tends to collect interrupts and housekeeping.
+- Without NUMA information, as on virtual NICs and single-node machines, wpg uses the allowed cores in order.
+- `--pin-cores` takes precedence over `--auto-pin`.
+- A worker allocates its frame buffers after it is pinned, so Linux's first-touch policy puts that memory on the core's node.
+- The afxdp UMEM is allocated on the NIC's node (`mbind(MPOL_PREFERRED)`). The backend line shows `NUMA node N`.
+- Keep the TX-completion interrupts on cores of the same node. See [IRQ affinity and CPU governor](#irq-affinity-and-cpu-governor).
 
 ## IRQ affinity and CPU governor
 
-- Spread or pin NIC interrupts: `cat /proc/interrupts | grep <if>`, `echo <mask> | sudo tee /proc/irq/<n>/smp_affinity`; stop `irqbalance` when pinning by hand. Keep the TX thread and the TX-completion IRQ on the same NUMA node (not necessarily the same core).
-- Use the `performance` governor: `sudo cpupower frequency-set -g performance`. In a VM the governor is controlled by the host; ask the CML2 host admin.
-- Disable deep C-states if latency spikes appear; disable SMT sibling load on the pinned core.
+- **Interrupts**: find the NIC's interrupts with `grep <if> /proc/interrupts`. Pin them with `echo <mask> | sudo tee /proc/irq/<n>/smp_affinity`. Stop `irqbalance` when you pin by hand. Keep the TX thread and the TX-completion IRQ on the same NUMA node. They do not need to share a core.
+- **Governor**: use `performance`: `sudo cpupower frequency-set -g performance`. In a VM the host controls the governor, so ask the CML2 host admin.
+- **Latency spikes**: disable deep C-states, and keep load off the SMT sibling of the pinned core.
