@@ -1,8 +1,10 @@
 # Web terminal (SSH / Telnet)
 
-The wpg UI can open SSH and Telnet sessions to the devices under test. While sending packets you can watch the counters and logs of the peer without a separate terminal program (Tera Term, PuTTY) or jump host. The wpg server opens the connections, so it also works in labs where your PC cannot reach the devices directly (CML2, EVE-NG, closed hardware labs). The design is recorded in [ADR-0011](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/docs/adr/0011-web-terminal.md).
+Open SSH and Telnet sessions to the devices under test from the wpg UI. You can watch a device's counters and logs while you send packets, without a separate terminal program or jump host.
 
-## Enabling it
+The wpg server opens the connections. The web terminal therefore also works in labs your PC cannot reach directly, such as CML2, EVE-NG or a closed hardware lab. The design is recorded in [ADR-0011](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/docs/adr/0011-web-terminal.md).
+
+## Enable the web terminal
 
 The web terminal is disabled by default. Add a `[terminal]` section to `wpg.toml` and restart the server.
 
@@ -18,12 +20,14 @@ max_sessions = 8                               # simultaneous sessions, all user
 | Key | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | Enable the web terminal |
-| `allowed_targets` | `[]` | Targets sessions may connect to; empty = any target |
-| `record_sessions` | `true` | Allow session logs (`false` disables server-side logs) |
-| `idle_timeout_secs` | `1800` | Seconds without input or output before a session is closed; `0` = never |
-| `max_sessions` | `8` | Simultaneous sessions |
+| `allowed_targets` | `[]` | Targets sessions may connect to. Empty allows any target |
+| `record_sessions` | `true` | Allow session logs on the server |
+| `idle_timeout_secs` | `1800` | Seconds without input or output before a session is closed. `0` never closes it |
+| `max_sessions` | `8` | Simultaneous sessions, counted across all users |
 
-Environment variables work as well (`WPG_TERMINAL__ENABLED=true`, `WPG_TERMINAL__ALLOWED_TARGETS='["10.0.0.0/8"]'`). Check the file with `wpg config validate`; it warns when the terminal is enabled with an empty `allowed_targets` on a non-loopback address.
+Environment variables set the same keys, for example `WPG_TERMINAL__ENABLED=true` or `WPG_TERMINAL__ALLOWED_TARGETS='["10.0.0.0/8"]'`.
+
+Run `wpg config validate` to check the file. The command warns when the terminal is enabled on a non-loopback address with an empty `allowed_targets`.
 
 ### allowed_targets syntax
 
@@ -36,99 +40,112 @@ Environment variables work as well (`WPG_TERMINAL__ENABLED=true`, `WPG_TERMINAL_
 | `[2001:db8::1]:830` | IPv6 address and port |
 | `10.0.0.0/8`, `2001:db8::/32` | An address block (CIDR) |
 
-Host name entries match the name the user typed. Address and CIDR entries match the addresses the name resolves to, and the session only connects to the addresses that matched. The checked address is the one dialled, so changing DNS afterwards cannot bypass the list.
+Host name entries are compared with the name the user typed. Address and CIDR entries are compared with the addresses that name resolves to, and the session connects only to an address that matched. Changing DNS afterwards cannot bypass the list.
 
-## Using it
+## Connect to a device
 
 Open **Terminal** in the sidebar (shortcut `g c`).
 
-1. In the connection form choose the protocol (SSH / Telnet), host, port (default 22 / 23) and, for SSH, the user name.
-2. Choose the SSH authentication:
-   - **Password**: log in with the password. Leave it empty to get the server's prompts (keyboard-interactive, password) in a dialog. A single hidden keyboard-interactive prompt ("Password:", common on network devices) is answered with the password you entered.
-   - **Private key**: paste or load an OpenSSH, PEM or PuTTY `.ppk` key; passphrases are supported.
-3. **Connect** opens a new tab. Several tabs can be open at once and they stay connected while you use other pages.
+1. In the **Connect** form, set **Protocol** (SSH or Telnet), **Host** and **Port**. An empty port means 22 for SSH and 23 for Telnet. SSH also needs **User name**.
+2. For SSH, choose the **Authentication**:
+   - **Password**: wpg logs in with the password you enter. Leave the field empty to answer the server's login prompts in a dialog instead. Many network devices ask with a single hidden "Password:" prompt; wpg answers that prompt with the password you entered.
+   - **Private key**: paste or load an OpenSSH, PEM or PuTTY `.ppk` key. Keys with a passphrase are supported.
+3. Press **Connect**. The session opens in a new tab.
 
-**Save profile** stores the protocol, host, port, user name, authentication method and log options in the browser (localStorage). Passwords, keys and passphrases are never stored.
+Several tabs can be open at once. Sessions stay connected while you use other pages.
 
-### First connection to an SSH host
+**Save profile** stores the protocol, host, port, user name, authentication method and log options in the browser. Passwords, keys and passphrases are never stored.
 
-For a host it has not seen before, wpg shows the host key algorithm and its SHA-256 fingerprint (`SHA256:...`). Compare it with the real value before you continue, for example:
+### Confirm the host key on the first SSH connection
 
-- run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the host itself;
-- run `ssh-keyscan -p 22 host | ssh-keygen -lf -` from a machine with a trusted path to the host;
-- on network devices, convert the public key the device shows (`show crypto key mypubkey rsa` on Cisco IOS, ...) to OpenSSH format and pass it to `ssh-keygen -lf`; some devices print MD5 or hexadecimal fingerprints, so compare like with like.
+For a host wpg has not seen before, a dialog shows the host key algorithm and its SHA-256 fingerprint (`SHA256:...`). Compare the fingerprint with the real one before you continue. To get the real one:
+
+- On the host itself, run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+- From a machine with a trusted path to the host, run `ssh-keyscan -p 22 host | ssh-keygen -lf -`.
+- On a network device, convert the public key the device shows to OpenSSH format and pass it to `ssh-keygen -lf`. On Cisco IOS the command is `show crypto key mypubkey rsa`. Some devices print MD5 or hexadecimal fingerprints, so compare the same format.
 
 Then choose:
 
-- **Trust and save**: store the key in the server's `<data_dir>/terminal/known_hosts` (OpenSSH known_hosts format) and connect. Later connections are silent.
-- **Connect once**: connect without storing the key (useful for lab devices that are rebuilt often).
-- **Cancel**: do not connect.
+| Button | Result |
+|---|---|
+| **Trust and save** | Stores the key in `<data_dir>/terminal/known_hosts` on the server and connects. Later connections do not ask again |
+| **Connect once** | Connects without storing the key. Useful for lab devices that are rebuilt often |
+| **Cancel** | Does not connect |
 
-When a host presents a key that differs from the stored one, the connection is refused (possible man-in-the-middle) and both keys are shown. If the change is expected (device replaced, keys regenerated), remove the stored key under **Known hosts** at the bottom of the page and connect again to confirm the new key. You can also pre-seed `known_hosts` with lines from `ssh-keyscan`.
+`known_hosts` uses the OpenSSH format, so you can also add lines from `ssh-keyscan` to the file in advance.
 
-### Through jump hosts (ProxyJump)
+When a host presents a key that differs from the stored one, wpg refuses the connection and shows both keys. The cause may be a man-in-the-middle attack. If the change is expected, for example after a device was replaced or its keys were regenerated, remove the stored key under **Known hosts** at the bottom of the page. Then connect again and confirm the new key.
 
-Under **Jump hosts (ProxyJump)** in the connection form, press **Add jump host** and enter the SSH servers to go through, nearest first (up to 4). It works like OpenSSH's `ssh -J ops@bastion,ops@inner admin@r1`: one click reaches the device behind them, without typing `ssh` on each hop.
+### Connect through jump hosts (ProxyJump)
+
+Under **Jump hosts (ProxyJump)** in the connection form, press **Add jump host** and enter the SSH servers to go through, nearest first. Up to 4 jump hosts are allowed. One click then reaches the device behind them, like `ssh -J ops@bastion,ops@inner admin@r1` in OpenSSH.
 
 ```
 browser ── wpg server ──SSH── jump 1 ──SSH── jump 2 ──SSH / Telnet── device
 ```
 
-- The wpg server only connects to jump host 1 itself. Jump host 2 and the device are reached through a `direct-tcpip` channel opened on the previous jump host (the mechanism behind OpenSSH's `-W` / `ProxyJump`), so `AllowTcpForwarding` must be enabled in the jump hosts' `sshd`.
-- Each hop's host key is confirmed on first contact, exactly as for a direct connection. The dialog and the login prompts name the hop they belong to.
-- Each hop logs in with its own password or private key. An empty password is asked for at that hop. Keys and passwords are not stored in profiles (the jump hosts' host, port and user are).
-- The final target can be SSH or Telnet, so a terminal server's Telnet ports behind a bastion work too.
-- When something fails, the error names the jump host it happened at (for example "at jump host 10.0.0.1:22").
-- The audit log and `GET /api/terminal/status` record the jump hosts (`via`).
+- **Forwarding**: the wpg server connects only to jump host 1. Each later hop is reached through a `direct-tcpip` channel on the previous jump host, as with OpenSSH's `-W` and `ProxyJump`. The jump hosts' `sshd` must therefore have `AllowTcpForwarding` enabled.
+- **Host keys**: each hop's host key is confirmed on first contact, as for a direct connection. The dialog and the login prompts name the hop they belong to.
+- **Login**: each hop has its own password or private key. With an empty password, wpg asks at that hop. A profile stores each jump host's host, port and user name, but no keys or passwords.
+- **Final target**: the device can be SSH or Telnet, so a terminal server's Telnet ports behind a bastion work too.
+- **Errors**: the message names the jump host where the failure happened, for example "(at jump host 10.0.0.1:22)".
+- **Audit**: the audit log and `GET /api/terminal/status` record the jump hosts as `via`.
 
-**Allowlist**: `allowed_targets` applies to every hop, jump hosts included. The first jump host is resolved by the wpg server and checked like a direct target. Later hops and the final target are resolved by the jump host, so a host name is matched against name entries (`r1.lab`, `*.lab.example`) and an IP address against address / CIDR entries; a target given by name is not admitted by a CIDR entry.
+`allowed_targets` applies to every hop, jump hosts included:
+
+- The wpg server resolves the first jump host and checks it like a direct target.
+- The jump host resolves the later hops and the final target. A host name is therefore compared with name entries only (`r1.lab`, `*.lab.example`), and an IP address with address and CIDR entries only. A CIDR entry does not admit a target given by name.
 
 ### Telnet
 
-The Telnet client only answers the server's option requests (ECHO, SGA, NAWS window size, terminal type `XTERM-256COLOR`, BINARY); it never starts a negotiation, so raw TCP console ports of terminal servers (CML2, EVE-NG consoles) never see stray bytes. Enter is sent as CR NUL as the NVT rules require.
+The Telnet client only answers the server's option requests: ECHO, SGA, NAWS (window size), terminal type `XTERM-256COLOR` and BINARY. The client never starts a negotiation, so the raw TCP console ports of terminal servers, CML2 and EVE-NG receive no stray bytes. Enter is sent as CR NUL, as the NVT rules require.
 
-### Copy and paste
+### Copy, paste and find
 
 | Action | How |
 |---|---|
-| Copy | Select (copied automatically by default), `Ctrl+Shift+C`, `Ctrl+Insert` |
-| Paste | Right / middle click, `Ctrl+Shift+V`, `Shift+Insert`, `Ctrl+V` |
-| Find | The search box of the toolbar (Enter: next, Shift+Enter: previous) |
+| Copy | Select text (copied automatically by default), `Ctrl+Shift+C`, `Ctrl+Insert` |
+| Paste | Right or middle click, `Ctrl+Shift+V`, `Shift+Insert`, `Ctrl+V` |
+| Find | The search box in the toolbar. Enter finds the next match, Shift+Enter the previous one |
 
-Pasting several lines shows the line count and a preview first (can be switched off). With a **pause per line** each line is followed by that many milliseconds, for consoles with small input buffers when pasting configurations. **Send file** sends a text file after the same confirmation.
+- **Several lines**: before pasting more than one line, wpg shows the line count and a preview. You can switch the confirmation off.
+- **Pause per line**: wpg waits the set number of milliseconds after each line. Use the pause when you paste a configuration into a console with a small input buffer.
+- **Send file** sends a text file after the same confirmation.
 
-Browsers only allow the clipboard API on HTTPS or localhost. Over plain HTTP from another host, right-click paste cannot read the clipboard: use `Ctrl+V` or `Shift+Insert` (copying still works).
+Font size, scrollback lines, copy on select, right-click paste, the paste confirmation and the pause per line are under **Terminal settings**. The settings are stored in the browser.
 
-Font size, scrollback lines, copy on select, right-click paste, paste confirmation and the pause per line are in **Terminal settings** and stored in the browser.
+Browsers allow clipboard access only on HTTPS or localhost. Over plain HTTP from another host, right-click paste cannot read the clipboard, so use `Ctrl+V` or `Shift+Insert`. Copying still works.
 
-### Session logs
+### Record session logs
 
-With `record_sessions = true`, "Record a session log on the server" (on by default) writes what the remote side sends to `<data_dir>/terminal-logs/`, named like `20261027-101500_ssh_r1.lab_22_ab12cd34.log` (UTC time, protocol, host, port, session id).
+With `record_sessions = true`, the **Record a session log on the server** option in the connection form is on by default. wpg then writes what the remote side sends to `<data_dir>/terminal-logs/`.
 
-- Only the remote side's output is recorded, never your keystrokes (input that is not echoed, such as passwords, does not end up in the log).
-- By default escape sequences are removed (Tera Term's "plain text"); without stripping, `cat` replays the log with colours.
-- **Start log / Stop log** in the toolbar control recording during a session; restarting creates a new file.
-- A file stops growing at 256 MiB (the session continues).
-- The **Session logs** list downloads and deletes logs; a log that is being written cannot be deleted.
-- Logs are never deleted automatically; manage retention yourself. Files are created with mode 0600.
+A log is named like `20261027-101500_ssh_r1.lab_22_ab12cd34.log`: UTC time, protocol, host, port and session id.
 
-Without server-side logs, **Save scrollback** saves the terminal's scrollback from the browser as a text file.
+- Only the remote side's output is recorded, never your keystrokes. Input that is not echoed, such as a password, does not reach the log.
+- **Plain text log (remove escape sequences)** is on by default. With the option off, `cat` replays the log with colours.
+- **Start log** and **Stop log** in the toolbar control recording during a session. Starting again creates a new file.
+- A file stops growing at 256 MiB. The session continues.
+- The **Session logs** list downloads and deletes logs. A log that is still being written cannot be deleted.
+- Logs are never deleted automatically, so manage retention yourself. Files are created with mode 0600.
+
+**Save scrollback** saves the terminal's scrollback from the browser as a text file. The button works without server-side logs.
 
 ## Security
 
-With the web terminal enabled the wpg server becomes a jump host into the test network:
+With the web terminal enabled, the wpg server becomes a jump host into the test network.
 
-- **Restrict the targets**: list only the lab ranges in `allowed_targets`. Left empty, everyone who can log in to wpg can reach any host the server can reach, management networks and internal servers included.
-- **Use HTTPS**: passwords and private keys travel from the browser to the wpg server. Away from localhost use `wpg serve --tls` or a certificate ([Authentication and TLS](security.md)).
-- **No stored secrets**: wpg never writes passwords, keys or passphrases to disk; they stay in memory while the connection is being set up. The browser tab keeps what you typed in memory for reconnecting until the tab is closed.
-- **Audit trail**: session start, end and refusals are logged with target `wpg::audit` (wpg user, client address, target, login name, end reason, bytes in / out, log file). `RUST_LOG=wpg::audit=info` prints only audit events. Storing / removing host keys and deleting logs are logged as well.
-- **Access**: only logged-in users; the WebSocket only accepts same-origin connections (including a reverse proxy configured in `server.base_url`). Users with the viewer role (P1) cannot open sessions.
-- **Idle timeout and session limit**: abandoned sessions are closed after `idle_timeout_secs`; `max_sessions` caps simultaneous sessions.
-- **Legacy algorithms**: to reach old network equipment, SHA-1 key exchange and CBC ciphers are offered with the lowest priority; they are only used when the device offers nothing better.
+- **Restrict the targets**: list only the lab ranges in `allowed_targets`. With an empty list, everyone who can log in to wpg can reach any host the server can reach, including management networks and internal servers.
+- **Use HTTPS**: passwords and private keys travel from the browser to the wpg server. Away from localhost, use `wpg serve --tls` or a certificate. See [Authentication and TLS](security.md).
+- **No stored secrets**: wpg never writes passwords, keys or passphrases to disk. The server holds them in memory only while the connection is being set up. The browser tab keeps what you typed in memory for reconnecting, until you close the tab.
+- **Audit trail**: session starts, ends and refusals are logged with the target `wpg::audit`. Each entry has the wpg user, client address, target, login name, end reason, bytes in and out, and the log file. Storing or removing a host key and deleting a log are logged as well. `RUST_LOG=wpg::audit=info` prints only audit events.
+- **Access**: only logged-in users can open sessions, and users with the viewer role cannot. The WebSocket accepts same-origin connections only, which includes a reverse proxy configured in `server.base_url`.
+- **Idle timeout and session limit**: `idle_timeout_secs` closes abandoned sessions, and `max_sessions` caps simultaneous sessions.
+- **Legacy algorithms**: to reach old network equipment, wpg offers SHA-1 key exchange and CBC ciphers at the lowest priority. They are used only when the device offers nothing better.
 
 ## Reverse proxy
 
-Behind a reverse proxy, forward the WebSocket upgrade of `/api/terminal/ws` like that of `/api/ws`. nginx:
+Behind a reverse proxy, forward the WebSocket upgrade of `/api/terminal/ws` as you do for `/api/ws`. Example for nginx:
 
 ```nginx
 location /api/terminal/ws {
@@ -154,16 +171,22 @@ Keep `proxy_read_timeout` above `idle_timeout_secs`.
 | GET | `/api/terminal/known-hosts` | Stored host keys |
 | DELETE | `/api/terminal/known-hosts/{host}/{port}` | Remove a host key |
 
-On the WebSocket, send `{"type":"connect","protocol":"ssh","host":"r1","username":"admin","password":"...","cols":120,"rows":40}` first. The server answers with JSON `state`, `host_key`, `auth_prompt`, `connected`, `record`, `error` and `closed` messages and sends the terminal output as binary frames; keystrokes go back as binary frames (or `{"type":"input","data":"..."}`). See `TerminalClientMessage` / `TerminalServerMessage` in the [API reference](../reference/api.md).
+On the WebSocket, send a `connect` message first:
+
+```json
+{"type":"connect","protocol":"ssh","host":"r1","username":"admin","password":"...","cols":120,"rows":40}
+```
+
+The server answers with JSON messages of type `state`, `host_key`, `auth_prompt`, `connected`, `record`, `error` and `closed`. Terminal output arrives as binary frames. Send keystrokes as binary frames or as `{"type":"input","data":"..."}`. See `TerminalClientMessage` and `TerminalServerMessage` in the [API reference](../reference/api.md).
 
 ## Troubleshooting
 
-| Message | Cause and fix |
+| Message or symptom | Cause and fix |
 |---|---|
-| "This host is not in the server's allowed targets" | Add it to `allowed_targets` and restart the server |
-| "the host key has changed" | The device's key changed. If that is legitimate, remove the old key under **Known hosts** |
-| "SSH error: No common ... algorithm" | The device shares no algorithm with wpg; enable newer ones on the device (aes-ctr, ecdh, ed25519, ...) |
-| "Login failed" | Check user name, password or key; some devices disable public key authentication |
-| "The connection failed" at a jump host | The jump host cannot reach the next hop, or its `sshd` has `AllowTcpForwarding no` |
-| Right-click paste does nothing | You use plain HTTP from another host; use `Ctrl+V` / `Shift+Insert` or HTTPS |
-| Garbled layout | Resizing the window notifies the device; for Telnet devices without NAWS set the size on the device (`terminal length 0`, ...) |
+| "This host is not in the server's allowed targets" | Add the host to `allowed_targets` and restart the server |
+| "the host key has changed" | The device's key changed. If the change is legitimate, remove the old key under **Known hosts** |
+| "SSH error: No common ... algorithm" | The device shares no algorithm with wpg. Enable newer ones on the device, such as aes-ctr, ecdh or ed25519 |
+| "Login failed" | Check the user name, password or key. Some devices disable public key authentication |
+| "The connection failed" with "(at jump host ...)" | The jump host cannot reach the next hop, or its `sshd` has `AllowTcpForwarding no` |
+| Right-click paste does nothing | You are using plain HTTP from another host. Use `Ctrl+V` or `Shift+Insert`, or switch to HTTPS |
+| Garbled layout | Resizing the window notifies the device. On a Telnet device without NAWS, set the size on the device, for example with `terminal length 0` |

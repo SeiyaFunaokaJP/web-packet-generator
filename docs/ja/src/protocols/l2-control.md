@@ -2,9 +2,9 @@
 
 Status: draft
 
-LLDP / CDP / STP / LACP・Marker / EAPOL / PPPoE / PPP の補足です。定義は `crates/wpg-protocols/src/l2control.rs`、サンプルは `templates/protocols/l2/` にあります。
+wpg は LLDP、CDP、STP、LACP・Marker、EAPOL、PPPoE、PPP (LCP、IPCP) のビルドとデコードに対応しています。サンプルは `templates/protocols/l2/` に、定義は `crates/wpg-protocols/src/l2control.rs` にあります。
 
-## 到達経路とサンプル
+## 対応プロトコルとサンプル
 
 | id | プロトコル | 下位レイヤ | サンプル |
 |---|---|---|---|
@@ -18,20 +18,28 @@ LLDP / CDP / STP / LACP・Marker / EAPOL / PPPoE / PPP の補足です。定義�
 | `pppoe_session` | PPPoE Session | `ethernet2` EtherType `0x8864` | `pppoe-ppp-lcp.wpg.yaml` |
 | `ppp` / `ppp_lcp` / `ppp_ipcp` | PPP (LCP / IPCP) | `pppoe_session` | `pppoe-ppp-lcp.wpg.yaml`、`pppoe-ppp-ipcp.wpg.yaml` |
 
+サンプルを試すには、キャプチャファイルに書き出します。
+
+```sh
+wpg render templates/protocols/l2/lldp.wpg.yaml -o lldp.pcapng
+```
+
 ## Auto になるフィールド
 
 - `cdp.checksum`: RFC 1071 のインターネットチェックサム。
 - `eapol.length`、`pppoe_discovery.length`、`ppp_lcp.length` / `ppp_ipcp.length`: 後続部分の長さ。
-- `ppp.protocol`: 次のレイヤ (LCP / IPCP / IPv4 / IPv6 …) から決まります。
-- CDP / PPPoE / LCP / IPCP の TLV・オプションの長さ欄。
+- `ppp.protocol`: 次のレイヤ (LCP、IPCP、IPv4、IPv6 など) から決まります。
+- CDP / PPPoE / LCP / IPCP の TLV とオプションの長さ欄。
 
 ## 制約と近似
 
-- **LLDP の TLV 長は Auto になりません。** LLDP の TLV ヘッダは 7 ビット type + 9 ビット length で、エンジンの TLV 型はオクテット単位の幅しか扱えません。そのため `tlvs` は `{ type: uint(7), length: uint(9), value }` のリストとして表現され、`length` は手動です。値を変えたら `length` も合わせてください。末尾の End TLV (type 0) も明示的に置きます。
-- **CDP のチェックサム**は標準のインターネットチェックサムを計算します。Cisco 実装は PDU 長が奇数のとき末尾オクテットを符号拡張する癖があるため、**奇数長の PDU では実機と値が一致しません。** TLV を偶数長に揃えるか、チェックサムを手動で設定してください。
-- **STP** は IEEE 802.1D の Configuration BPDU (35 オクテット) を正確に型付けします。RSTP / MSTP の拡張部 (Version 1 Length、Version 3 Length、MSTI 構成レコード) は不透明な `trailer` です。RST BPDU を作るには `protocol_version` と `bpdu_type` を設定し、`trailer` に Version 1 Length (`00`) を、MST BPDU では以降の MST 部も Hex で与えます。
-- ブリッジ ID / ルート ID は 2 オクテットの priority (system-id 拡張込み) と 6 オクテットの MAC に分割されています。タイマは 1/256 秒単位です (`max_age` 20 秒 = `0x1400`)。
-- **EAPOL** の本体 (type 0 なら EAP パケット) は不透明な `body` です。
+- **LLDP の TLV 長は Auto になりません。** TLV の値を変えたら、`length` も合わせてください。末尾の End TLV (type 0) も明示的に置きます。理由は、LLDP の TLV ヘッダが 7 ビットの type と 9 ビットの length で、エンジンの TLV 型がオクテット単位の幅しか扱えないためです。そのため `tlvs` は `{ type: uint(7), length: uint(9), value }` のリストで、`length` は Manual です。
+- **CDP のチェックサム**: wpg は標準のインターネットチェックサムを計算します。Cisco の実装は、PDU 長が奇数のとき末尾のオクテットを符号拡張します。そのため、**奇数長の PDU では実機と値が一致しません。** TLV の合計を偶数長に揃えるか、チェックサムを手動で設定してください。
+- **STP**: IEEE 802.1D の Configuration BPDU (35 オクテット) は正確に型付けされています。RSTP / MSTP の拡張部は不透明な `trailer` です。Version 1 Length、Version 3 Length、MSTI 構成レコードが該当します。
+  - RST BPDU では、`protocol_version` と `bpdu_type` を設定し、`trailer` に Version 1 Length (`00`) を入れます。
+  - MST BPDU では、残りの MST 部も `trailer` に Hex で指定します。
+- **STP の ID とタイマ**: ブリッジ ID とルート ID は、2 オクテットの priority (system-id 拡張を含む) と 6 オクテットの MAC に分かれています。タイマは 1/256 秒単位なので、20 秒の `max_age` は `0x1400` です。
+- **EAPOL**: 本体は不透明な `body` です。type 0 の場合、本体は EAP パケットです。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス
