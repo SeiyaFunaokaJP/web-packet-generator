@@ -403,7 +403,8 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
                         .into_any()
                     } else {
                         view! {
-                            <label for="dhcp-iface" class=LABEL>{tr("ui-dhcp-iface")}</label>
+                            <dt><label for="dhcp-iface" class=LABEL>{tr("ui-dhcp-iface")}</label></dt>
+                            <dd>
                             <select id="dhcp-iface" class=INPUT aria-describedby="dhcp-iface-hint" on:change=move |ev| form.iface.set(event_target_value(&ev))>
                                 <option value="" selected=move || form.iface.get().is_empty()>{tr("ui-dhcp-iface-choose")}</option>
                                 {move || ifaces.get().and_then(Result::ok).unwrap_or_default().into_iter()
@@ -417,6 +418,7 @@ fn StatusCard(status: Signal<Option<DhcpStatus>>, form: Form, pinned: bool) -> i
                                     .collect_view()}
                             </select>
                             <p id="dhcp-iface-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("ui-dhcp-iface-hint")}</p>
+                            </dd>
                         }
                         .into_any()
                     }}
