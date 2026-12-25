@@ -160,7 +160,7 @@ ifaces-state-down = down
 ifaces-state-no-carrier = キャリアなし
 ifaces-state-loopback = ループバック
 ifaces-none = ネットワークインタフェースが見つかりません。
-ifaces-error = ネットワークインタフェースを取得できませんでした: { $error }
+ifaces-error = ネットワークインタフェースの一覧を取得できませんでした: { $error }
 
 ## wpg doctor
 doctor-title = wpg doctor: 環境チェック
@@ -173,12 +173,12 @@ doctor-caps-npcap-admin = Npcap は管理者専用に設定されています。
 doctor-fix-caps = 権限を付与してください: { $hint }
 doctor-iface-ok = 利用可能なネットワークインタフェースが 1 つ以上あります
 doctor-iface-none = リンクアップしているインタフェースがありません (ループバックを除く)
-doctor-iface-error = ネットワークインタフェースを取得できませんでした
+doctor-iface-error = ネットワークインタフェースの一覧を取得できませんでした
 doctor-fix-iface = インタフェースを確認してください: { $hint }
 doctor-af-xdp-ok = カーネルは AF_XDP に対応しています (5.10 以降)
 doctor-af-xdp-old = カーネルが古いため AF_XDP を使えません (5.10 以降が必要)。afpacket バックエンドは使えます
 doctor-tpacket-v3-ok = カーネルは TPACKET_V3 に対応しています
-doctor-tpacket-v3-old = カーネルが TPACKET_V3 に対応していません。afpacket は sendmmsg を使います
+doctor-tpacket-v3-old = カーネルが TPACKET_V3 に対応していません。afpacket は代わりに sendmmsg を使います
 doctor-hugepages-ok = ヒュージページが設定されています
 doctor-hugepages-none = ヒュージページが未設定です (DPDK バックエンドでのみ必要)
 doctor-fix-hugepages = ヒュージページを確保し NIC を DPDK にバインドしてください: { $hint }

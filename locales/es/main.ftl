@@ -164,11 +164,11 @@ ifaces-error = No se pudieron listar las interfaces de red: { $error }
 
 ## wpg doctor
 doctor-title = wpg doctor: comprobación del entorno
-doctor-summary = Correctas: { $ok }, advertencias: { $warn }, fallos: { $fail }
+doctor-summary = Correctos: { $ok }, advertencias: { $warn }, fallos: { $fail }
 doctor-skip = No aplicable en este sistema operativo
 doctor-caps-ok = Los sockets sin procesar (raw) están disponibles
 doctor-caps-missing = Faltan privilegios para enviar paquetes sin procesar (CAP_NET_RAW / root / Administrador)
-doctor-caps-npcap-user = No se ejecuta como administrador, pero Npcap permite capturar y enviar a todos los usuarios
+doctor-caps-npcap-user = No se ejecuta como administrador, pero Npcap permite a todos los usuarios capturar y enviar
 doctor-caps-npcap-admin = Npcap está restringido a administradores. Para enviar, ejecute wpg desde un terminal abierto como administrador
 doctor-fix-caps = Conceda el privilegio: { $hint }
 doctor-iface-ok = Al menos una interfaz de red utilizable está activa

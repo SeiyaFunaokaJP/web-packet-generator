@@ -251,8 +251,8 @@ cli-bad-var = 잘못된 --var `{ $value }`입니다. NAME=VALUE 형식이어야 
 cli-bad-override = 잘못된 { $flag } `{ $value }`입니다. LAYER.FIELD=VALUE 형식이어야 합니다.
 cli-bad-gen = 잘못된 --gen `{ $value }`입니다: { $error }
 cli-vars-file-error = 변수 파일 { $value }을(를) 읽을 수 없습니다: { $error }
-lint-override-layer = 템플릿에 계층 `{ $value }`이(가) 없습니다. 계층: { $protocols }
-lint-override-field = 프로토콜 `{ $protocol }`에 필드 `{ $field }`가 없습니다. 후보: { $fields }
+lint-override-layer = 템플릿에 계층 `{ $value }`이(가) 없습니다. 사용 가능한 계층: { $protocols }
+lint-override-field = 프로토콜 `{ $protocol }`에 필드 `{ $field }`이(가) 없습니다. 사용 가능한 필드: { $fields }
 
 ## wpg send / wpg bench (진행 상황, 요약, 오류)
 tx-progress = [{ $t } s] { $packets } pkts  { $pps }pps  { $bps }bps  드롭 { $dropped }
