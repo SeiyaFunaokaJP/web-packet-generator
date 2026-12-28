@@ -1,28 +1,21 @@
 # プロトコルの追加手順
 
-コアのプロトコルは Rust マクロ (`crates/wpg-protocols/src/`) で定義し、同一の IR にコンパイルされます。IR から合成、解析、GUI エディタ、リファレンスドキュメントが生成されます。新しいプロトコルには、定義、Fluent 文字列、サンプルテンプレート、golden pcap、可能であれば tshark 突合テストが必要です。これにより、プロトコル追加のコストを一定に保ちます。
+組み込みプロトコルは、`crates/wpg-protocols/src/` に Rust マクロで書いた定義 1 つでできています。合成、解析、Web UI のエディタ、リファレンスは、すべてこの定義から作られます。wpg をビルドし直さずにプロトコルを足す方法は、[ユーザー定義プロトコル](../protocols/user-defined.md)を参照してください。
 
 ## 手順
 
-1. **定義する。** `crates/wpg-protocols/src/` の該当モジュール (例: アプリ層なら `app.rs`) にマクロでプロトコルを足し、カタログに登録します。フィールドには `desc = "key"` で Fluent キーを付けます。近似に逃げる前に、下の「定義の部品」で表現できないか確認してください。
+1. **定義する。** `crates/wpg-protocols/src/` の該当モジュール (例: アプリ層なら `app.rs`) にマクロでプロトコルを足し、カタログに登録します。フィールドには `desc = "key"` で Fluent キーを付けます。
 2. **Fluent 文字列を足す。** プロトコル名と各フィールドの `desc` キーを `locales/*/main.ftl` の全言語に追加します ([i18n 文字列の追加手順](add-i18n.md))。
-3. **サンプルテンプレートを置く。** `templates/protocols/<group>/` に `.wpg.yaml` を 1 つ以上追加します。`descriptions` の ja / en と `protocol:` / `layer:` タグを付けます。`samples.rs` のテストが、全プロトコルにサンプルがあること、整形式サンプルが同じスタックに読み戻せることを検査します。
-4. **golden を再生成する。** `just golden-update` で `tests/golden/*.hex` / `*.pcap` を作り直し、差分を確認します。`.hex` / `.pcap` は手で編集しないでください。
-5. **突合する。** tshark があれば `WPG_TSHARK=1 cargo test -p wpg-golden-tests -- --ignored` で Wireshark と突き合わせます。
-6. **補足ドキュメントを更新する。** 近似が残る場合やカプセル化が特殊な場合は `docs/{ja,en}/src/protocols/` に ja / en そろえて追記します。
-7. **リファレンスを再生成する。** `just docs-gen` で[プロトコルリファレンス](../reference/protocols.md)などを作り直してコミットします (下の「リファレンスドキュメント」)。
-8. **プッシュ前のチェック** (CLAUDE.md) をすべて通します。
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace --no-fail-fast
-cargo check -p wpg-core -p wpg-protocols -p wpg-i18n --target wasm32-unknown-unknown
-```
+3. **サンプルテンプレートを置く。** `templates/protocols/<group>/` に `.wpg.yaml` を 1 つ以上追加します。`descriptions` の ja / en と `protocol:` / `layer:` タグを付けます。サンプルのないプロトコルがあると、`crates/wpg-template/tests/samples.rs` のテストが失敗します。
+4. **golden を再生成する。** `just golden-update` で `tests/golden/*.hex` と `*.pcap` を作り直し、差分を確認します。これらのファイルは手で編集しないでください。
+5. **突合する。** tshark があれば、`just tshark` で出力を Wireshark と突き合わせます。
+6. **補足ドキュメントを更新する。** 近似が残るときやカプセル化が特殊なときは、`docs/{ja,en}/src/protocols/` に両方の言語で書きます。
+7. **リファレンスを再生成する。** `just docs-gen` を実行し、結果をコミットします ([リファレンスドキュメント](#リファレンスドキュメント))。
+8. **プッシュ前のチェックを通す。** `just ci` を実行します。
 
 ## 定義の部品
 
-近似 (opaque なバイト列や Manual 固定) に逃げる前に、次の部品で表現できないか確認してください。
+フィールドを不透明なバイト列や Manual の固定値で済ませる前に、次の部品で表現できないか確認してください。
 
 | 目的 | 部品 | 例 |
 |---|---|---|
@@ -50,8 +43,16 @@ cargo check -p wpg-core -p wpg-protocols -p wpg-i18n --target wasm32-unknown-unk
 | 長さだけが違うメッセージ | `BindingEntry::with_min_len` | IGMPv3 / MLDv2 クエリ |
 | 同じ番号でレイアウト違い | `BindingEntry::reparsing` | VRRPv2/v3、HSRPv1/v2、TFTP |
 
-評価順などの詳細は仕様 `docs/spec/02-packet-builder.md` の「次プロトコルの選択」を参照してください。
+バインディングを評価する順序は、仕様 `docs/spec/02-packet-builder.md` の「次プロトコルの選択 (demux)」にあります。
 
 ## リファレンスドキュメント
 
-[プロトコルリファレンス](../reference/protocols.md) は定義から自動生成します。`just docs-gen` (`cargo run -p wpg-cli -- docs gen`) を実行して結果をコミットしてください。新しいプロトコル、フィールド、バインディング、サンプルテンプレートは自動で反映され、フィールド説明は `desc = "..."` の Fluent キー (ja / en) から取ります。手書きの補足は `docs/{ja,en}/src/protocols/` に書き、プロトコル ID をバッククォートで書けば (`` `isis_l1_lsp` ``)、生成ツールが双方向のリンクを張ります。コミット済みのページが古いと、テスト `generated_docs_are_up_to_date` (wpg-cli) が失敗します。
+[プロトコルリファレンス](../reference/protocols.md)は定義から生成します。生成ツールを実行し、結果をコミットしてください。
+
+```sh
+just docs-gen        # cargo run -p wpg-cli -- docs gen
+```
+
+- 新しいプロトコル、フィールド、バインディング、サンプルテンプレートは自動で反映されます。フィールドの説明は `desc` の Fluent キー (ja / en) から取ります。
+- 手書きの補足は `docs/{ja,en}/src/protocols/` に書きます。プロトコル ID をバッククォートで書くと (`` `isis_l1_lsp` ``)、補足とリファレンスのページが相互にリンクされます。
+- コミット済みのページが古いと、`wpg-cli` のテスト `generated_docs_are_up_to_date` が失敗します。`just docs-gen --check` は、ファイルを書き換えずに古いファイルだけを報告します。

@@ -1,6 +1,8 @@
 # Install on Linux
 
-Supported: Ubuntu 20.04 or later (glibc 2.31) and comparable distributions. Release binaries are not published yet, so you build from source; the result is a single `wpg` executable with the web UI embedded.
+Supported: Ubuntu 20.04 or later (glibc 2.31) and comparable distributions. Release binaries are not published yet, so you build wpg from source. The result is a single `wpg` executable with the web UI embedded.
+
+To install wpg as a service on a lab host instead, use [`scripts/deploy.sh`](../operations/deploy.md).
 
 ## 1. Install the prerequisites
 
@@ -14,9 +16,14 @@ cd web-packet-generator
 ./scripts/setup.sh          # add --just to also install the just task runner
 ```
 
-`scripts/setup.sh` installs the Rust toolchain pinned in `rust-toolchain.toml` with the WASM target used by the web UI, and a prebuilt `trunk` (the web UI bundler) at the version pinned in `scripts/versions.env`. It ends by printing the next command.
+`scripts/setup.sh` installs the pinned Rust toolchain with the WASM target and a prebuilt `trunk` (the web UI bundler). The versions are pinned in `rust-toolchain.toml` and `scripts/versions.env`.
 
-Linux sends through AF_PACKET, which needs no extra library. Only the optional libpcap backend (`--features pcap`) needs `sudo apt install libpcap-dev`. `tshark` (package `tshark`) is optional; the tutorials use it to inspect generated captures.
+Optional packages:
+
+| Package | Needed for |
+|---|---|
+| `libpcap-dev` | The libpcap backend (`--features pcap`). Linux sends through AF_PACKET by default, which needs no library. |
+| `tshark` | Inspecting the generated captures in the tutorials |
 
 ## 2. Build
 
@@ -24,11 +31,13 @@ Linux sends through AF_PACKET, which needs no extra library. Only the optional l
 ./scripts/build.sh --release        # or: just release
 ```
 
-The script builds the web UI with `trunk`, then the `wpg` binary with `cargo`, and prints `==> done: target/release/wpg`. Add `--features pcap`, `--features afxdp` or `--dpdk` for optional backends. Without `trunk` the script still builds the binary but skips the web UI.
+The script builds the web UI with `trunk`, then the `wpg` binary with `cargo`. The last line printed is `==> done: target/release/wpg`.
 
-## 3. Try it without any privileges
+Add `--features pcap`, `--features afxdp` or `--dpdk` for the optional backends. If `trunk` is missing, the script builds the binary without the web UI.
 
-Rendering to a file needs no special rights, so you can check the installation first:
+## 3. Check the build without privileges
+
+Rendering to a file needs no privileges:
 
 ```sh
 ./target/release/wpg doctor
@@ -36,30 +45,36 @@ Rendering to a file needs no special rights, so you can check the installation f
 ./target/release/wpg render templates/examples/arp-sweep.wpg.yaml -o /tmp/arp.pcapng
 ```
 
-`wpg doctor` reports what is missing for sending (see [Permissions](permissions.md)); a failing `caps.raw_socket` check is expected until the next step.
+`wpg doctor` reports what is missing for sending. A failing `caps.raw_socket` check is expected until the next step.
 
-## 4. Allow raw sending
+## 4. Allow sending
 
-Either run as root or grant capabilities to the binary once (it is lost when the file is replaced):
+Run wpg as root, or grant the capabilities to the binary:
 
 ```sh
-sudo setcap cap_net_raw,cap_net_admin+ep ./target/release/wpg
+sudo setcap cap_net_raw,cap_net_admin+eip ./target/release/wpg
 ./target/release/wpg doctor
 ```
+
+The capabilities are lost when the file is replaced, so run `setcap` again after every build. See [Permissions](permissions.md).
 
 ## 5. Start the server
 
 ```sh
-./target/release/wpg serve            # or: just run for development with hot reload
+./target/release/wpg serve
 ```
 
-By default wpg listens on `127.0.0.1:8080` and loads the templates under `./templates`. Open <http://127.0.0.1:8080> in a browser; the next page, [First login](first-login.md), covers the password and the first screens. To reach it from another machine, set a password and use `--bind 0.0.0.0:8080` (or `bind` in `wpg.toml`, written by `wpg config init`); see [Configuration](../reference/config.md). For a permanent installation on a lab host, `scripts/deploy.sh` copies the binary, applies `setcap` and installs a systemd unit; see [CML2 notes](../operations/cml2.md).
+wpg listens on `127.0.0.1:8080` and loads the templates under `./templates`. Open <http://127.0.0.1:8080> and continue with [First login](first-login.md).
 
-## Send your first frames
+To reach the server from another machine, set a password and start with `--bind 0.0.0.0:8080`. You can also set `bind` in `wpg.toml`, which `wpg config init` creates. See [Configuration](../reference/config.md).
+
+## 6. Send your first frames
 
 ```sh
 ./target/release/wpg ifaces
 ./target/release/wpg send templates/examples/arp-sweep.wpg.yaml -i eth1 --rate 1000pps
 ```
 
-Only send on networks you own or are authorised to test. Continue with the [ARP sweep tutorial](../tutorials/arp-sweep.md).
+Replace `eth1` with a lab interface listed by `wpg ifaces`. Only send on networks you own or are authorised to test.
+
+Continue with the [ARP sweep tutorial](../tutorials/arp-sweep.md).

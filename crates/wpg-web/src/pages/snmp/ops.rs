@@ -57,7 +57,7 @@ impl Op {
         }
     }
 
-    /// One line on what the operation returns.
+    /// One line on what the operation returns (listed below the buttons).
     const fn hint(self) -> &'static str {
         match self {
             Op::Get => "ui-snmp-op-get-hint",
@@ -320,7 +320,6 @@ pub(crate) fn OpsPanel() -> impl IntoView {
             <button
                 type="button"
                 class=if primary { BTN_PRIMARY } else { BTN }
-                title=move || i18n.t(op.hint())
                 disabled=move || busy.get()
                 aria-busy=move || (running.get() == Some(op)).to_string()
                 on:click=move |_| start(op)
@@ -337,7 +336,7 @@ pub(crate) fn OpsPanel() -> impl IntoView {
     view! {
         <div class="space-y-6">
             <section class=CARD>
-                <TargetForm />
+                <TargetForm on_enter=Callback::new(move |()| start(Op::Get)) />
             </section>
 
             <section class=CARD aria-labelledby="snmp-ops-h">
@@ -357,7 +356,7 @@ pub(crate) fn OpsPanel() -> impl IntoView {
                             on:input=move |ev| ctx.oids.set(event_target_value(&ev))
                         />
                         <OidDatalist id="snmp-oid-suggest" items=suggestions />
-                        <p id="snmp-oids-hint" class="mt-1 text-xs text-slate-500">{tr("ui-snmp-oids-hint")}</p>
+                        <p id="snmp-oids-hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("ui-snmp-oids-hint")}</p>
                         <button
                             type="button"
                             class=format!("{BTN_GHOST} mt-2")
@@ -372,18 +371,20 @@ pub(crate) fn OpsPanel() -> impl IntoView {
                         <Show when=move || picker.get()>
                             <div id="snmp-oid-picker" class="mt-2 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                                 <ModuleSelect id="snmp-ops-mib-scope" module=ctx.mib_module />
-                                <p id="snmp-oid-picker-h" class="mt-2 text-xs text-slate-500">{tr("ui-snmp-mib-pick-hint")}</p>
+                                <p id="snmp-oid-picker-h" class="mt-2 text-xs text-slate-500 dark:text-slate-400">{tr("ui-snmp-mib-pick-hint")}</p>
                                 <div class="mt-2 max-h-80 overflow-auto">
                                     <MibTree module=ctx.mib_module selected=pick_sel labelledby="snmp-oid-picker-h" picked=ctx.oids />
                                 </div>
                             </div>
                         </Show>
                     </div>
-                    <div class="flex flex-wrap items-end gap-3">
-                        {op_button(Op::Get, true)}
-                        {op_button(Op::GetNext, false)}
-                        {op_button(Op::GetBulk, false)}
-                        {op_button(Op::Walk, false)}
+                    <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+                        <div class="flex flex-wrap gap-2">
+                            {op_button(Op::Get, true)}
+                            {op_button(Op::GetNext, false)}
+                            {op_button(Op::GetBulk, false)}
+                            {op_button(Op::Walk, false)}
+                        </div>
                         <div class="w-28">
                             <label for="snmp-maxrep" class=LABEL>{tr("ui-snmp-max-repetitions")}</label>
                             <input id="snmp-maxrep" class=INPUT inputmode="numeric"
@@ -416,18 +417,19 @@ pub(crate) fn OpsPanel() -> impl IntoView {
                             </select>
                         </div>
                     </div>
-                    <dl class="grid gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:grid-cols-[auto_1fr]">
+                    // Right under the buttons that raised it.
+                    {move || form_error.get().map(|k| view! {
+                        <p class="text-sm text-rose-600 dark:text-rose-400" role="alert">{move || i18n.t(k)}</p>
+                    })}
+                    <dl class="grid gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:grid-cols-[auto_1fr] dark:text-slate-400">
                         {READ_OPS
                             .into_iter()
                             .map(|op| view! {
-                                <dt class="font-semibold text-slate-600 dark:text-slate-400">{move || i18n.t(op.key())}</dt>
+                                <dt class="font-semibold text-slate-600 dark:text-slate-300">{move || i18n.t(op.key())}</dt>
                                 <dd>{move || i18n.t(op.hint())}</dd>
                             })
                             .collect_view()}
                     </dl>
-                    {move || form_error.get().map(|k| view! {
-                        <p class="text-sm text-rose-600 dark:text-rose-400" role="alert">{move || i18n.t(k)}</p>
-                    })}
                 </form>
             </section>
 
@@ -480,7 +482,11 @@ fn SetEditor(
     view! {
         <section class=CARD aria-labelledby="snmp-set-h">
             <h2 id="snmp-set-h" class="mb-1 text-base font-semibold">{tr("ui-snmp-op-set")}</h2>
-            <p class="mb-3 text-xs text-slate-500">{tr("ui-snmp-set-hint")}</p>
+            <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">{tr("ui-snmp-set-hint")}</p>
+            <form novalidate on:submit=move |ev: leptos::ev::SubmitEvent| {
+                ev.prevent_default();
+                on_set.run(());
+            }>
             <div class="space-y-2">
                 <For each=move || rows.get() key=|r| r.id let:row>
                     {
@@ -524,6 +530,7 @@ fn SetEditor(
                                     class=BTN_GHOST
                                     aria-label=tr("ui-snmp-remove-row")
                                     title=tr("ui-snmp-remove-row")
+                                    disabled=move || rows.with(|r| r.len() < 2)
                                     on:click=move |_| rows.update(|r| r.retain(|x| x.id != row.id))
                                 >
                                     <Icon name=IconName::Close class="h-4 w-4" />
@@ -538,10 +545,11 @@ fn SetEditor(
                     <Icon name=IconName::Plus class="h-4 w-4" />
                     {tr("ui-snmp-add-row")}
                 </button>
-                <button type="button" class=BTN_PRIMARY disabled=move || busy.get() on:click=move |_| on_set.run(())>
+                <button type="submit" class=BTN_PRIMARY disabled=move || busy.get()>
                     {tr("ui-snmp-op-set")}
                 </button>
             </div>
+            </form>
         </section>
     }
 }
@@ -639,13 +647,13 @@ pub(crate) fn ResultView(
     };
     view! {
         <div class="space-y-3">
-            <p class="text-xs text-slate-500" aria-live="polite">{summary}</p>
+            <p class="text-xs text-slate-600 dark:text-slate-400" aria-live="polite">{summary}</p>
             {asked}
             {status}
             {get_missing.then(|| note("ui-snmp-get-missing-hint"))}
             {bulk.then(|| note("ui-snmp-getbulk-note"))}
             {truncated.then(|| view! { <p class="text-xs text-amber-700 dark:text-amber-400">{tr("ui-snmp-truncated")}</p> })}
-            {engine.map(|e| view! { <p class="font-mono text-xs text-slate-500">{move || i18n.ta("ui-snmp-engine-id", &[("id", e.clone())])}</p> })}
+            {engine.map(|e| view! { <p class="font-mono text-xs text-slate-500 dark:text-slate-400">{move || i18n.ta("ui-snmp-engine-id", &[("id", e.clone())])}</p> })}
             {move || if has_tables && table_view.get() {
                 let rest = (!loose.is_empty()).then(|| {
                     view! { <VarBindTable varbinds=loose.clone() raw=raw rates=rates error_index=0 /> }
@@ -705,7 +713,7 @@ fn VarBindTable(
                                 <tr class=if bad { "bg-rose-50 dark:bg-rose-950/30" } else { "" }>
                                     <td class=TD>
                                         <span class="font-medium break-all">{vb.name.clone()}</span>
-                                        <span class="block font-mono text-xs text-slate-500 break-all">{vb.oid.clone()}</span>
+                                        <span class="block font-mono text-xs text-slate-500 break-all dark:text-slate-400">{vb.oid.clone()}</span>
                                     </td>
                                     <td class=format!("{TD} whitespace-nowrap text-xs text-slate-600 dark:text-slate-400")>{ty}</td>
                                     <td class=format!("{TD} font-mono break-all whitespace-pre-wrap")>
@@ -720,7 +728,7 @@ fn VarBindTable(
                                                 <Sparkline
                                                     values=Signal::derive(move || rates.with(|r| r.history.get(&oid.get_value()).map(|h| h.iter().copied().collect()).unwrap_or_default()))
                                                     label=Signal::derive(move || i18n.ta("ui-snmp-rate-history", &[("target", oid.get_value())]))
-                                                    class="h-6 w-24 text-sky-600"
+                                                    class="h-6 w-24 text-sky-600 dark:text-sky-400"
                                                 />
                                             })}
                                         </td>
@@ -751,7 +759,7 @@ fn TableBlock(table: TableOut, raw: RwSignal<bool>, rates: RwSignal<Rates>) -> i
             <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
                 <caption class="px-3 py-2 text-left text-sm font-semibold">
                     {title}
-                    <span class="ml-2 text-xs font-normal text-slate-500">
+                    <span class="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
                         {let n = table.rows.len(); move || i18n.ta("ui-snmp-rows", &[("count", n.to_string())])}
                     </span>
                 </caption>

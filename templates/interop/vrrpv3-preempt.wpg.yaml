@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: interop-vrrpv3-preempt
   descriptions:
-    ja: "相互接続確認: 相手より高い優先度 (200) の VRRPv3 広告を 1 秒間隔で送り、相手が Master から Backup に移ることを確認 (送出を止めると 3 秒強で Master に戻る)"
+    ja: "相互接続確認: 相手より高い優先度 (200) の VRRPv3 広告を 1 秒間隔で送り、相手が Master から Backup に移ることを確認 (送信を止めると 3 秒強で Master に戻る)"
     en: "Interop check: VRRPv3 Advertisements every 1 s with a higher priority (200); the peer moves from Master to Backup (and back to Master a little over 3 s after wpg stops)"
   tags: ["protocol:ethernet2", "protocol:ipv4", "protocol:vrrpv3", "layer:l3", interop, vrrp]
   author: wpg

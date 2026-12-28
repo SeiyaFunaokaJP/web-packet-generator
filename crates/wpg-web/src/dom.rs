@@ -93,6 +93,73 @@ pub(crate) fn focus_id(id: &str) {
     let _ = id;
 }
 
+/// Keeps Tab inside the dialog `id`: wraps from the last control to the first and
+/// back. Returns whether it moved the focus (the caller then prevents the default).
+pub(crate) fn wrap_tab(id: &str, backwards: bool) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::JsCast;
+        const CONTROLS: &str = "a[href], button:not(:disabled), input:not(:disabled), \
+            select:not(:disabled), textarea:not(:disabled), summary, [tabindex='0']";
+        let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+            return false;
+        };
+        let Some(panel) = doc.get_element_by_id(id) else {
+            return false;
+        };
+        let Ok(list) = panel.query_selector_all(CONTROLS) else {
+            return false;
+        };
+        let controls: Vec<web_sys::HtmlElement> = (0..list.length())
+            .filter_map(|i| list.item(i)?.dyn_into().ok())
+            .filter(|e: &web_sys::HtmlElement| e.offset_width() > 0)
+            .collect();
+        let (Some(first), Some(last)) = (controls.first(), controls.last()) else {
+            return true;
+        };
+        let active = doc.active_element();
+        let on = |e: &web_sys::Element| active.as_ref() == Some(e);
+        let target = if backwards && (on(first) || on(&panel)) {
+            last
+        } else if !backwards && on(last) {
+            first
+        } else {
+            return false;
+        };
+        let _ = target.focus();
+        true
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = (id, backwards);
+        false
+    }
+}
+
+/// Gives the focus back to the control that had it when the current reactive owner
+/// (a dialog) goes away, unless something else took the focus meanwhile.
+pub(crate) fn return_focus_on_cleanup() {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use leptos::prelude::*;
+        use wasm_bindgen::JsCast;
+        let active = || web_sys::window()?.document()?.active_element();
+        let opener = StoredValue::new_local(
+            active().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()),
+        );
+        on_cleanup(move || {
+            let Some(opener) = opener.try_get_value().flatten() else {
+                return;
+            };
+            request_animation_frame(move || {
+                if active().is_none_or(|e| e.tag_name() == "BODY") {
+                    let _ = opener.focus();
+                }
+            });
+        });
+    }
+}
+
 /// Copies `text` to the clipboard (the async Clipboard API, or a hidden text
 /// area on plain HTTP where that API does not exist).
 pub(crate) fn copy_text(text: &str) {

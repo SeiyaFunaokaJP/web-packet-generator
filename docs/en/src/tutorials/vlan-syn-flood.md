@@ -84,7 +84,7 @@ $ wpg render templates/scenarios/vlan-syn-flood.wpg.yaml -o /tmp/syn.pcapng \
 
 Use `--var src_mac=…` and `--var dst_mac=…` to set the MAC addresses; the next hop's MAC on the sending interface is what the device under test expects as the destination.
 
-## Step 4. Understand `count`, `seed` and the pre-render plan
+## Step 4. Pre-render or expand on the fly
 
 The stream has a fixed length (`stream.count: 100000`). `wpg send` pre-renders small streams into memory (limit 256 MiB by default) and expands large ones on the fly; force either with `--plan prerender` or `--plan onthefly`.
 

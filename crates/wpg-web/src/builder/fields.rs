@@ -81,7 +81,7 @@ pub(crate) fn FieldEditor() -> impl IntoView {
             }.into_any();
         };
         let Some(def) = proto::def(&proto_id) else {
-            return view! { <p class="text-sm text-rose-600">{tr("ui-bld-unknown")}</p> }
+            return view! { <p class="text-sm text-rose-600 dark:text-rose-400">{tr("ui-bld-unknown")}</p> }
                 .into_any();
         };
         let fields: Vec<FieldDef> = def.fields.clone();
@@ -100,7 +100,7 @@ pub(crate) fn FieldEditor() -> impl IntoView {
     }
 }
 
-/// Stream-wide "expands to N / ~size" estimate.
+/// Stream-wide "N packets (~size)" estimate.
 #[component]
 fn StreamEstimate() -> impl IntoView {
     let i18n = use_i18n();
@@ -111,7 +111,7 @@ fn StreamEstimate() -> impl IntoView {
             let count = format_count(p.cardinality);
             let size = format_size(p.estimated_bytes);
             view! {
-                <span class="shrink-0 text-[11px] text-slate-500" title=i18n.t("ui-bld-estimate")>
+                <span class="shrink-0 text-[11px] text-slate-500">
                     {i18n.ta("ui-bld-expands", &[("count", count), ("bytes", size)])}
                 </span>
             }
@@ -151,6 +151,7 @@ pub(crate) fn SendEstimate() -> impl IntoView {
         });
         match secs {
             Some(s) => i18n.ta("ui-bld-duration", &[("time", format_secs(s))]),
+            None if rate.with(|r| r.trim().is_empty()) => i18n.t("ui-bld-duration-no-rate"),
             None => i18n.t("ui-bld-duration-unknown"),
         }
     };
@@ -313,7 +314,7 @@ fn field_row(builder: Builder, layer: usize, fd: &FieldDef) -> impl IntoView {
     let tag = move || {
         let (key, cls) = match mode.get() {
             Mode::Auto if computed => ("ui-bld-tag-auto", "text-sky-700 dark:text-sky-400"),
-            Mode::Auto => ("ui-bld-tag-default", "text-slate-400"),
+            Mode::Auto => ("ui-bld-tag-default", "text-slate-500 dark:text-slate-400"),
             Mode::Manual => (
                 "ui-bld-tag-manual",
                 "text-emerald-700 dark:text-emerald-400",
@@ -321,7 +322,7 @@ fn field_row(builder: Builder, layer: usize, fd: &FieldDef) -> impl IntoView {
             Mode::Gen => ("ui-bld-tag-gen", "text-violet-700 dark:text-violet-400"),
         };
         let lock = (mode.get() == Mode::Auto && locked && !allow.get()).then(|| {
-            view! { <span class="text-slate-400">{" · "}{tr("ui-bld-tag-locked")}</span> }
+            view! { <span class="text-slate-500 dark:text-slate-400" title=i18n.t("ui-bld-tag-locked-hint")>{" · "}{tr("ui-bld-tag-locked")}</span> }
         });
         view! { <p class=format!("text-[11px] {cls}")>{move || i18n.t(key)}{lock}</p> }
     };
@@ -550,7 +551,7 @@ fn value_editor(builder: Builder, layer: usize, fd: &FieldDef, read_only: bool) 
                         }
                     }
                 ></textarea>
-                {move || bad.get().map(|e| view! { <p class="mt-0.5 text-[11px] text-rose-600" role="alert">{i18n.ta("ui-bld-json-error", &[("error", e)])}</p> })}
+                {move || bad.get().map(|e| view! { <p class="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400" role="alert">{i18n.ta("ui-bld-json-error", &[("error", e)])}</p> })}
             </div>
         }.into_any();
     }
@@ -574,7 +575,7 @@ fn value_editor(builder: Builder, layer: usize, fd: &FieldDef, read_only: bool) 
     };
     let error = move || {
         err.get()
-            .map(|e| view! { <p class="mt-0.5 text-[11px] text-rose-600" role="alert">{e}</p> })
+            .map(|e| view! { <p class="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400" role="alert">{e}</p> })
     };
 
     // Enum: a picker of the named values, plus free entry for any other number.
@@ -844,7 +845,7 @@ fn generator_body(
                             builder.edit(true, move |t| edit::set_generator(t, layer, &n, g));
                         }
                     />
-                    {move || err().map(|e| view! { <p class="mt-0.5 text-[11px] text-rose-600">{e.to_string()}</p> })}
+                    {move || err().map(|e| view! { <p class="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400" role="alert">{e.to_string()}</p> })}
                 </div>
             }.into_any()
         }

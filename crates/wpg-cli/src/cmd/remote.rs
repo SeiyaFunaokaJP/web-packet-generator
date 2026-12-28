@@ -22,8 +22,8 @@ use wpg_server::api::templates::TemplateList;
 use wpg_server::jobs::{JobInfo, JobSpec, JobStatus, JobStream};
 use wpg_template::Template;
 
-use crate::cmd::cli_locale;
 use crate::cmd::send::tr;
+use crate::cmd::{cli_locale, display_width};
 
 /// Arguments of `wpg remote`.
 #[derive(Debug, Args)]
@@ -336,19 +336,42 @@ fn status_text(s: &JobStatus) -> String {
     }
 }
 
-fn job_line(j: &JobInfo) -> String {
+/// The cells of a job line: id, status, name, backend/interface, packets.
+fn job_cells(j: &JobInfo) -> [String; 5] {
     let packets = j.stats.as_ref().map_or(0, |s| s.packets);
     let target = if j.iface.is_empty() {
         j.backend.clone()
     } else {
         format!("{}/{}", j.backend, j.iface)
     };
-    format!(
-        "{}  {}  {}  {target}  {packets} pkts",
-        j.id,
+    [
+        j.id.to_string(),
         status_text(&j.status),
-        j.name
-    )
+        j.name.clone(),
+        target,
+        format!("{packets} pkts"),
+    ]
+}
+
+fn job_line(j: &JobInfo) -> String {
+    job_cells(j).join("  ")
+}
+
+/// One line per job, the columns padded to line up.
+fn job_table(jobs: &[JobInfo]) -> String {
+    let rows: Vec<[String; 5]> = jobs.iter().map(job_cells).collect();
+    let mut out = String::new();
+    for r in &rows {
+        for (c, cell) in r.iter().enumerate() {
+            out.push_str(cell);
+            if c + 1 < r.len() {
+                let width = rows.iter().map(|r| display_width(&r[c])).max().unwrap_or(0);
+                out.extend(std::iter::repeat_n(' ', width - display_width(cell) + 2));
+            }
+        }
+        out.push('\n');
+    }
+    out
 }
 
 fn jobs_list(c: &Client, json: bool) -> Result<ExitCode, Failure> {
@@ -360,9 +383,7 @@ fn jobs_list(c: &Client, json: bool) -> Result<ExitCode, Failure> {
         if jobs.is_empty() {
             println!("{}", t(c.locale, "remote-jobs-none"));
         }
-        for j in &jobs {
-            println!("{}", job_line(j));
-        }
+        print!("{}", job_table(&jobs));
     }
     Ok(ExitCode::SUCCESS)
 }

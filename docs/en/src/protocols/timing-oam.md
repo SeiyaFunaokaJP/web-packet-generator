@@ -2,9 +2,9 @@
 
 Status: draft
 
-Notes on PTP (IEEE 1588-2008), SyncE ESMC (ITU-T G.8264), Ethernet CFM / OAM (IEEE 802.1Q clause 21 = 802.1ag, ITU-T Y.1731) with the ERPS R-APS messages (ITU-T G.8032) and EFM OAM (IEEE 802.3 clause 57 = 802.3ah) (M7). The definitions live in `crates/wpg-protocols/src/{ptp,esmc,cfm,efm_oam}.rs`, the samples in `templates/protocols/timing/` and `templates/protocols/oam/`.
+Build PTP (IEEE 1588-2008), SyncE ESMC (ITU-T G.8264), Ethernet CFM / OAM (IEEE 802.1Q clause 21 = 802.1ag, ITU-T Y.1731), ERPS R-APS (ITU-T G.8032) and EFM OAM (IEEE 802.3 clause 57 = 802.3ah) frames. Samples: `templates/protocols/timing/` and `templates/protocols/oam/`.
 
-## Stacks and samples
+## Stack the layers
 
 ```text
 ethernet2 / ptp_*                         # EtherType 0x88f7 (IEEE 1588 annex F)
@@ -14,7 +14,9 @@ ethernet2 [/ dot1q] / cfm_*               # EtherType 0x8902, also behind 802.1Q
 ethernet2 / efm_oam_*                     # Slow Protocols 0x8809, subtype 0x03
 ```
 
-The Slow Protocols EtherType `0x8809` is demultiplexed by its first octet, the subtype: 1 LACP, 2 Marker, 3 OAM, 0x0a ESMC (`l2control::slow_protocols_peek`; other subtypes decode as `raw`). Marker PDUs now decode as `marker` instead of `lacp`. UDP destination ports are not Auto: set 319 for Sync / Delay_Req / Pdelay_Req / Pdelay_Resp and 320 for the other messages.
+- PTP over UDP: the destination port is not Auto. Set 319 for Sync, Delay_Req, Pdelay_Req and Pdelay_Resp, and 320 for the other messages.
+- The Slow Protocols EtherType `0x8809` is demultiplexed by its first octet, the subtype: 1 LACP, 2 Marker, 3 OAM, 0x0a ESMC. Other subtypes decode as `raw`.
+- Marker PDUs decode as `marker`, not as `lacp`.
 
 | Sample | Contents |
 |---|---|
@@ -42,9 +44,12 @@ The Slow Protocols EtherType `0x8809` is demultiplexed by its first octet, the s
 | `efm-oam-loopback` | Loopback Control (enable remote loopback) |
 | `efm-oam-organization-specific` | Organization Specific OAMPDU |
 
-## Generic layer and dedicated messages
+## Generic layer or dedicated message
 
-PTP, CFM and 802.3ah OAM follow the IS-IS pattern: one protocol per message (PTP), OpCode (CFM) or code (OAM), plus a generic layer (`ptp`, `cfm`, `efm_oam`: the common header and the rest as `data` octets). The parser decodes the generic layer first and re-decodes it as the dedicated one from `message_type` / `opcode` / `code`; values without a dedicated definition (CFM Linear APS, MCC, EXM / VSM, ...) stay generic. When building, every dedicated protocol sets the EtherType / subtype by itself.
+PTP, CFM and 802.3ah OAM each have one protocol per message type (PTP), OpCode (CFM) or code (OAM), plus a generic layer: `ptp`, `cfm` or `efm_oam`. The generic layer is the common header with the rest as `data` octets.
+
+- Building: every dedicated protocol sets the EtherType or subtype itself.
+- Parsing: the layer is decoded as the generic one first and then decoded again as the dedicated one from `message_type`, `opcode` or `code`. Values without a dedicated definition, such as CFM Linear APS, MCC or EXM / VSM, stay generic.
 
 | Protocol | `message_type` | Body |
 |---|---|---|
@@ -60,9 +65,14 @@ PTP, CFM and 802.3ah OAM follow the IS-IS pattern: one protocol per message (PTP
 
 ## PTP
 
-The 34-octet common header has `major_sdo_id` (transportSpecific), `message_type`, `minor_version`, `version`, `message_length` (Auto), `domain_number`, `minor_sdo_id`, `flags` (16 bits: `two_step` is bit 9, `unicast` bit 10, `ptp_timescale` bit 3, ...), `correction_field` (signed, nanoseconds × 2^16), `message_type_specific`, the source port identity (`clock_identity`, `port_number`), `sequence_id`, `control_field` and `log_message_interval` (signed). The defaults of `control_field` and `log_message_interval` follow the message (0x7f where not applicable).
+The generated reference lists the fields of the 34-octet common header. Keep in mind:
 
-Every message ends with `tlvs` (16-bit type, 16-bit length of the value, Auto). They end at `message_length`, so the zero padding of a short Ethernet frame is not read as TLVs.
+- `major_sdo_id` is the transportSpecific field.
+- `flags` is 16 bits: `two_step` is bit 9, `unicast` bit 10 and `ptp_timescale` bit 3.
+- `correction_field` is signed, in nanoseconds × 2^16. `log_message_interval` is signed too.
+- The defaults of `control_field` and `log_message_interval` depend on the message and are 0x7f where not applicable.
+
+Every message ends with `tlvs`. A TLV has a 16-bit type and a 16-bit length of the value (Auto). The TLVs end at `message_length`, so the zero padding of a short Ethernet frame is not read as TLVs.
 
 ```yaml
 - protocol: ptp_signaling
@@ -85,11 +95,17 @@ Every message ends with `tlvs` (16-bit type, 16-bit length of the value, Auto). 
 
 ## ESMC
 
-`esmc` is the OSSP header (`subtype` 0x0a, `itu_oui` 00-19-a7, `itu_subtype` 1), `version` (1), `event_flag` and the TLVs (8-bit type, 16-bit length including the 3-octet header, Auto): `ql` (`ssm_code`: `prc`, `ssu_a`, `ssu_b`, `sec`, `dnu`, and the option 2 codes) and `extended_ql` (`enhanced_ssm_code`, `synce_clock_identity`, `flags` (mixed EEC / eEEC, partial chain), `cascaded_eeecs`, `cascaded_eecs`). The padding after the TLVs decodes as one raw item.
+`esmc` holds the OSSP header (`subtype` 0x0a, `itu_oui` 00-19-a7, `itu_subtype` 1), `version` (1), `event_flag` and the TLVs. A TLV has an 8-bit type and a 16-bit length that includes the 3-octet header and is Auto.
+
+The TLVs are `ql` and `extended_ql`. `ssm_code` of `ql` takes `prc`, `ssu_a`, `ssu_b`, `sec`, `dnu` and the option 2 codes.
+
+The padding after the TLVs decodes as one raw item.
 
 ## CFM / Y.1731 / R-APS
 
-The common header is `md_level`, `version`, `opcode`, the flags and `first_tlv_offset`; the flags are split per OpCode (CCM: `rdi`, `period`; LTM / LTR: `use_fdb_only`, `fwd_yes`, `terminal_mep`; AIS / LCK / CSF: `period`, CSF `type`; others: `flags`). `first_tlv_offset` is constant per OpCode (a warning when changed). The TLVs end with the End TLV (`end`, type 0); the Ethernet padding after it is padding, not more End TLVs (wpg-core `Length::UntilTlv`).
+- The flags are split per OpCode. CCM: `rdi`, `period`. LTM / LTR: `use_fdb_only`, `fwd_yes`, `terminal_mep`. AIS / LCK / CSF: `period`, plus `type` for CSF. Others: `flags`.
+- `first_tlv_offset` is constant per OpCode. wpg warns when you change it.
+- The TLVs end with the End TLV (`end`, type 0). The Ethernet padding after the End TLV is treated as padding, not as more End TLVs.
 
 | OpCode | Protocol | Fields |
 |---|---|---|
@@ -107,13 +123,13 @@ The common header is `md_level`, `version`, `opcode`, the flags and `first_tlv_o
 | 53 | `cfm_1sl` | `source_mep_id`, `test_id`, `tx_fcf` |
 | 54 / 55 | `cfm_slr` / `cfm_slm` | `source_mep_id`, `responder_mep_id`, `test_id`, `tx_fcf`, `tx_fcb` |
 
-TLVs (8-bit type, 16-bit length of the value, Auto): `end` (0), `sender_id` (1: `chassis_id_length` Auto, `chassis_id_subtype`, `chassis_id`, `management_address` octets), `port_status` (2), `data_tlv` (3: `value`), `interface_status` (4), `reply_ingress` / `reply_egress` (5 / 6: action, MAC, port ID octets), `ltm_egress_identifier` (7), `ltr_egress_identifier` (8), `organization_specific` (31), `test` (32: `pattern_type`, `test_pattern`).
+TLVs have an 8-bit type and a 16-bit length of the value (Auto): `end` (0), `sender_id` (1), `port_status` (2), `data_tlv` (3), `interface_status` (4), `reply_ingress` / `reply_egress` (5 / 6), `ltm_egress_identifier` (7), `ltr_egress_identifier` (8), `organization_specific` (31) and `test` (32).
 
-R-APS (`cfm_raps`, OpCode 40) defaults to version 1 (G.8032v2), `first_tlv_offset` 32 and R-APS(NR, RB). Send it to `01:19:a7:00:00:<ring ID>`, usually on the R-APS VLAN at MEL 7.
+R-APS (`cfm_raps`, OpCode 40) defaults to version 1 (G.8032v2), `first_tlv_offset` 32 and R-APS(NR, RB). Send R-APS to `01:19:a7:00:00:<ring ID>`, usually on the R-APS VLAN at MEL 7.
 
 ## 802.3ah OAM
 
-Every OAMPDU starts with `subtype` (3), `flags` (link fault, dying gasp, critical event, local / remote evaluating and stable; default 0x0050) and `code`.
+Every OAMPDU starts with `subtype` (3), `flags` and `code`. The flags are link fault, dying gasp, critical event, and local / remote evaluating and stable. The default is 0x0050.
 
 | Code | Protocol | Fields |
 |---|---|---|
@@ -124,13 +140,13 @@ Every OAMPDU starts with `subtype` (3), `flags` (link fault, dying gasp, critica
 | 0x04 | `efm_oam_loopback_control` | `remote_loopback_command` (1 enable, 2 disable) |
 | 0xfe | `efm_oam_organization_specific` | `oui`, `data` |
 
-Information / Event TLV lengths include the 2-octet header (Auto) and the list ends with `end`.
+The lengths of Information and Event TLVs include the 2-octet header and are Auto. Each TLV list ends with `end`.
 
-## Not covered
+## Limits
 
-- PTP: the authentication / security TLVs (IEEE 1588-2019 annex P), the data fields of the Management TLVs per management ID, PTP over other transports (annexes C, E-G except IPv6 / Ethernet), state machines and timestamping on transmit.
-- CFM: the MAID / MEG ID is the 48 octets as sent (not split into name formats), the CRC-32 of the Test TLV is not computed; Linear APS, MCC, EXM / EXR and VSM / VSR have no dedicated definition (generic `cfm`).
-- 802.3ah OAM: variable descriptors / containers are octets; the OAM discovery state machine.
+- PTP: no authentication / security TLVs (IEEE 1588-2019 annex P), no typed Management TLV data per management ID, no other transports (annexes C and E to G, except IPv6 and Ethernet), no state machines and no timestamping on transmit.
+- CFM: the MAID / MEG ID is the 48 octets as sent and is not split into name formats. The CRC-32 of the Test TLV is not computed. Linear APS, MCC, EXM / EXR and VSM / VSR have no dedicated definition and use the generic `cfm`.
+- 802.3ah OAM: variable descriptors and containers are octets. The OAM discovery state machine is not implemented.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

@@ -43,7 +43,7 @@ pub(crate) enum TokenAction {
     },
     /// List the tokens (never their secrets).
     List {
-        /// Print JSON.
+        /// Print the tokens as JSON on stdout.
         #[arg(long)]
         json: bool,
     },

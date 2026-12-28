@@ -2,9 +2,11 @@
 
 Status: draft
 
-Notes on OSPFv2 / OSPFv3 / BGP-4 / RIPv1 and v2 / RIPng / EIGRP. Definitions are in `crates/wpg-protocols/src/routing.rs`, samples in `templates/protocols/routing/`. OSPFv2 Opaque LSAs / Segment Routing and the BGP multiprotocol NLRI (IPv6, VPN, EVPN) are described on the [OSPF Opaque / SR, BGP MP / VPN / EVPN](routing-ext.md) page.
+wpg builds and decodes OSPFv2, OSPFv3, BGP-4, RIPv1 and v2, RIPng and EIGRP. Samples are in `templates/protocols/routing/`.
 
-## How they are reached, and samples
+OSPFv2 Opaque LSAs with Segment Routing and the BGP multiprotocol NLRI (IPv6, VPN, EVPN) are on the [OSPF Opaque / SR, BGP MP / VPN / EVPN](routing-ext.md) page.
+
+## Protocols and samples
 
 | id | Protocol | Layer below | Samples |
 |---|---|---|---|
@@ -17,7 +19,7 @@ Notes on OSPFv2 / OSPFv3 / BGP-4 / RIPv1 and v2 / RIPng / EIGRP. Definitions are
 
 ### Stacking the layers
 
-OSPF and BGP are two layers, the common header and the body (an LSU adds an LSA header and an LSA body).
+OSPF and BGP are two layers, the common header and the body. An LSU adds an LSA header and an LSA body.
 
 ```text
 ipv4 / ospfv2 / ospfv2_hello
@@ -31,26 +33,28 @@ ipv4 / tcp / bgp                 # a KEEPALIVE is the header alone (type 4 is th
 ## Auto fields
 
 - OSPF header `type`, `packet_length` and `checksum`. The OSPFv3 checksum includes the IPv6 pseudo header and is exact.
-- LSA header `ls_type`, `length` and `ls_checksum` (Fletcher, LS age excluded; exact for any age).
+- LSA header `ls_type`, `length` and `ls_checksum`. The Fletcher checksum excludes the LS age, so it is exact for any age.
 - Router-LSA `num_links`.
-- BGP header `length` and `type`; OPEN `opt_params_length`; UPDATE `withdrawn_routes_length` and `total_path_attribute_length`; the Extended Length flag of path attributes longer than 255 octets.
+- BGP header `length` and `type`.
+- BGP OPEN `opt_params_length`.
+- BGP UPDATE `withdrawn_routes_length` and `total_path_attribute_length`, and the Extended Length flag of path attributes longer than 255 octets.
 - EIGRP `checksum`.
 
 ## Fields you set by hand
 
-- `num_lsas` of `ospfv2_lsu` / `ospfv3_lsu` (normally 1: an LSU carries one typed LSA).
+- `num_lsas` of `ospfv2_lsu` / `ospfv3_lsu`, normally 1.
 - `ls_checksum` of the LSA headers listed inside DBD / LSAck.
 
 ## Limits and approximations
 
-- **OSPFv2 authentication**: the checksum leaves out the 64-bit authentication field, so it is exact for null and simple-password authentication. With cryptographic authentication (AuType 2) set the checksum to 0 by hand (in the builder, turn on “Allow malformed packets” to override it). The cryptographic-auth trailer after the packet is not modelled.
-- **One typed LSA per LSU**: there is no repeated-layer construct, so no further LSA can follow a typed LSA body.
-- **LS types sharing a body**: OSPFv2 types 3 / 4 and 5 / 7, and OSPFv3 `0x4005` / `0x2007`, have the same body layout, so Auto announces the first type. For the other one set `ls_type` by hand (a next-protocol mismatch warning results, but the packet can be sent).
-- OSPFv2 TOS entries (router-link `num_tos` > 0, summary / external TOS metrics) and the OSPFv3 prefix lists are not typed; they stay opaque `prefixes` / `address_prefix` octets.
-- **BGP routes (NLRI / withdrawn routes)** are lists of `{length, prefix}` (length in bits, `ceil(length / 8)` prefix octets). A hex string is still accepted as verbatim octets.
-- **BGP path attributes** are a TLV with a 16-bit type (flags << 8 | type code); the length is 8 bits, or 16 bits with the Extended Length flag (`0x10`), which is set automatically above 255 octets and kept when given in an explicit `type`. `AS_PATH` / `AGGREGATOR` use 4-octet AS numbers (RFC 6793). Extended optional parameters (RFC 9072) are not supported.
+- **OSPFv2 authentication**: the checksum leaves out the 64-bit authentication field, so it is exact for null and simple-password authentication. With cryptographic authentication (AuType 2), set the checksum to 0 by hand (in the Builder, turn on **Allow malformed packets**). The cryptographic authentication trailer is not modelled.
+- **One typed LSA per LSU**: no further LSA can follow a typed LSA body.
+- **LS types that share a body**: OSPFv2 types 3 / 4 and 5 / 7, and OSPFv3 `0x4005` / `0x2007`, have the same body layout, so Auto sets the first type of each pair. For the other type, set `ls_type` by hand. wpg warns about a next-protocol mismatch, but still sends the packet.
+- OSPFv2 TOS entries (router-link `num_tos` > 0, summary / external TOS metrics) and the OSPFv3 prefix lists are not typed. They stay opaque `prefixes` / `address_prefix` octets.
+- **BGP routes (NLRI / withdrawn routes)**: lists of `{length, prefix}`. The length is in bits and the prefix has `ceil(length / 8)` octets. A hex string is also accepted, as verbatim octets.
+- **BGP path attributes**: a TLV with a 16-bit type (flags << 8 | type code). The length is 8 bits, or 16 bits with the Extended Length flag (`0x10`). The flag is set automatically above 255 octets and is kept when you give it in an explicit `type`. `AS_PATH` and `AGGREGATOR` use 4-octet AS numbers (RFC 6793). Extended optional parameters (RFC 9072) are not supported.
 - Only the first BGP message in a segment is decoded.
-- **EIGRP** route TLVs end in a variable-length destination (`ceil(prefix_length / 8)` octets), kept as `destination` octets running to the end of the TLV value; a multi-destination TLV stays in that one field.
+- **EIGRP**: route TLVs keep their variable-length destination as `destination` octets that run to the end of the TLV value. A multi-destination TLV stays in that one field.
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## Generated reference

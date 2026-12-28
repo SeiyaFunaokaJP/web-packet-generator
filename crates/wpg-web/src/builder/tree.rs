@@ -9,12 +9,15 @@ use wpg_core::{DiagLevel, FieldLayout};
 use super::preview::PreviewCtx;
 use super::proto;
 use super::state::Builder;
-use crate::i18n::{tr, use_i18n};
+use crate::i18n::{tr, use_i18n, I18n};
 
 /// A short display of a field's value.
-fn field_text(protocol: &str, f: &FieldLayout) -> String {
+fn field_text(i18n: I18n, protocol: &str, f: &FieldLayout) -> String {
     if !f.children.is_empty() {
-        return format!("{} item(s)", f.children.len());
+        return i18n.ta(
+            "ui-bld-tree-items",
+            &[("count", f.children.len().to_string())],
+        );
     }
     proto::field_type(protocol, &f.name).map_or_else(
         || format!("{:?}", f.value),
@@ -42,11 +45,11 @@ pub(crate) fn TreeView() -> impl IntoView {
                     let name = proto::def(&proto).map_or_else(|| proto.clone(), |d| d.name.clone());
                     view! {
                         <li>
-                            <button type="button" class="font-sans text-sm font-medium hover:text-sky-700"
+                            <button type="button" class="font-sans text-sm font-medium hover:text-sky-700 dark:hover:text-sky-400"
                                 on:click=move |_| builder.select_layer(Some(li))
-                            >{name} <span class="font-mono text-[10px] text-slate-400">{proto.clone()}</span></button>
+                            >{name}<span class="ml-1.5 font-mono text-[10px] text-slate-400">{proto.clone()}</span></button>
                             <ul class="mt-0.5 space-y-px border-l border-slate-200 pl-2 dark:border-slate-700">
-                                {layer.fields.iter().map(|f| field_node(builder, &proto, li, f, sel)).collect_view()}
+                                {layer.fields.iter().map(|f| field_node(i18n, builder, &proto, li, f, sel)).collect_view()}
                             </ul>
                         </li>
                     }
@@ -63,15 +66,15 @@ pub(crate) fn TreeView() -> impl IntoView {
             view! {
                 <div class="mt-2 space-y-0.5 border-t border-slate-200 pt-2 dark:border-slate-800">
                     {errs.into_iter().map(|e| view! {
-                        <p class="flex gap-1.5 text-[11px] text-rose-600" role="alert">
+                        <p class="flex gap-1.5 text-[11px] text-rose-600 dark:text-rose-400" role="alert">
                             <span class="font-mono text-slate-400">{e.path}</span>
                             <span>{e.message}</span>
                         </p>
                     }).collect_view()}
                     {diags.into_iter().map(|d| {
                         let cls = match d.level {
-                            DiagLevel::Error => "text-rose-600",
-                            DiagLevel::Warning => "text-amber-600",
+                            DiagLevel::Error => "text-rose-600 dark:text-rose-400",
+                            DiagLevel::Warning => "text-amber-600 dark:text-amber-400",
                             DiagLevel::Info => "text-slate-500",
                         };
                         let msg = i18n.t_dyn(&d.key, &d.args);
@@ -96,6 +99,7 @@ pub(crate) fn TreeView() -> impl IntoView {
 
 /// One field node (recurses into TLV / list children).
 fn field_node(
+    i18n: I18n,
     builder: Builder,
     protocol: &str,
     layer: usize,
@@ -104,7 +108,7 @@ fn field_node(
 ) -> AnyView {
     let range = (f.bit_offset, f.bit_len);
     let selected = sel == Some(range);
-    let text = field_text(protocol, f);
+    let text = field_text(i18n, protocol, f);
     let name = f.name.clone();
     let field_name = f.name.clone();
     let proto = protocol.to_owned();
@@ -124,12 +128,12 @@ fn field_node(
                 <span class="text-slate-700 dark:text-slate-300">{field_name}</span>
                 <span class="text-slate-500">"="</span>
                 <span class="truncate text-sky-800 dark:text-sky-300">{text}</span>
-                {auto.then(|| view! { <span class="rounded bg-slate-200 px-1 text-[9px] text-slate-500 dark:bg-slate-700">"auto"</span> })}
-                <span class="ml-auto shrink-0 text-[9px] text-slate-400">{format!("@{bo}·{bl}")}</span>
+                {auto.then(|| view! { <span class="shrink-0 rounded bg-slate-200 px-1 font-sans text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">{tr("ui-bld-tag-auto")}</span> })}
+                <span class="ml-auto shrink-0 text-[10px] text-slate-500 dark:text-slate-400" title=i18n.t("ui-bld-tree-bits")>{format!("@{bo}·{bl}")}</span>
             </button>
             {(!children.is_empty()).then(|| view! {
                 <ul class="space-y-px border-l border-slate-200 pl-2 dark:border-slate-700">
-                    {children.iter().map(|c| field_node(builder, &proto, layer, c, sel)).collect_view()}
+                    {children.iter().map(|c| field_node(i18n, builder, &proto, layer, c, sel)).collect_view()}
                 </ul>
             })}
         </li>

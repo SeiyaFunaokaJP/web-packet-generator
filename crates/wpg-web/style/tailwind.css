@@ -25,3 +25,24 @@ body {
   outline: 2px solid var(--color-sky-500);
   outline-offset: 2px;
 }
+
+/* Native controls (select lists, checkboxes, scrollbars) follow the chosen
+   theme, not the OS setting. */
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+@layer base {
+  /* Tailwind v4 leaves buttons with the default cursor. */
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  label:has(input[type="checkbox"], input[type="radio"]),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

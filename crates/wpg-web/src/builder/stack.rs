@@ -11,7 +11,7 @@ use super::dnd::{drop_target, Drag, DragCtx};
 use super::proto;
 use super::state::{edit, Builder};
 use crate::components::{Icon, IconName, BTN, BTN_GHOST};
-use crate::i18n::{tr, use_i18n};
+use crate::i18n::{tr, use_i18n, I18n};
 
 /// Common stacks offered on an empty builder, outermost first.
 const QUICK_STACKS: &[&[&str]] = &[
@@ -22,8 +22,8 @@ const QUICK_STACKS: &[&[&str]] = &[
     &["ethernet2", "arp"],
 ];
 
-/// A one-line summary of a layer's set fields / generators / auto fields.
-fn layer_summary(t: &Template, layer: usize) -> String {
+/// A one-line summary of a layer's manual / generated / computed field counts.
+fn layer_summary(i18n: I18n, t: &Template, layer: usize) -> String {
     let Some(l) = t.layers.get(layer) else {
         return String::new();
     };
@@ -36,14 +36,14 @@ fn layer_summary(t: &Template, layer: usize) -> String {
             .count()
     });
     let mut parts = Vec::new();
-    if manual > 0 {
-        parts.push(format!("{manual} set"));
-    }
-    if gens > 0 {
-        parts.push(format!("{gens} gen"));
-    }
-    if auto > 0 {
-        parts.push(format!("{auto} auto"));
+    for (n, key) in [
+        (manual, "ui-bld-sum-manual"),
+        (gens, "ui-bld-sum-gen"),
+        (auto, "ui-bld-sum-auto"),
+    ] {
+        if n > 0 {
+            parts.push(i18n.ta(key, &[("count", n.to_string())]));
+        }
     }
     parts.join(" · ")
 }
@@ -65,7 +65,7 @@ pub(crate) fn Stack(#[prop(into)] on_add: Callback<()>) -> impl IntoView {
             .map(|i| {
                 let proto_id = t.layers[i].protocol.clone();
                 let name = proto::def(&proto_id).map_or_else(|| proto_id.clone(), |d| d.name.clone());
-                let summary = layer_summary(&t, i);
+                let summary = layer_summary(i18n, &t, i);
                 let selected = sel == Some(i);
                 let unknown = proto::def(&proto_id).is_none();
                 // Warn when this layer is not announced by its parent's binding.
@@ -133,7 +133,7 @@ pub(crate) fn Stack(#[prop(into)] on_add: Callback<()>) -> impl IntoView {
                             on:keydown=move |ev| {
                                 match (ev.alt_key(), ev.key().as_str()) {
                                     (true, "ArrowUp") => { ev.prevent_default(); if i > 0 { builder.edit(false, |t| edit::move_layer(t, i, i - 1)); builder.select_layer(Some(i - 1)); dnd.say(i18n.ta("ui-bld-moved", &[("index", i.to_string())])); } }
-                                    (true, "ArrowDown") => { ev.prevent_default(); builder.edit(false, |t| edit::move_layer(t, i, i + 1)); builder.select_layer(Some((i + 1).min(len - 1))); dnd.say(i18n.ta("ui-bld-moved", &[("index", (i + 2).to_string())])); }
+                                    (true, "ArrowDown") => { ev.prevent_default(); if i + 1 < len { builder.edit(false, |t| edit::move_layer(t, i, i + 1)); builder.select_layer(Some(i + 1)); dnd.say(i18n.ta("ui-bld-moved", &[("index", (i + 2).to_string())])); } }
                                     (_, "Delete" | "Backspace") => { ev.prevent_default(); builder.edit(false, |t| edit::remove_layer(t, i)); builder.select_layer(None); dnd.say(i18n.t("ui-bld-removed")); }
                                     (_, "Enter" | " ") => { ev.prevent_default(); builder.select_layer(Some(i)); }
                                     _ => {}
@@ -144,7 +144,7 @@ pub(crate) fn Stack(#[prop(into)] on_add: Callback<()>) -> impl IntoView {
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-medium">
                                     {name}
-                                    {unknown.then(|| view! { <span class="ml-1 text-xs text-rose-600">{tr("ui-bld-unknown")}</span> })}
+                                    {unknown.then(|| view! { <span class="ml-1 text-xs text-rose-600 dark:text-rose-400">{tr("ui-bld-unknown")}</span> })}
                                 </p>
                                 <p class="truncate font-mono text-[11px] text-slate-500">{proto_id.clone()}</p>
                                 {(!summary.is_empty()).then(|| view! { <p class="truncate text-[11px] text-slate-400">{summary}</p> })}
@@ -153,13 +153,13 @@ pub(crate) fn Stack(#[prop(into)] on_add: Callback<()>) -> impl IntoView {
                                     let child = child_id.clone();
                                     let fixable = proto::binding_fix(&parent, &child).is_some();
                                     view! {
-                                        <div class="mt-1 flex items-center gap-1 text-[11px] text-amber-600">
+                                        <div class="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">
                                             <Icon name=IconName::Warning class="h-3 w-3" />
                                             <span>{tr("ui-bld-binding-warn")}</span>
                                             {fixable.then(|| {
                                                 let parent = parent.clone(); let child = child.clone();
                                                 view! {
-                                                    <button type="button" class="ml-1 rounded border border-amber-400 px-1 text-amber-700 hover:bg-amber-50"
+                                                    <button type="button" class="ml-1 shrink-0 rounded border border-amber-400 px-1 text-amber-700 hover:bg-amber-50 dark:border-amber-500/60 dark:text-amber-300 dark:hover:bg-amber-500/10"
                                                         on:click=move |ev| {
                                                             ev.stop_propagation();
                                                             if let Some((field, value)) = proto::binding_fix(&parent, &child) {
@@ -209,7 +209,7 @@ pub(crate) fn Stack(#[prop(into)] on_add: Callback<()>) -> impl IntoView {
         let chip = move |id: String, at: Option<usize>| {
             let name = proto::def(&id).map_or_else(|| id.clone(), |d| d.name.clone());
             view! {
-                <button type="button" class="rounded border border-slate-300 px-1.5 py-0.5 text-xs hover:border-sky-500 hover:bg-sky-50 dark:border-slate-700"
+                <button type="button" class="rounded border border-slate-300 px-1.5 py-0.5 text-xs hover:border-sky-500 hover:bg-sky-50 dark:border-slate-700 dark:hover:border-sky-500 dark:hover:bg-sky-500/10"
                     on:click=move |_| {
                         builder.edit(false, |t| { edit::add_layer(t, &id, at); });
                         let n = at.unwrap_or_else(|| builder.template.with_untracked(|t| t.layers.len().saturating_sub(1)));
@@ -269,7 +269,7 @@ pub(crate) fn Stack(#[prop(into)] on_add: Callback<()>) -> impl IntoView {
                                         .collect::<Vec<_>>()
                                         .join(" / ");
                                     view! {
-                                        <button type="button" class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:border-sky-500 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                        <button type="button" class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:border-sky-500 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-500 dark:hover:bg-slate-700"
                                             on:click=move |_| {
                                                 builder.edit(false, |t| {
                                                     for id in *ids {

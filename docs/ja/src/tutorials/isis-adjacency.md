@@ -49,7 +49,7 @@ tx:
 * **IS-IS は IP を使いません。** `dot3` (長さフィールド付きの 802.3) の上に `llc` を置くと、DSAP / SSAP は `0xfe` (OSI) に自動で決まります。IS-IS の NLPID `0x83` も PDU レイヤから自動で入ります。宛先 `01:80:c2:00:00:15` はレベル 2 の全 IS 宛て (AllL2ISs) です。
 * **`pdu_length` を Manual にするとパディングが付きます。** Auto のままなら PDU は TLV の分だけの長さです。値を書くと、PDU がちょうどその長さになるまで Padding TLV (種別 8) が自動で足されます。1497 は Ethernet の MTU 1500 から LLC ヘッダ 3 オクテットを引いた値です。相手は、Hello がこの大きさで届くことで MTU が一致していると判断します。
 * **`is_neighbors` が双方向確認の鍵です。** LAN の隣接は、相手の Hello に自分の MAC (SNPA) が載っているのを見て初めて `Up` になります。`peer_mac` には相手インタフェースの MAC を入れます。
-* **`priority: 0`** で DIS (代表 IS) の選出に負けるようにしています。wpg は DIS の仕事 (CSNP の送出や疑似ノード LSP) をしないためです。
+* **`priority: 0`** で DIS (代表 IS) の選出に負けるようにしています。wpg は DIS の仕事 (CSNP の送信や疑似ノード LSP) をしないためです。
 * System ID (`source_id`) は 6 オクテット、エリアアドレスは NSAP の表記 (`49.0001`) で書きます。
 
 ## ステップ 2. フレームを見る

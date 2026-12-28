@@ -12,7 +12,7 @@ Only use this against routers you own or are authorised to test. A fake adjacenc
 
 ## Before you start
 
-Build wpg and run from the repository root ([Installing on Linux](../getting-started/install-linux.md)). From Step 3 you need Linux, iproute2, FRR (`sudo apt install frr`; the script starts the daemons itself, so the `frr` service can stay stopped) and root. The IS-IS PDUs and TLVs are listed in [IS-IS (P2)](../protocols/isis.md).
+Build wpg and run from the repository root ([Install on Linux](../getting-started/install-linux.md)). From Step 3 you need Linux, iproute2, FRR (`sudo apt install frr`; the script starts the daemons itself, so the `frr` service can stay stopped) and root. The IS-IS PDUs and TLVs are listed in [IS-IS (P2)](../protocols/isis.md).
 
 ## Step 1. Read the template
 

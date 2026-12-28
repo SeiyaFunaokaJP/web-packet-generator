@@ -293,9 +293,15 @@ fn Toolbar(recompute: RwSignal<u32>) -> impl IntoView {
     let pending_name = RwSignal::new(String::new());
     // In strict mode an out-of-spec packet cannot be saved or sent.
     let blocked = move || {
-        let n = issues.with_untracked(Vec::len);
-        let strict = !builder.allow_irregular.get_untracked();
-        if strict && n > 0 {
+        if builder.allow_irregular.get_untracked() {
+            return false;
+        }
+        // Built here: the shown preview lags behind edits, or is off.
+        let idx = builder.index.get_untracked();
+        let n = builder
+            .template
+            .with_untracked(|t| irregular::issues(t, &build_preview(t, idx)).len());
+        if n > 0 {
             toasts.error(i18n.ta("ui-bld-irr-blocked", &[("count", n.to_string())]));
             true
         } else {
@@ -497,7 +503,11 @@ fn Toolbar(recompute: RwSignal<u32>) -> impl IntoView {
                 prop:value=name
                 on:input=set_name
             /></div>
-            {move || builder.dirty.get().then(|| view! { <span class="text-xs text-amber-600" title=i18n.t("ui-bld-unsaved")>"●"</span> })}
+            {move || builder.dirty.get().then(|| view! {
+                <span class="flex items-center gap-1 text-xs whitespace-nowrap text-amber-700 dark:text-amber-400">
+                    <span aria-hidden="true">"●"</span>{tr("ui-bld-unsaved")}
+                </span>
+            })}
 
             <div class="flex items-center gap-1">
                 <button type="button" class=BTN_GHOST aria-label=tr("ui-bld-undo") title=format!("{} (Ctrl+Z)", i18n.t("ui-bld-undo")) disabled=move || !can_undo() on:click=move |_| builder.undo()>
@@ -519,15 +529,18 @@ fn Toolbar(recompute: RwSignal<u32>) -> impl IntoView {
                     <button type="button" class=BTN_GHOST aria-label=tr("ui-bld-index-next") on:click=move |_| step(1)>"›"</button>
                 </div>
 
-                <label class="flex items-center gap-1 text-xs" title=i18n.t("ui-bld-auto-recompute")>
+                <label class="flex items-center gap-1.5 text-xs whitespace-nowrap">
                     <input type="checkbox" prop:checked=move || builder.auto_recompute.get() on:change=move |ev| builder.auto_recompute.set(event_target_checked(&ev)) />
                     {tr("ui-bld-auto")}
                 </label>
-                <button type="button" class=BTN on:click=move |_| recompute.update(|r| *r += 1)>
-                    <Icon name=IconName::Refresh class="h-4 w-4" />{tr("ui-bld-recompute")}
-                </button>
+                // Only needed while the live preview is off.
+                <Show when=move || !builder.auto_recompute.get()>
+                    <button type="button" class=BTN on:click=move |_| recompute.update(|r| *r += 1)>
+                        <Icon name=IconName::Refresh class="h-4 w-4" />{tr("ui-bld-recompute")}
+                    </button>
+                </Show>
 
-                <div class="relative">
+                <div class="relative" on:keydown=move |ev| if ev.key() == "Escape" { more_open.set(false); }>
                     <button type="button" class=BTN aria-haspopup="menu" aria-expanded=move || more_open.get().to_string() on:click=move |_| more_open.update(|o| *o = !*o)>
                         {tr("ui-bld-more")}<span aria-hidden="true">"▾"</span>
                     </button>
@@ -535,13 +548,12 @@ fn Toolbar(recompute: RwSignal<u32>) -> impl IntoView {
                         <div class="fixed inset-0 z-30" on:click=move |_| more_open.set(false)></div>
                         <div role="menu" aria-label=tr("ui-bld-more")
                             class="absolute right-0 z-40 mt-1 w-52 rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
-                            on:keydown=move |ev| if ev.key() == "Escape" { more_open.set(false); }
                         >
                             <button type="button" role="menuitem" class=MENU_ITEM on:click=move |_| {
                                 more_open.set(false);
                                 if builder.dirty.get_untracked() { confirm_new.set(true) } else { start_new() }
                             }>
-                                <Icon name=IconName::Plus class="h-4 w-4" />{tr("ui-bld-new")}
+                                <Icon name=IconName::Plus class="h-4 w-4" />{tr("ui-tpl-new")}
                             </button>
                             <button type="button" role="menuitem" class=MENU_ITEM disabled=move || busy.get() on:click=move |_| {
                                 more_open.set(false);
@@ -654,7 +666,7 @@ fn LintModal(
                 view! {
                     <ul class="space-y-1 text-xs">
                         {issues.into_iter().map(|i| {
-                            let cls = if i.level == "error" { "text-rose-600" } else { "text-amber-600" };
+                            let cls = if i.level == "error" { "text-rose-600 dark:text-rose-400" } else { "text-amber-600 dark:text-amber-400" };
                             view! {
                                 <li class="flex gap-2">
                                     <span class=format!("w-14 shrink-0 font-semibold uppercase {cls}")>{i.level.clone()}</span>

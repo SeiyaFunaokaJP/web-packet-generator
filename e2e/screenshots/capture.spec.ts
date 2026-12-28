@@ -47,6 +47,27 @@ async function shoot(page: Page, name: string): Promise<void> {
   await setLanguage(page, 'en');
 }
 
+/**
+ * Example interfaces and a clean self-diagnosis for the dashboard shot. The images are
+ * published: the real answers carry MAC and IP addresses of the machine that runs this.
+ */
+async function mockSystem(page: Page): Promise<void> {
+  const iface = (name: string, index: number, rest: object) => ({
+    name, index, description: null, driver: null, mac: null, mtu: 1500, ipv4: [], ipv6: [],
+    up: true, running: true, loopback: false, speed_mbps: null, usable: true, allowed: true, ...rest,
+  });
+  await page.route('**/api/system/ifaces*', (route) => route.fulfill({ json: [
+    iface('lo', 1, { mtu: 65536, ipv4: ['127.0.0.1'], ipv6: ['::1'], loopback: true }),
+    iface('eth0', 2, { mac: '02:00:00:00:00:01', ipv4: ['192.0.2.2'], ipv6: ['2001:db8::2'], driver: 'virtio_net', speed_mbps: 10000 }),
+    iface('eth1', 3, { mac: '02:00:00:00:00:02', ipv4: ['198.51.100.2'], driver: 'virtio_net', speed_mbps: 10000 }),
+    iface('eth2', 4, { mac: '02:00:00:00:00:03', driver: 'virtio_net', up: false, running: false, usable: false }),
+  ] }));
+  const checks = ['caps.raw_socket', 'iface.any_up', 'kernel.af_xdp', 'kernel.tpacket_v3', 'webui.embedded'];
+  await page.route('**/api/system/doctor', (route) => route.fulfill({ json: {
+    ok: true, checks: checks.map((id) => ({ id, status: 'ok', summary: id, detail: null, fix: null })),
+  } }));
+}
+
 test('screens', async ({ page }) => {
   test.setTimeout(120_000);
 
@@ -61,6 +82,7 @@ test('screens', async ({ page }) => {
   }
   await page.evaluate(() => localStorage.setItem('wpg.locale', 'en'));
 
+  await mockSystem(page);
   await login(page);
   await shoot(page, 'dashboard');
 
@@ -75,7 +97,7 @@ test('screens', async ({ page }) => {
   await addLayers(page, ['ethernet2', 'ipv4', 'udp', 'payload']);
   await page.getByRole('region', { name: 'Layers' }).getByRole('button', { name: /^2 IPv4/ }).click();
   const src = page.getByRole('region', { name: 'Field editor' }).getByRole('group', { name: 'src' });
-  await src.getByRole('button', { name: 'Gen' }).click();
+  await src.getByRole('button', { name: 'Generator' }).click();
   await src.getByRole('textbox').first().fill('10.0.0.1-10.0.0.250');
   await page.getByRole('textbox', { name: 'Rate' }).fill('1000pps');
   await expect(page.locator('[data-parity="match"]')).toHaveCount(1);
@@ -161,7 +183,7 @@ test('builder walkthrough GIF', async ({ page }) => {
   await page.getByRole('region', { name: 'Layers' }).getByRole('button', { name: /^2 IPv4/ }).click();
   await frame(1.5);
   const src = page.getByRole('region', { name: 'Field editor' }).getByRole('group', { name: 'src' });
-  await src.getByRole('button', { name: 'Gen' }).click();
+  await src.getByRole('button', { name: 'Generator' }).click();
   await frame(1);
   await src.getByRole('textbox').first().fill('10.0.0.1-10.0.0.250');
   await expect(page.getByRole('group', { name: 'Stream index' })).toContainText('Packet 1 of 250');

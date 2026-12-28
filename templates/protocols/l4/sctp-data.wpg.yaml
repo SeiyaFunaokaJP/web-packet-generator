@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: sctp-data
   descriptions:
-    ja: "SCTP (RFC 9260): 16 オクテットのユーザデータを持つ DATA チャンク (TSN を 1 ずつ増加)"
+    ja: "SCTP (RFC 9260): 16 オクテットのユーザーデータを持つ DATA チャンク (TSN を 1 ずつ増加)"
     en: "SCTP (RFC 9260): a DATA chunk with 16 octets of user data (TSN incremented per packet)"
   tags: ["protocol:ethernet2", "protocol:ipv4", "protocol:sctp", "layer:l4", sample]
   author: wpg

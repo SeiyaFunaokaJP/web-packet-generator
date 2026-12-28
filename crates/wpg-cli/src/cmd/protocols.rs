@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use wpg_i18n::{t, t_args, FluentArgs, Locale};
 use wpg_protocols::extension::{self, Extension, ExtensionError};
 
-use crate::cmd::cli_locale;
+use crate::cmd::{cli_locale, display_width};
 
 /// Loads and installs the extensions of `dirs` (nothing to do when empty) and
 /// remembers the directories for a later reload. Prints a localised message and
@@ -50,7 +50,7 @@ pub(crate) struct ProtocolsArgs {
 pub(crate) enum ProtocolsAction {
     /// List the protocols: built-in ones and those of `--protocols-dir`.
     List {
-        /// Output JSON.
+        /// Print the list as JSON on stdout.
         #[arg(long)]
         json: bool,
     },
@@ -59,7 +59,7 @@ pub(crate) enum ProtocolsAction {
     Show {
         /// Protocol id (`udp`, `ipv4`, ...).
         id: String,
-        /// Output the definition as JSON instead of YAML.
+        /// Print the definition as JSON instead of YAML.
         #[arg(long)]
         json: bool,
     },
@@ -274,12 +274,6 @@ fn print_json(v: &Value) -> ExitCode {
 }
 
 /// Terminal cell width: CJK / kana count as two columns.
-fn display_width(s: &str) -> usize {
-    s.chars()
-        .map(|c| if u32::from(c) >= 0x2e80 { 2 } else { 1 })
-        .sum()
-}
-
 /// Left-aligned columns separated by two spaces.
 fn render_table<const N: usize>(rows: &[[String; N]]) -> String {
     let widths: Vec<usize> = (0..N)

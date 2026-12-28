@@ -247,9 +247,9 @@ cleanup() {
 # What to try when a step fails (shown with the last lines of the output).
 hint() {
     case "$1" in
-        connect) say "ホスト名 / IP、SSH ポート、ユーザ名を確認してください。手動で接続できるか試してください: ssh -p ${ssh_port:-22} $host" \
+        connect) say "ホスト名 / IP、SSH ポート、ユーザー名を確認してください。手動で接続できるか試してください: ssh -p ${ssh_port:-22} $host" \
             "Check the host name / IP, the SSH port and the user name. Try connecting by hand: ssh -p ${ssh_port:-22} $host" ;;
-        sudo) say "sudo パスワードが違うか、ユーザに sudo 権限がありません (sudo グループに入っているか確認してください)。" \
+        sudo) say "sudo パスワードが違うか、ユーザーに sudo 権限がありません (sudo グループに入っているか確認してください)。" \
             "Wrong sudo password, or the user may not use sudo (is it in the sudo group?)." ;;
         binary) say "ローカルのビルドに失敗しました。ターゲット上でビルドする (--build-on-host) か、--binary で既存のバイナリを指定してください。" \
             "The local build failed. Build on the host instead (--build-on-host) or pass an existing binary with --binary." ;;
@@ -788,7 +788,7 @@ setup_key() {
             || die "$(m "公開鍵を登録できませんでした (パスワードが違う?)" "could not install the public key (wrong password?)")"
     fi
     ssh_batch_ok -o "IdentityFile=$deploy_key" -o IdentitiesOnly=yes \
-        || die "$(m "鍵を登録しましたが、鍵でログインできません (サーバ側で公開鍵認証が無効?)" "the key was installed but key login fails (public key authentication disabled on the server?)")"
+        || die "$(m "鍵を登録しましたが、鍵でログインできません (サーバー側で公開鍵認証が無効?)" "the key was installed but key login fails (public key authentication disabled on the server?)")"
     use_identity "$deploy_key"
     printf '%s  %s%s\n' "$c_ok" "$(m "鍵でログインできるようになりました。次回からパスワードは不要です。" "Key login works; no password needed next time.")" "$c_off"
 }
@@ -996,7 +996,7 @@ wizard() {
         ask_required h "接続先ホスト (IP アドレスまたはホスト名)" "Target host (IP address or name)" "$p_host"
         ask v "SSH ポート" "SSH port" "${ssh_port:-22}"
         ssh_port="$v"
-        ask_required u "SSH ユーザ名" "SSH user" "${p_user:-ubuntu}"
+        ask_required u "SSH ユーザー名" "SSH user" "${p_user:-ubuntu}"
         ask_choice v 1 "SSH の認証方法:" "SSH authentication:" \
             "パスワード (初回だけ使い、デプロイ用の鍵を登録します)|Password (used once to install a deploy key)" \
             "既存の秘密鍵ファイル|An existing private key file"

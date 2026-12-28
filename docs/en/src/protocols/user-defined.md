@@ -1,34 +1,43 @@
 # User-defined protocols (protocols.d)
 
-Proprietary or in-house protocols that are not built in can be added as YAML files, without writing Rust. They become the same definition IR as the built-ins (`wpg_core::ProtocolDef`), so building (including Auto lengths and checksums), parsing (`wpg import`, the tree of the capture page), generators and the GUI builder and preview all work with them.
+Add proprietary or in-house protocols as YAML files, without writing Rust. A user-defined protocol works like a built-in one in building, parsing, generators and the Builder.
 
-## Loading them
+## Load the files
 
 | Where | How |
 |---|---|
-| `wpg serve` | `[protocols] dirs = ["/etc/wpg/protocols.d"]` in `wpg.toml` plus `--protocols-dir <DIR>` (both are used) |
-| Other subcommands (`send` / `render` / `import` / `template lint` / `capture` ...) | `--protocols-dir <DIR>` (repeatable) or the `WPG_PROTOCOLS_DIR` environment variable |
-| Web UI | After login it fetches the server's definitions from `GET /api/protocols/extensions` and adds them to the in-browser catalog (again after a reload) |
+| `wpg serve` | `[protocols] dirs = ["/etc/wpg/protocols.d"]` in `wpg.toml`, plus `--protocols-dir <DIR>`. Both are used |
+| `send`, `render`, `import`, `template`, `bench`, `capture` | The same `[protocols] dirs` and `--protocols-dir <DIR>`. `wpg.toml` is the file in the working directory, or the one given with `--config` |
+| `wpg protocols` | `--protocols-dir <DIR>` only |
+| Web UI | After login, the web UI fetches the server's definitions from `GET /api/protocols/extensions` and adds them to the in-browser catalog. A page reload fetches them again |
 
-The `*.yaml` / `*.yml` files directly in each directory are loaded in file name order (subdirectories are not read). On an invalid definition the command stops with exit status 2 and prints the file and the reason. `wpg config validate` checks `protocols.dirs` too.
+- `--protocols-dir` is repeatable. The `WPG_PROTOCOLS_DIR` environment variable sets one directory.
+- wpg loads the `*.yaml` / `*.yml` files directly in each directory, in file name order. Subdirectories are not read.
+- If a definition is invalid, the command prints the file and the reason and exits with status 2.
+- `wpg config validate` checks `protocols.dirs` too.
 
 ```sh
 wpg render examples/acme-telemetry.wpg.yaml -o acme.pcapng --protocols-dir examples/protocols.d
 wpg import acme.pcapng -o acme.wpg.yaml --protocols-dir examples/protocols.d
 ```
 
-### Reloading a running server
+### Reload a running server
 
-`wpg serve` reads the directories at startup. After adding, changing or removing files, reload them without a restart:
+After you change the files, reload them without a restart:
 
 - Web UI: **Settings → User-defined protocols → Reload**.
-- API: `POST /api/protocols/reload` (admin session and `X-CSRF-Token`, like other changes). The answer lists the directories and the files now in use; connected browsers get a `protocols_changed` event and fetch the definitions again.
+- API: `POST /api/protocols/reload`. The request needs an admin session and `X-CSRF-Token`. The response lists the directories and the files now in use.
 
-The same directories are read again (a changed `[protocols] dirs` in `wpg.toml` needs a restart). If a file does not load, the answer is `422 invalid_protocols` with `details.file` / `details.reason`, and the protocols in use stay as they were. Jobs that are already running keep the definitions they started with.
+A reload reads the same directories again.
 
-Every distinct set of definitions that is loaded stays in memory until the server exits (running jobs may still use it); loading a set that was loaded before reuses it. This is small, but restart now and then if you reload very often during development.
+- A changed `[protocols] dirs` in `wpg.toml` needs a restart.
+- Connected browsers get a `protocols_changed` event and fetch the definitions again.
+- Running jobs keep the definitions they started with.
+- If a file does not load, the response is `422 invalid_protocols` with `details.file` and `details.reason`, and the protocols in use stay unchanged.
 
-## Tools: `wpg protocols`
+Each distinct set of definitions stays in memory until the server exits. If you reload very often during development, restart the server now and then.
+
+## Check and inspect: `wpg protocols`
 
 | Command | What it does |
 |---|---|
@@ -36,14 +45,14 @@ Every distinct set of definitions that is loaded stays in memory until the serve
 | `wpg protocols show <id> [--json]` | Prints a definition as an extension file (YAML), a starting point for a new protocol; `--json` prints the definition IR |
 | `wpg protocols check <file\|dir>...` | Checks extension files without loading them anywhere; exit status 1 on errors |
 
-`check` reads each file, then merges them with the built-in protocols and the other files of `--protocols-dir` (so files may refer to each other). Errors name the file and the place in it, for example:
+`check` reads each file, then merges the files with the built-in protocols and the other files of `--protocols-dir`, so files may refer to each other. Errors name the file and the place in it:
 
 ```text
 my.yaml: protocols[0].fields[2]: missing field `bits` at line 12 column 9
 acme.yaml: bind[0]: `udp.dst_port` value 4789 is already bound to `vxlan`
 ```
 
-To start from an existing protocol:
+To start a new protocol from an existing one:
 
 ```sh
 wpg protocols show udp > protocols.d/my-proto.yaml
@@ -53,7 +62,7 @@ wpg protocols check protocols.d/my-proto.yaml
 
 ## File format
 
-A file has `protocols` (new protocol definitions) and `bind` (entries added to the next-layer tables of existing protocols); either may be omitted. The repository has an example in [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml).
+A file has two keys: `protocols` holds the new protocol definitions, and `bind` adds entries to the next-layer tables of existing protocols. Either may be omitted. The repository has a full example: [`examples/protocols.d/acme-telemetry.yaml`](https://github.com/SeiyaFunaokaJP/web-packet-generator/blob/main/examples/protocols.d/acme-telemetry.yaml).
 
 ```yaml
 protocols:
@@ -86,14 +95,14 @@ bind:
 
 ### Protocol definitions
 
-Each definition has the shape of the JSON returned by `GET /api/protocols/{id}`; `wpg protocols show <id>` prints an existing protocol in this format as a starting point.
+A definition has the same shape as the JSON returned by `GET /api/protocols/{id}`.
 
 - Field types (`type.kind`): `uint` / `int` (`bits`), `enum` (`bits`, `variants`), `flags` (`bits`, `flags`), `bytes` (`len`), `mac`, `ipv4`, `ipv6`, `nsap`, `cstring`, `tlv`, `list`, `padding`, `raw`.
 - Defaults (`default`) are single-key maps naming the value type: `{ uint: 1 }`, `{ bytes: [0, 1] }`.
-- Auto computations (`auto`): lengths (`kind: length`, `of: header | payload | total`), checksums (`kind: checksum`, `algorithm: internet | internet_pseudo_header | fletcher | crc32 | crc32c ...`), next header (`kind: next_protocol`) and more.
+- Auto computations (`auto`): lengths (`kind: length`, `of: header | payload | total`), checksums (`kind: checksum`, `algorithm: internet | internet_pseudo_header | fletcher | crc32 | crc32c`), next protocol (`kind: next_protocol`), and `count`, `size` and `counter`.
 - Next-layer selection (`next`): to carry other protocols on top of this one, give `field` and a `table` (`value` → `protocol`).
 
-Definitions go through the same checks as the built-ins when loaded (bit widths, octet alignment, Auto targets ...), and unknown keys are errors.
+wpg checks a definition on load in the same way as the built-ins: bit widths, octet alignment, Auto targets and so on. Unknown keys are errors.
 
 ### Bindings (`bind`)
 
@@ -104,14 +113,14 @@ Definitions go through the same checks as the built-ins when loaded (bit widths,
 | `protocol` | Protocol selected by the value (built-in or from an extension) |
 | `field` | Selector field name, only needed when the lower protocol has no next-layer table yet; otherwise it must match the existing selector |
 
-To bind by EtherType, add one entry per lower layer you need, e.g. `ethernet2` and `dot1q` (after a VLAN tag).
+To bind by EtherType, add one entry per lower layer you need, for example `ethernet2` and `dot1q` for frames with a VLAN tag.
 
-## Limitations
+## Limits
 
-- Built-in protocol ids can not be reused and built-in definitions can not be changed (a second file reusing an id is an error as well).
-- A value the lower protocol already maps to another protocol (UDP 4789 = VXLAN, for example) can not be bound.
-- UDP / TCP ports are not Auto: set `dst_port` in templates (`bind` is used for parsing and for the GUI's suggestions).
-- Field descriptions (the Fluent `description_key`) are for built-ins; leave them out in user-defined protocols.
+- You cannot reuse a built-in protocol id or change a built-in definition. Two files that define the same id are an error too.
+- You cannot bind a value that the lower protocol already maps to another protocol, for example UDP 4789 (VXLAN).
+- UDP / TCP ports are not Auto: set `dst_port` in templates. `bind` is used for parsing and for the suggestions in the Builder.
+- Field descriptions (`description_key`) are for built-ins. Leave them out of user-defined protocols.
 - The protocol reference (`wpg docs gen`) covers the built-in protocols only.
 
 <!-- wpg-docs-gen:begin reference-links -->

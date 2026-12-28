@@ -74,7 +74,6 @@ pub(crate) fn Palette() -> impl IntoView {
                     type="button"
                     draggable="true"
                     class="group flex min-w-0 flex-1 items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-left text-sm hover:border-sky-400 hover:bg-sky-50 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
-                    title=p.id.clone()
                     on:click=move |_| add(id_add.clone())
                     on:dragstart=move |_| dnd.dragging.set(Some(Drag::New(id_drag.clone())))
                     on:dragend=move |_| dnd.clear()

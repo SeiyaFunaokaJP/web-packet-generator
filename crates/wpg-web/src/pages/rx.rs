@@ -15,9 +15,9 @@ use crate::api::{
 use crate::builder::preview::range_at_byte;
 use crate::builder::proto;
 use crate::components::{
-    reason_key, use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading, PageHeader, Stat,
-    StateBadge, BTN, BTN_DANGER, BTN_GHOST, BTN_PRIMARY, CARD, INPUT, INPUT_INVALID, LABEL, TD,
-    TD_NUM, TH,
+    backend_note, reason_key, use_toasts, Confirm, Empty, ErrorBox, Icon, IconName, Loading,
+    PageHeader, Stat, StateBadge, BTN, BTN_GHOST, BTN_PRIMARY, CARD, INPUT, INPUT_INVALID, LABEL,
+    TD, TD_NUM, TH,
 };
 use crate::fmt;
 use crate::i18n::{tr, use_i18n, I18n};
@@ -193,6 +193,48 @@ enum FilterUi {
     Unchecked(String),
 }
 
+/// Label of a counter tile (as in `Stat`).
+const STAT_LABEL: &str = "truncate text-xs text-slate-500 dark:text-slate-400";
+
+/// How a counter reads at a glance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tone {
+    Plain,
+    /// Worth a look (drops, reordering).
+    Warn,
+    /// Frames were lost.
+    Bad,
+}
+
+/// Value of a counter tile (as in `Stat`), coloured by `tone`.
+fn stat_value(tone: Tone) -> &'static str {
+    match tone {
+        Tone::Plain => "truncate text-lg font-semibold tabular-nums",
+        Tone::Warn => {
+            "truncate text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-400"
+        }
+        Tone::Bad => "truncate text-lg font-semibold tabular-nums text-rose-600 dark:text-rose-400",
+    }
+}
+
+/// Numeric cell that turns red when it reports lost frames.
+fn bad_cell(bad: bool) -> String {
+    if bad {
+        format!("{TD_NUM} font-semibold text-rose-600 dark:text-rose-400")
+    } else {
+        TD_NUM.to_owned()
+    }
+}
+
+/// Numeric cell that turns amber when it reports reordered or repeated frames.
+fn warn_cell(warn: bool) -> String {
+    if warn {
+        format!("{TD_NUM} font-semibold text-amber-700 dark:text-amber-400")
+    } else {
+        TD_NUM.to_owned()
+    }
+}
+
 /// A capture's state, preferring a newer one pushed over the WebSocket.
 fn live_status(id: StoredValue<String>, initial: JobStatus) -> Signal<JobStatus> {
     let live = use_live();
@@ -215,6 +257,20 @@ fn status_detail(i18n: I18n, s: &JobStatus) -> Option<String> {
     s.detail
         .clone()
         .map(|d| reason_key(&d).map_or(d, |k| i18n.t(k)))
+}
+
+/// Brings a just-started capture's detail into view: it renders below the form
+/// and the list.
+fn show_detail() {
+    #[cfg(target_arch = "wasm32")]
+    request_animation_frame(|| {
+        if let Some(el) = web_sys::window()
+            .and_then(|w| w.document())
+            .and_then(|d| d.get_element_by_id("rx-detail"))
+        {
+            el.scroll_into_view();
+        }
+    });
 }
 
 #[component]
@@ -268,6 +324,7 @@ pub(crate) fn RxPage() -> impl IntoView {
             <StartForm on_started=move |info: CaptureInfo| {
                 live.captures_rev.update(|r| *r += 1);
                 selected.set(Some(info.id));
+                show_detail();
             } />
 
             <section aria-labelledby="rx-list-h">
@@ -282,9 +339,11 @@ pub(crate) fn RxPage() -> impl IntoView {
                 }}
             </section>
 
-            {move || selected.get().map(|id| view! {
-                <CaptureDetail id=id on_stop=stop on_delete=ask_delete />
-            })}
+            <div id="rx-detail" class="scroll-mt-4">
+                {move || selected.get().map(|id| view! {
+                    <CaptureDetail id=id on_stop=stop on_delete=ask_delete />
+                })}
+            </div>
         </div>
 
         <Show when=move || deleting.with(Option::is_some)>
@@ -518,7 +577,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                 let text = filter.get_untracked();
                 view! {
                     <pre class="mt-1 overflow-x-auto rounded bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-slate-800" aria-hidden="true">
-                        {text}"\n"{" ".repeat(pos)}<span class="text-rose-600">"^"</span>
+                        {text}"\n"{" ".repeat(pos)}<span class="text-rose-600 dark:text-rose-400">"^"</span>
                     </pre>
                 }
             })}
@@ -555,7 +614,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                                         .map(|x| {
                                             let n = x.name.clone();
                                             let n2 = x.name.clone();
-                                            let reason = x.reason.clone().unwrap_or_default();
+                                            let reason = backend_note(i18n, x.reason.as_deref().unwrap_or_default());
                                             let label = if x.available {
                                                 x.name.clone()
                                             } else {
@@ -580,6 +639,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                                     .and_then(Result::ok)
                                     .and_then(|l| l.into_iter().find(|x| x.name == b))
                                     .and_then(|x| x.reason)
+                                    .map(|r| backend_note(i18n, &r))
                             }}
                         </p>
                     </div>
@@ -606,26 +666,26 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                         <div id="rx-filter-hint" aria-live="polite">{filter_hint}</div>
                     </div>
                     <div>
-                        <label for="rx-count" class=LABEL>{tr("ui-jobs-count")}</label>
+                        <label for="rx-count" class=LABEL>{tr("ui-rx-count")}</label>
                         <input
                             id="rx-count"
                             class=move || input_class(values().count_check().is_ok())
                             inputmode="numeric"
                             placeholder=tr("ui-unlimited")
-                            aria-describedby="rx-count-hint"
+                            aria-describedby="rx-count-err"
                             aria-invalid=move || invalid(values().count_check().is_ok())
                             prop:value=move || count.get()
                             on:input=move |ev| count.set(event_target_value(&ev))
                         />
-                        <p id="rx-count-hint" class="mt-1 text-xs text-slate-500">{tr("ui-rx-count-hint")}</p>
                         {move || field_error(values().count_check(), "rx-count-err")}
                     </div>
                     <div>
-                        <label for="rx-duration" class=LABEL>{tr("ui-jobs-duration")}</label>
+                        <label for="rx-duration" class=LABEL>{tr("ui-rx-duration")}</label>
                         <input
                             id="rx-duration"
                             class=move || input_class(values().duration_check().is_ok())
                             placeholder="10s · 5m"
+                            aria-describedby="rx-duration-err"
                             aria-invalid=move || invalid(values().duration_check().is_ok())
                             prop:value=move || duration.get()
                             on:input=move |ev| duration.set(event_target_value(&ev))
@@ -638,7 +698,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                             id="rx-keep"
                             class=move || input_class(values().keep_check().is_ok())
                             inputmode="numeric"
-                            aria-describedby="rx-keep-hint"
+                            aria-describedby="rx-keep-hint rx-keep-err"
                             aria-invalid=move || invalid(values().keep_check().is_ok())
                             prop:value=move || keep.get()
                             on:input=move |ev| keep.set(event_target_value(&ev))
@@ -652,7 +712,7 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                             id="rx-save"
                             class=move || input_class(values().save_check().is_ok())
                             placeholder="rx.pcapng"
-                            aria-describedby="rx-save-hint"
+                            aria-describedby="rx-save-hint rx-save-err"
                             aria-invalid=move || invalid(values().save_check().is_ok())
                             prop:value=move || save.get()
                             on:input=move |ev| save.set(event_target_value(&ev))
@@ -673,8 +733,10 @@ fn StartForm(#[prop(into)] on_started: Callback<CaptureInfo>) -> impl IntoView {
                     <fieldset class="flex flex-col justify-end gap-1 sm:col-span-2">
                         <legend class="sr-only">{tr("ui-rx-options")}</legend>
                         {checkbox(verify, "ui-rx-verify")}
-                        {checkbox(promisc, "ui-rx-promisc")}
-                        {checkbox(outgoing, "ui-rx-outgoing")}
+                        <Show when=move || !matches!(backend.get().as_str(), "pcapfile" | "null")>
+                            {checkbox(promisc, "ui-rx-promisc")}
+                            {checkbox(outgoing, "ui-rx-outgoing")}
+                        </Show>
                     </fieldset>
                 </div>
 
@@ -727,6 +789,13 @@ fn CaptureTable(
                             let verify = c.spec.verify;
                             let started = c.started;
                             let is_sel = move || selected.get().as_deref() == Some(id.get_value().as_str());
+                            let lost = move || {
+                                stats
+                                    .get()
+                                    .and_then(|s| s.verify)
+                                    .filter(|_| verify)
+                                    .map(|v| v.lost())
+                            };
                             view! {
                                 <tr class=move || if is_sel() { "bg-sky-50 dark:bg-sky-500/10" } else { "hover:bg-slate-50 dark:hover:bg-slate-800/50" }>
                                     <td class=TD>
@@ -749,14 +818,8 @@ fn CaptureTable(
                                     </td>
                                     <td class=TD_NUM>{move || stats.get().map_or_else(|| "–".to_owned(), |s| fmt::int(i18n.locale.get(), s.matched))}</td>
                                     <td class=format!("{TD_NUM} max-sm:hidden")>{move || stats.get().map_or_else(|| "–".to_owned(), |s| fmt::int(i18n.locale.get(), s.packets))}</td>
-                                    <td class=TD_NUM>
-                                        {move || {
-                                            stats
-                                                .get()
-                                                .and_then(|s| s.verify)
-                                                .filter(|_| verify)
-                                                .map_or_else(|| "–".to_owned(), |v| fmt::int(i18n.locale.get(), v.lost()))
-                                        }}
+                                    <td class=move || bad_cell(lost().is_some_and(|n| n > 0))>
+                                        {move || lost().map_or_else(|| "–".to_owned(), |n| fmt::int(i18n.locale.get(), n))}
                                     </td>
                                     <td class=format!("{TD} text-xs text-slate-500 max-lg:hidden")>
                                         {move || fmt::datetime(i18n.locale.get(), started)}
@@ -883,7 +946,7 @@ fn DetailBody(
                             {tr("ui-rx-download")}
                         </a>
                     </Show>
-                    <button type="button" class=BTN_DANGER on:click=move |_| on_delete.run((id.get_value(), name.get_value()))>
+                    <button type="button" class=BTN on:click=move |_| on_delete.run((id.get_value(), name.get_value()))>
                         <Icon name=IconName::Trash class="h-4 w-4" />
                         {tr("ui-delete")}
                     </button>
@@ -901,19 +964,24 @@ fn DetailBody(
 
             <section aria-labelledby="rx-counters-h">
                 <h3 id="rx-counters-h" class="mb-2 text-sm font-semibold">{tr("ui-rx-counters")}</h3>
-                <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                     <Stat label=tr("ui-rx-matched") value=num(|s| s.matched) />
                     <Stat label=tr("ui-rx-matched-pps") value=rate(|s| s.matched_pps, "pps") />
                     <Stat label=tr("ui-rx-matched-bps") value=rate(|s| s.matched_bps, "bps") />
                     <Stat label=tr("ui-rx-matched-bytes") value=size(|s| s.matched_bytes) />
-                    <Stat label=tr("ui-stat-dropped") value=num(|s| s.dropped) />
-                    <Stat label=tr("ui-stat-elapsed") value=Signal::derive(move || stats.get().map_or_else(|| "–".to_owned(), |s| fmt::duration(s.t.as_secs_f64()))) />
                     <Stat label=tr("ui-stat-packets") value=num(|s| s.packets) />
                     <Stat label=tr("ui-stat-pps") value=rate(|s| s.pps, "pps") />
                     <Stat label=tr("ui-stat-bps") value=rate(|s| s.bps, "bps") />
                     <Stat label=tr("ui-stat-bytes") value=size(|s| s.bytes) />
+                    <div class="min-w-0">
+                        <dt class=STAT_LABEL>{tr("ui-stat-dropped")}</dt>
+                        <dd class=move || stat_value(if stats.get().is_some_and(|s| s.dropped > 0) { Tone::Warn } else { Tone::Plain })>
+                            {num(|s| s.dropped)}
+                        </dd>
+                    </div>
+                    <Stat label=tr("ui-stat-elapsed") value=Signal::derive(move || stats.get().map_or_else(|| "–".to_owned(), |s| fmt::duration(s.t.as_secs_f64()))) />
                     <Stat label=tr("ui-rx-saved") value=num(|s| s.saved) />
-                    <Stat label=tr("ui-rx-kept") value=Signal::derive(move || stats.get().map_or_else(|| "–".to_owned(), |s| s.kept.to_string())) />
+                    <Stat label=tr("ui-rx-kept") value=num(|s| s.kept as u64) />
                 </dl>
             </section>
 
@@ -938,7 +1006,12 @@ fn VerifySection(stats: Signal<Option<RxStats>>, enabled: bool) -> impl IntoView
             <dl class="mb-3 grid grid-cols-3 gap-4 sm:max-w-lg">
                 <Stat label=tr("ui-rx-signed") value=fmt::int(i18n.locale.get_untracked(), r.signed) />
                 <Stat label=tr("ui-rx-unsigned") value=fmt::int(i18n.locale.get_untracked(), r.unsigned) />
-                <Stat label=tr("ui-rx-lost") value=fmt::int(i18n.locale.get_untracked(), r.lost()) />
+                <div class="min-w-0">
+                    <dt class=STAT_LABEL>{tr("ui-rx-lost")}</dt>
+                    <dd class=stat_value(if r.lost() > 0 { Tone::Bad } else { Tone::Plain })>
+                        {fmt::int(i18n.locale.get_untracked(), r.lost())}
+                    </dd>
+                </div>
             </dl>
         };
         if r.streams.is_empty() {
@@ -980,23 +1053,20 @@ fn VerifySection(stats: Signal<Option<RxStats>>, enabled: bool) -> impl IntoView
 
 fn stream_row(i18n: I18n, s: &StreamVerify) -> impl IntoView {
     let loc = i18n.locale.get_untracked();
-    let lost_cls = if s.lost > 0 {
-        format!("{TD_NUM} font-semibold text-rose-600 dark:text-rose-400")
-    } else {
-        TD_NUM.to_owned()
-    };
     view! {
         <tr>
             <td class=format!("{TD} font-mono")>{s.stream_id}</td>
             <td class=TD_NUM>{fmt::int(loc, s.received)}</td>
-            <td class=format!("{TD_NUM} font-mono text-xs")>{format!("{} – {}", s.first_seq, s.last_seq)}</td>
-            <td class=lost_cls>{format!("{} ({})", fmt::int(loc, s.lost), fmt::percent(s.loss_ratio()))}</td>
-            <td class=TD_NUM>{fmt::int(loc, s.out_of_order)}</td>
-            <td class=TD_NUM>{fmt::int(loc, s.duplicates)}</td>
+            <td class=format!("{TD_NUM} whitespace-nowrap font-mono text-xs")>{format!("{} – {}", s.first_seq, s.last_seq)}</td>
+            <td class=format!("{} whitespace-nowrap", bad_cell(s.lost > 0))>
+                {format!("{} ({})", fmt::int(loc, s.lost), fmt::percent(s.loss_ratio()))}
+            </td>
+            <td class=warn_cell(s.out_of_order > 0)>{fmt::int(loc, s.out_of_order)}</td>
+            <td class=warn_cell(s.duplicates > 0)>{fmt::int(loc, s.duplicates)}</td>
             <td class=format!("{TD_NUM} whitespace-nowrap text-xs")>
                 {format!("{} / {} / {}", fmt::nanos(s.latency_min_ns), fmt::nanos(s.latency_avg_ns), fmt::nanos(s.latency_max_ns))}
             </td>
-            <td class=format!("{TD_NUM} text-xs")>{fmt::nanos(s.jitter_ns)}</td>
+            <td class=format!("{TD_NUM} whitespace-nowrap text-xs")>{fmt::nanos(s.jitter_ns)}</td>
         </tr>
     }
 }
@@ -1050,7 +1120,10 @@ fn FramesSection(
                         },
                     );
                     view! {
-                        <tr class=move || if is_sel() { "bg-sky-50 dark:bg-sky-500/10" } else { "hover:bg-slate-50 dark:hover:bg-slate-800/50" }>
+                        <tr
+                            class=move || if is_sel() { "cursor-pointer bg-sky-50 dark:bg-sky-500/10" } else { "cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" }
+                            on:click=move |_| selected.set(Some(idx))
+                        >
                             <td class=TD>
                                 <button
                                     type="button"
@@ -1064,7 +1137,7 @@ fn FramesSection(
                             </td>
                             <td class=format!("{TD_NUM} font-mono text-xs")>{rel_secs(first, f.ts_ns)}</td>
                             <td class=TD_NUM>{f.len}</td>
-                            <td class=format!("{TD} text-xs")>{sig}</td>
+                            <td class=format!("{TD} whitespace-nowrap text-xs")>{sig}</td>
                         </tr>
                     }
                 })
@@ -1167,9 +1240,9 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
                     view! {
                         <span
                             class=move || if in_range(i, range.get()) {
-                                "inline-block w-[1.35rem] cursor-pointer rounded px-0.5 text-center bg-sky-200 text-sky-900 dark:bg-sky-500/40 dark:text-sky-100"
+                                "inline-block w-[1.65em] cursor-pointer rounded px-0.5 text-center bg-sky-200 text-sky-900 dark:bg-sky-500/40 dark:text-sky-100"
                             } else {
-                                "inline-block w-[1.35rem] cursor-pointer rounded px-0.5 text-center hover:bg-slate-200 dark:hover:bg-slate-700"
+                                "inline-block w-[1.65em] cursor-pointer rounded px-0.5 text-center hover:bg-slate-200 dark:hover:bg-slate-700"
                             }
                             on:click=move |_| range.set(layout_sv.with_value(|l| range_at_byte(l, i)))
                         >
@@ -1183,10 +1256,10 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
                 .map(|&c| if (0x20..0x7f).contains(&c) { char::from(c) } else { '.' })
                 .collect();
             view! {
-                <div class="flex items-center gap-3 font-mono text-xs leading-5">
-                    <span class="w-10 shrink-0 text-right text-slate-400 tabular-nums">{format!("{start:04x}")}</span>
+                <div class="flex items-center gap-2 font-mono text-[11px] leading-5 2xl:text-xs">
+                    <span class="w-9 shrink-0 text-right text-slate-400 tabular-nums">{format!("{start:04x}")}</span>
                     <span class="flex gap-px">{cells}</span>
-                    <span class="ml-2 whitespace-pre text-slate-500">{ascii}</span>
+                    <span class="whitespace-pre text-slate-500">{ascii}</span>
                 </div>
             }
         })
@@ -1202,7 +1275,7 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
                 <li>
                     <button
                         type="button"
-                        class="font-sans text-sm font-medium hover:text-sky-700"
+                        class="font-sans text-sm font-medium hover:text-sky-700 dark:hover:text-sky-400"
                         aria-pressed=move || (range.get() == Some(lrange)).to_string()
                         on:click=move |_| range.set(Some(lrange))
                     >
@@ -1220,9 +1293,9 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
         .into_iter()
         .map(|d| {
             let cls = match d.level {
-                DiagLevel::Error => "text-rose-600",
-                DiagLevel::Warning => "text-amber-600",
-                DiagLevel::Info => "text-slate-500",
+                DiagLevel::Error => "text-rose-600 dark:text-rose-400",
+                DiagLevel::Warning => "text-amber-700 dark:text-amber-400",
+                DiagLevel::Info => "text-slate-500 dark:text-slate-400",
             };
             let msg = i18n.t_dyn(&d.key, &d.args);
             let msg = if msg == d.key { d.message.clone() } else { msg };
@@ -1248,7 +1321,7 @@ fn PacketView(frame: CapturedFrame) -> impl IntoView {
             </section>
             <section aria-label=tr("ui-bld-tree") class="max-h-96 overflow-auto rounded-md border border-slate-200 p-2 dark:border-slate-800">
                 {parse_error.map(|e| view! {
-                    <p class="text-xs text-rose-600" role="alert">{move || i18n.ta("ui-rx-decode-failed", &[("error", e.clone())])}</p>
+                    <p class="text-xs text-rose-600 dark:text-rose-400" role="alert">{move || i18n.ta("ui-rx-decode-failed", &[("error", e.clone())])}</p>
                 })}
                 <ul class="space-y-1 font-mono text-xs">{tree}</ul>
                 <div class="mt-2 space-y-0.5">{diags}</div>

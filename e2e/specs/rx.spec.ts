@@ -76,7 +76,7 @@ test('capture filter is validated while typing', async ({ page }) => {
   await page.goto('/rx');
   const start = page.getByRole('region', { name: 'New capture' });
   const filter = start.getByRole('textbox', { name: 'Filter' });
-  await expect(start.getByText('Empty: every frame matches.')).toBeVisible();
+  await expect(start.getByText('No filter: every frame is captured.')).toBeVisible();
 
   await filter.fill('udp port');
   await expect(filter).toHaveAttribute('aria-invalid', 'true');

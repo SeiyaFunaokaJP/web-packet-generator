@@ -28,7 +28,7 @@ fn level_class(level: &str) -> &'static str {
         4 => "text-rose-600 dark:text-rose-400",
         3 => "text-amber-600 dark:text-amber-400",
         2 => "text-sky-700 dark:text-sky-400",
-        _ => "text-slate-500",
+        _ => "text-slate-500 dark:text-slate-400",
     }
 }
 
@@ -72,10 +72,10 @@ pub(crate) fn LogsPanel(#[prop(into)] on_close: Callback<()>) -> impl IntoView {
         >
             <div class="flex items-center gap-3 border-b border-slate-200 px-3 py-1.5 text-sm dark:border-slate-800">
                 <h2 class="font-semibold">{tr("ui-logs-title")}</h2>
-                <label class="flex items-center gap-1 text-xs text-slate-500">
+                <label class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
                     {tr("ui-logs-level")}
                     <select
-                        class="rounded border border-slate-300 bg-transparent px-1 py-0.5 text-xs dark:border-slate-700"
+                        class="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                         on:change=move |ev| {
                             let v = event_target_value(&ev);
                             crate::prefs::store(KEY_LEVEL, &v);
@@ -94,7 +94,7 @@ pub(crate) fn LogsPanel(#[prop(into)] on_close: Callback<()>) -> impl IntoView {
                             .collect_view()}
                     </select>
                 </label>
-                <label class="flex items-center gap-1 text-xs text-slate-500">
+                <label class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
                     <input
                         type="checkbox"
                         prop:checked=move || follow.get()
@@ -102,7 +102,7 @@ pub(crate) fn LogsPanel(#[prop(into)] on_close: Callback<()>) -> impl IntoView {
                     />
                     {tr("ui-logs-follow")}
                 </label>
-                <span class="text-xs text-slate-400 tabular-nums">
+                <span class="text-xs text-slate-500 tabular-nums max-sm:hidden dark:text-slate-400">
                     {move || i18n.ta("ui-logs-count", &[("count", live.logs.with(std::collections::VecDeque::len).to_string())])}
                 </span>
                 <div class="ml-auto flex items-center gap-1">
@@ -134,7 +134,7 @@ pub(crate) fn LogsPanel(#[prop(into)] on_close: Callback<()>) -> impl IntoView {
             >
                 <Show
                     when=move || live.logs.with(|l| !l.is_empty())
-                    fallback=move || view! { <p class="py-2 text-slate-500">{tr("ui-logs-empty")}</p> }
+                    fallback=move || view! { <p class="py-2 font-sans text-slate-500 dark:text-slate-400">{tr("ui-logs-empty")}</p> }
                 >
                     <For
                         each=visible
@@ -149,12 +149,12 @@ pub(crate) fn LogsPanel(#[prop(into)] on_close: Callback<()>) -> impl IntoView {
                             };
                             view! {
                                 <div class="flex gap-2 whitespace-pre-wrap break-all">
-                                    <span class="shrink-0 text-slate-400">{ts}</span>
+                                    <span class="shrink-0 text-slate-500 dark:text-slate-400">{ts}</span>
                                     <span class=format!("w-11 shrink-0 font-semibold {}", level_class(&l.level))>
                                         {l.level.clone()}
                                     </span>
-                                    <span class="hidden shrink-0 text-slate-400 lg:inline">{l.target.clone()}</span>
-                                    <span>{l.message.clone()} " " <span class="text-slate-400">{fields}</span></span>
+                                    <span class="hidden shrink-0 text-slate-500 lg:inline dark:text-slate-400">{l.target.clone()}</span>
+                                    <span>{l.message.clone()} " " <span class="text-slate-500 dark:text-slate-400">{fields}</span></span>
                                 </div>
                             }
                         }

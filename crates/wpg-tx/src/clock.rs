@@ -140,7 +140,7 @@ fn calibrate() -> Option<TscCalibration> {
         }
         let hz = sum / 2.0;
         // Sanity: 100 MHz .. 10 GHz.
-        (1e8..1e10).contains(&hz).then(|| TscCalibration {
+        (1e8..1e10).contains(&hz).then_some(TscCalibration {
             ns_per_tick: 1e9 / hz,
             hz,
         })

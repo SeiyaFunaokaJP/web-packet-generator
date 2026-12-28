@@ -26,7 +26,7 @@
 | `flags` | `flags(4)` | `0x0` |   | フラグ（ビット 0: リフレッシュ削減対応、RFC 2961）。 |
 | `msg_type` | `enum(8)` | `1` (path) |   | メッセージ種別（1 Path、2 Resv、3 PathErr、4 ResvErr、5 PathTear、6 ResvTear、7 ResvConf、12 Bundle、13 Ack、15 Srefresh、20 Hello）。 |
 | `checksum` | `uint(16)` |   | ヘッダに対するインターネットチェックサム | このフィールドを 0 としたメッセージ全体のインターネットチェックサム（Auto）。 |
-| `send_ttl` | `uint(8)` | `64` |   | メッセージ送出時の IP TTL。 |
+| `send_ttl` | `uint(8)` | `64` |   | メッセージ送信時の IP TTL。 |
 | `reserved` | `uint(8)` | `0` |   | 予約（0）。 |
 | `length` | `uint(16)` |   | ヘッダの長さ (オクテット単位) | 共通ヘッダを含むメッセージ全体のオクテット長（Auto）。 |
 | `objects` | `tlv` — `length - 8` オクテット | 7 要素 |   | オブジェクト（4 オクテットのヘッダを含む 16 ビット長、Class-Num、C-Type）: SESSION、RSVP\_HOP、TIME\_VALUES、ERROR\_SPEC、SCOPE、STYLE、FLOWSPEC、FILTER\_SPEC、SENDER\_TEMPLATE、SENDER\_TSPEC、RESV\_CONFIRM、LABEL、LABEL\_REQUEST、EXPLICIT\_ROUTE、RECORD\_ROUTE、HELLO、MESSAGE\_ID、SESSION\_ATTRIBUTE。長さ・セッション名の長さと詰め物は Auto。 |

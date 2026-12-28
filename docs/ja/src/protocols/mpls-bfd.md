@@ -2,19 +2,21 @@
 
 Status: draft
 
-LDP (RFC 5036)、RSVP-TE (RFC 2205 / RFC 3209)、BFD (RFC 5880 / 5881 / 5883、Micro-BFD RFC 7130) の補足 (M7)。定義は `crates/wpg-protocols/src/{ldp,rsvp,bfd}.rs`、サンプルは `templates/protocols/mpls/` と `templates/protocols/oam/` にあります。
+LDP (RFC 5036)、RSVP-TE (RFC 2205 / RFC 3209)、BFD (RFC 5880 / 5881 / 5883、Micro-BFD は RFC 7130) のパケットを組み立てます。サンプル: `templates/protocols/mpls/` と `templates/protocols/oam/`。
 
-## 到達経路とサンプル
+## レイヤの積み方
 
 ```text
 ethernet2 / ipv4 / udp / ldp       # UDP 646: Hello (基本ディスカバリは 224.0.0.2、拡張はユニキャスト)
 ethernet2 / ipv4 / tcp / ldp       # TCP 646: セッション (Initialization 以降)
-ethernet2 / ipv4 / rsvp            # IPv4 protocol 46 (Auto)
-ethernet2 / ipv6 / rsvp            # IPv6 next header 46 (Auto)
+ethernet2 / ipv4 / rsvp            # IPv4 protocol 46 (自動)
+ethernet2 / ipv6 / rsvp            # IPv6 next header 46 (自動)
 ethernet2 / ipv4 / udp / bfd       # UDP 3784 (シングルホップ)、4784 (マルチホップ)、6784 (Micro-BFD)
 ```
 
-IPv6 の LDP (RFC 7552) も `ipv6 / udp|tcp / ldp` で組めます。UDP / TCP の宛先ポートは Auto ではありません。646 / 3784 などを指定してください (解析時は送信元ポートでも判別します)。BFD のエコーポート 3785 の中身は送信側にしか意味がないためデコードしません。
+- IPv6 上の LDP (RFC 7552) は `ipv6 / udp|tcp / ldp` で組めます。
+- UDP / TCP の宛先ポートは自動では設定されません。646、3784 などを指定してください。キャプチャの解析では、送信元ポートでも判別されます。
+- BFD のエコーポート 3785 はデコードしません。
 
 | サンプル | 内容 |
 |---|---|
@@ -35,9 +37,9 @@ IPv6 の LDP (RFC 7552) も `ipv6 / udp|tcp / ldp` で組めます。UDP / TCP �
 
 ## LDP: 1 レイヤ = 1 PDU
 
-`ldp` レイヤは PDU ヘッダ (`version`、`pdu_length`、`lsr_id`、`label_space`) と PDU 内の全メッセージ (`messages`) です。メッセージは PDU 長で終わるので、同じ TCP セグメントの後続 PDU は次のレイヤ (`raw`) になります。
+`ldp` レイヤは、PDU ヘッダ (`version`、`pdu_length`、`lsr_id`、`label_space`) と PDU 内の全メッセージ (`messages`) を持ちます。メッセージは PDU 長で終わるので、同じ TCP セグメントに続く 2 つ目の PDU は次のレイヤ (`raw`) になります。
 
-メッセージと TLV は同じ形の項目です: 16 ビット型 (U ビット、TLV では F ビットも型の上位ビットに含む)、値だけの 16 ビット長、値。どのメッセージも先頭が `message_id`、続いて `tlvs` です。
+メッセージと TLV は同じ形の項目で、16 ビットの型、値だけを数える 16 ビットの長さ、値から成ります。型の上位ビットは U ビットで、TLV では F ビットも含みます。どのメッセージも `message_id` で始まり、`tlvs` が続きます。
 
 ```yaml
 - protocol: ldp
@@ -69,11 +71,11 @@ IPv6 の LDP (RFC 7552) も `ipv6 / udp|tcp / ldp` で組めます。UDP / TCP �
 | 0x0403 | `label_release` | 0x0500 | `common_session_parameters` (`protocol_version`、`keepalive_time`、`a`、`d`、`pv_lim`、`max_pdu_length`、`receiver_lsr_id`、`receiver_label_space`) |
 | 0x0404 | `label_abort_request` | 0x0600 | `label_request_message_id` |
 
-FEC TLV は値の先頭オクテット (要素型) で `fec_wildcard` と `fec` を、Address List は先頭 2 オクテット (アドレスファミリ) で IPv4 / IPv6 を選び分けます。その他の型 (ATM / Frame Relay のラベルとセッションパラメータ、ベンダー TLV など) は `{ type: N, data: "..." }` として保持します。
+FEC TLV は、値の先頭オクテット (要素型) で `fec_wildcard` か `fec` に分かれます。Address List は、先頭 2 オクテット (アドレスファミリ) で IPv4 か IPv6 に分かれます。ATM / Frame Relay のラベルやセッションパラメータ、ベンダー TLV など、その他の型は `{ type: N, data: "..." }` として保持されます。
 
 ## RSVP-TE: オブジェクトは「長さ → 型」
 
-`rsvp` レイヤは共通ヘッダ (`version`、`flags`、`msg_type`、`checksum`、`send_ttl`、`length`) とメッセージ内の全オブジェクト (`objects`) です。オブジェクトは 16 ビット長 (4 オクテットのヘッダを含む) の後に Class-Num と C-Type が続き、2 つを合わせた 16 ビット (`class_num << 8 | c_type`) を型として扱います (wpg-core の `TlvDef::len_first`)。項目名はクラスと C-Type から付けています。
+`rsvp` レイヤは、共通ヘッダ (`version`、`flags`、`msg_type`、`checksum`、`send_ttl`、`length`) とメッセージ内の全オブジェクト (`objects`) を持ちます。オブジェクトは、4 オクテットのヘッダを含む 16 ビットの長さで始まります。続く Class-Num と C-Type は、合わせて 1 つの 16 ビットの型 (`class_num << 8 | c_type`) として扱います。項目名はクラスと C-Type から付けています。
 
 | 型 | 名前 (`name`) | 型 | 名前 (`name`) |
 |---|---|---|---|
@@ -88,15 +90,17 @@ FEC TLV は値の先頭オクテット (要素型) で `fec_wildcard` と `fec` 
 | 0x0a01 | `filter_spec_ipv4` | 0x1701 / 0x1801 / 0x1802 | `message_id` / `message_id_ack` / `message_id_nack` (RFC 2961) |
 | 0x0a07 / 0x0a08 | `filter_spec_lsp_tunnel_ipv4` / `_ipv6` | 0xcf07 / 0xcf01 | `session_attribute` / `session_attribute_ra` (リソースアフィニティ付き) |
 
-EXPLICIT_ROUTE のサブオブジェクトは `ipv4_prefix`、`ipv6_prefix`、`unnumbered_interface`、`as_number` で、`_loose` を付けた名前が L ビット付き (緩いホップ) です。RECORD_ROUTE のサブオブジェクトは `ipv4_address`、`ipv6_address`、`label`、`unnumbered_interface` (それぞれ `flags` 付き) です。ADSPEC・POLICY_DATA・INTEGRITY などその他のオブジェクトは値オクテットのまま保持します。
-
-SENDER_TSPEC / FLOWSPEC のトークンバケット (`token_bucket_rate`、`token_bucket_size`、`peak_data_rate`) は IEEE 754 単精度浮動小数点のビットパターンを 32 ビット整数で指定します (例: 1,000,000 オクテット/秒 = `0x49742400`、無限大 = `0x7f800000`)。既定は 125,000 オクテット/秒 (1 Mbit/s)。
-
-Path・PathTear・ResvConf は IP の Router Alert オプション付きで送るのが通常です (`ipv4` の `options: [router_alert: 0]`)。
+- EXPLICIT_ROUTE のサブオブジェクト: `ipv4_prefix`、`ipv6_prefix`、`unnumbered_interface`、`as_number`。名前の末尾が `_loose` のものは L ビット付き (ルーズホップ) です。
+- RECORD_ROUTE のサブオブジェクト: `ipv4_address`、`ipv6_address`、`label`、`unnumbered_interface`。それぞれ `flags` を持ちます。
+- ADSPEC、POLICY_DATA、INTEGRITY などその他のオブジェクトは、値をオクテット列のまま保持します。
+- SENDER_TSPEC / FLOWSPEC のトークンバケット (`token_bucket_rate`、`token_bucket_size`、`peak_data_rate`): IEEE 754 単精度浮動小数点数のビットパターンを 32 ビット整数で書きます。1,000,000 オクテット/秒は `0x49742400`、無限大は `0x7f800000` です。既定値は 125,000 オクテット/秒 (1 Mbit/s) です。
+- Path、PathTear、ResvConf は通常、IP の Router Alert オプション付きで送ります。`ipv4` に `options: [router_alert: 0]` を書きます。
 
 ## BFD
 
-`bfd` レイヤは必須セクションと省略可能な認証セクション (`authentication`) です。フラグは `p`、`f`、`c`、`a`、`d`、`m` の 1 ビットフィールドです。認証セクションの型は簡易パスワード (`simple_password`: `key_id`、`password`)、`keyed_md5` / `meticulous_keyed_md5` (`key_id`、`sequence_number`、16 オクテットの `digest`)、`keyed_sha1` / `meticulous_keyed_sha1` (20 オクテットの `hash`) です。
+`bfd` レイヤは、必須セクションと省略可能な認証セクション (`authentication`) を持ちます。フラグは `p`、`f`、`c`、`a`、`d`、`m` の 1 ビットフィールドです。
+
+認証の型は `simple_password`、`keyed_md5`、`meticulous_keyed_md5`、`keyed_sha1`、`meticulous_keyed_sha1` です。各フィールドは[自動生成リファレンス](../reference/protocols/bfd.md)にあります。
 
 ```yaml
 - protocol: bfd
@@ -110,7 +114,7 @@ Path・PathTear・ResvConf は IP の Router Alert オプション付きで送�
       - simple_password: { key_id: 1, password: '"secret"' }
 ```
 
-## Auto フィールド
+## 自動計算フィールド
 
 | フィールド | 規則 |
 |---|---|
@@ -124,11 +128,10 @@ Path・PathTear・ResvConf は IP の Router Alert オプション付きで送�
 
 ## 制約
 
-- 状態を持ちません。LDP のセッション確立、RSVP のリフレッシュ、BFD の状態遷移とタイマーは行いません。値はそのまま送り、変化させるにはジェネレータを使います。
-- BFD の MD5 ダイジェスト / SHA1 ハッシュ、RSVP の INTEGRITY は手動です (鍵による計算はしません)。
-- LDP の 1 レイヤは 1 PDU です。同じセグメントに PDU を複数入れる場合、後続の PDU はデコード時に `raw` になります。
-- RSVP は GMPLS (RFC 3473) のオブジェクト、ADSPEC、POLICY_DATA を型付けしません。RSVP over UDP (RFC 2205 付録 C) は対象外です。
-- IntServ のパラメータは 1 つ目 (トークンバケット) だけを型付けし、以降 (保証サービスの Rate / Slack など) は `parameters` のオクテット列です。
+- プロトコルの状態は持ちません。LDP のセッション確立、RSVP のリフレッシュ、BFD の状態遷移とタイマーは行いません。値を変化させるにはジェネレータを使います。
+- BFD の MD5 ダイジェストと SHA1 ハッシュ、RSVP の INTEGRITY オブジェクトは手動です。鍵からの計算はしません。
+- RSVP の GMPLS オブジェクト (RFC 3473)、ADSPEC、POLICY_DATA は型付けしません。RSVP over UDP (RFC 2205 付録 C) は対象外です。
+- IntServ のパラメータは、1 つ目 (トークンバケット) だけを型付けします。保証サービスの Rate や Slack Term など、以降のパラメータは `parameters` のオクテット列です。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

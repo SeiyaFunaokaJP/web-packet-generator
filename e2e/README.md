@@ -1,13 +1,18 @@
 # Web UI end-to-end tests
 
-[Playwright](https://playwright.dev) tests that drive the real web UI against a
-real `wpg serve` (ROADMAP.md M4). They cover login / logout, the packet builder
-(layer stack, hex / tree preview, browser-vs-server parity, generators, the
-stream and send-time estimates, undo / redo, saving and loading templates), job
-creation on the `null` backend, the receive page (a signed dry-run job replayed
-by a `pcapfile` capture with verification: counters, the per-stream loss table,
-the first frames with a decoded frame, live filter validation), and the
-language switch, and smoke tests of the SNMP tool and the web terminal.
+[Playwright](https://playwright.dev) tests that drive the web UI against a real
+`wpg serve` (ROADMAP.md M4).
+
+| Spec | Covers |
+|---|---|
+| `auth.spec.ts` | Login and logout |
+| `builder.spec.ts` | Layer stack, hex / tree preview, browser-vs-server parity, generators, stream and send-time estimates, undo / redo, saving and loading templates |
+| `jobs.spec.ts` | Creating a job on the `null` backend |
+| `rx.spec.ts` | A signed dry-run job replayed by a `pcapfile` capture with verification: counters, the per-stream loss table, the first frames with one decoded, live filter validation |
+| `layout.spec.ts` | Every page at phone width, focus in dialogs, keyboard use of the hex view |
+| `test.spec.ts` | A traffic test on the `null` backend and its result |
+| `i18n.spec.ts` | The language switch |
+| `snmp.spec.ts`, `terminal.spec.ts` | Smoke tests of the SNMP tool and the web terminal |
 
 ## Running
 
@@ -15,7 +20,8 @@ language switch, and smoke tests of the SNMP tool and the web terminal.
 just e2e
 ```
 
-or step by step, from the repository root:
+`just e2e` needs trunk and Node.js 20 or later. To run the steps by hand, from
+the repository root:
 
 ```sh
 (cd crates/wpg-web && trunk build --release)   # the UI; a debug build is ~100 MB of WASM and too slow
@@ -29,13 +35,13 @@ npx playwright test
 
 `playwright.config.ts` starts `target/debug/wpg serve` on `127.0.0.1:18765`
 with a fixed admin password, the repository's `templates/` as the library and
-a fresh `e2e/.data/` data directory, and stops it afterwards. Environment
+a fresh `e2e/.data/` data directory, and stops the server afterwards. Environment
 variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `WPG_BIN` | `../target/debug/wpg` | Server binary to start |
-| `WPG_E2E_PORT` | `18765` | Port it listens on |
+| `WPG_E2E_PORT` | `18765` | Port the server listens on |
 
 The specs share one server and run one after another (`workers: 1`). Use
 unique names (`helpers.unique`) for anything a spec creates. Prefer role and
@@ -49,7 +55,7 @@ On failure, traces are kept under `test-results/`
 
 `screenshots/capture.spec.ts` takes the screenshots and the builder GIF used in
 the README and the user guide (`docs/{en,ja}/src/images/`), each screen in
-English and Japanese from the same run. It has its own config, so
+English and Japanese from the same run. This spec has its own config, so
 `npx playwright test` does not run it:
 
 ```sh
@@ -58,7 +64,7 @@ just screenshots
 cd e2e && npx playwright test -c screenshots.config.ts
 ```
 
-The GIF is assembled by `ffmpeg` (skipped with a message when it is not
-installed). Shots show the machine they were taken on (interfaces, `wpg doctor`
-warnings), so take them on a Linux host and look through the diff before
+`ffmpeg` assembles the GIF. Without `ffmpeg`, the run skips the GIF with a
+message. Screenshots show details of the machine they were taken on (interfaces,
+`wpg doctor` warnings), so take them on a Linux host and review the diff before
 committing.

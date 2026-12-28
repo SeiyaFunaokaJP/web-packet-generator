@@ -16,7 +16,7 @@ You will use three bundled templates:
 
 ## Before you start
 
-Build wpg once (see [Install on Linux](../getting-started/install-linux.md), [macOS](../getting-started/install-macos.md) or [Windows](../getting-started/install-windows.md)) and run the commands from the repository root. The examples call the binary `wpg`; use `./target/release/wpg` (or `target\release\wpg.exe`) if it is not on your `PATH`. `tshark` is optional but makes the checks below more convincing.
+Build wpg once (see [Install on Linux](../getting-started/install-linux.md), [macOS](../getting-started/install-macos.md) or [Windows](../getting-started/install-windows.md)) and run the commands from the repository root. The examples call the binary `wpg`. Use `./target/release/wpg` (Windows: `target\release\wpg.exe`) if `wpg` is not on your `PATH`. On Windows, also replace `/tmp` with a directory of your own. `tshark` is optional and is only used to check the results.
 
 Only send on networks you own or are authorised to test; see the [legal notice](../legal.md).
 
@@ -44,16 +44,16 @@ Two things do the work. `generators.tpa` varies the ARP target protocol address 
 Print the first frame:
 
 ```console
-$ wpg template show templates/scenarios/vlan-arp-sweep.wpg.yaml
+$ wpg template show templates/examples/arp-sweep.wpg.yaml
 Hex dump (60 bytes)
-0000  ff ff ff ff ff ff 02 00  00 00 00 01 81 00 00 64  ...............d
-0010  08 06 00 01 08 00 06 04  00 01 02 00 00 00 00 01  ................
-0020  0a 00 00 fa 00 00 00 00  00 00 0a 00 00 01 00 00  ................
-0030  00 00 00 00 00 00 00 00  00 00 00 00              ................
+0000  ff ff ff ff ff ff 02 00  00 00 00 01 08 06 00 01  ................
+0010  08 00 06 04 00 01 02 00  00 00 00 01 c0 a8 01 0a  ................
+0020  00 00 00 00 00 00 c0 a8  01 01 00 00 00 00 00 00  ................
+0030  00 00 00 00 00 00 00 00  00 00 00 00              ............
 ...
 ```
 
-The last 14 octets are zero padding: an ARP request is 42 octets long and Ethernet needs 60 (the FCS is added by the NIC).
+The last 18 octets are zero padding. An ARP request is 42 octets long and an Ethernet frame needs at least 60. The NIC adds the FCS.
 
 ## Step 2. Sweep a whole /22
 
@@ -144,7 +144,7 @@ The command runs the stream once (1016 frames at 2000 frames per second is about
 
 * On the device under test, look at the ARP or neighbour table (`ip neigh`, `show ip arp`) and at the MAC table of the switch (the sender MAC `02:00:00:00:00:01` should appear on the port and in the VLANs you used).
 * On a Linux host in the same segment, `tcpdump -e -n -i eth1 arp` shows the requests with their VLAN tags.
-* The sweep uses a made-up sender address (`10.0.0.250`). Change `src_mac` and `src_ip` with `--var` so that replies come back to an address you can observe.
+* The VLAN sweep uses a made-up sender address (`10.0.0.250`). Change `src_mac` and `src_ip` with `--var` so that replies come back to an address you can observe.
 
 ## Next steps
 

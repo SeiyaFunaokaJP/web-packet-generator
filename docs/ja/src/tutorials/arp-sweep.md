@@ -16,7 +16,7 @@
 
 ## 始める前に
 
-wpg を一度ビルドし ([Linux](../getting-started/install-linux.md)、[macOS](../getting-started/install-macos.md)、[Windows](../getting-started/install-windows.md))、リポジトリのルートでコマンドを実行します。例ではバイナリを `wpg` と書いています。PATH に無い場合は `./target/release/wpg` に読み替えてください。`tshark` は必須ではありませんが確認に役立ちます。
+wpg を一度ビルドし ([Linux](../getting-started/install-linux.md)、[macOS](../getting-started/install-macos.md)、[Windows](../getting-started/install-windows.md))、リポジトリのルートでコマンドを実行します。例ではバイナリを `wpg` と書いています。`wpg` が PATH にない場合は `./target/release/wpg` (Windows は `target\release\wpg.exe`) に読み替えてください。Windows では `/tmp` も任意のディレクトリに読み替えます。`tshark` は任意で、結果の確認にだけ使います。
 
 送信してよいのは、自分が所有する、または試験を許可されたネットワークだけです ([法的注意](../legal.md))。
 
@@ -44,16 +44,16 @@ layers:
 最初のフレームを表示します。
 
 ```console
-$ wpg template show templates/scenarios/vlan-arp-sweep.wpg.yaml
+$ wpg template show templates/examples/arp-sweep.wpg.yaml
 Hex dump (60 bytes)
-0000  ff ff ff ff ff ff 02 00  00 00 00 01 81 00 00 64  ...............d
-0010  08 06 00 01 08 00 06 04  00 01 02 00 00 00 00 01  ................
-0020  0a 00 00 fa 00 00 00 00  00 00 0a 00 00 01 00 00  ................
-0030  00 00 00 00 00 00 00 00  00 00 00 00              ................
+0000  ff ff ff ff ff ff 02 00  00 00 00 01 08 06 00 01  ................
+0010  08 00 06 04 00 01 02 00  00 00 00 01 c0 a8 01 0a  ................
+0020  00 00 00 00 00 00 c0 a8  01 01 00 00 00 00 00 00  ................
+0030  00 00 00 00 00 00 00 00  00 00 00 00              ............
 ...
 ```
 
-末尾はゼロパディングです。ARP 要求は 42 オクテットですが、Ethernet のフレームは 60 オクテット必要です (FCS は NIC が付けます)。
+末尾の 18 オクテットはゼロパディングです。ARP 要求は 42 オクテットですが、Ethernet フレームは最低 60 オクテット必要です。FCS は NIC が付けます。
 
 ## ステップ 2. /22 全体をスイープする
 
@@ -144,7 +144,7 @@ $ wpg send templates/scenarios/vlan-arp-sweep.wpg.yaml -i eth1 --rate 2000pps
 
 * 試験対象の ARP/ネイバーテーブル (`ip neigh`、`show ip arp`) とスイッチの MAC テーブルを確認します (送信元 MAC `02:00:00:00:00:01` が使った VLAN に現れるはずです)。
 * 同じセグメントの Linux ホストで `tcpdump -e -n -i eth1 arp` を実行すると、VLAN タグ付きの要求が見えます。
-* スイープの送信元アドレスは架空の `10.0.0.250` です。応答を観測したいときは `--var` で `src_mac` と `src_ip` を変更します。
+* VLAN スイープの送信元アドレスは架空の `10.0.0.250` です。応答を観測したいときは `--var` で `src_mac` と `src_ip` を変更します。
 
 ## 次のステップ
 

@@ -4,7 +4,7 @@ schema: 1
 meta:
   name: dhcpv6-solicit
   descriptions:
-    ja: "DHCPv6 (RFC 8415): ff02::1:2 (全リレー/サーバ) の 547 番ポートへの Solicit"
+    ja: "DHCPv6 (RFC 8415): ff02::1:2 (全リレー/サーバー) の 547 番ポートへの Solicit"
     en: "DHCPv6 (RFC 8415): a Solicit to All_DHCP_Relay_Agents_and_Servers (ff02::1:2) port 547"
   tags: ["protocol:dhcpv6", "layer:l4", app, sample]
   author: wpg

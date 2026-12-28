@@ -908,7 +908,7 @@ function Initialize-SshKey {
         & $script:ssh -o PubkeyAuthentication=no -o StrictHostKeyChecking=accept-new -p $port $script:target $install
         if ($LASTEXITCODE -ne 0) { Fail "公開鍵を登録できませんでした (パスワードが違う?)" "could not install the public key (wrong password?)" }
     }
-    if (-not (Test-KeyLogin $script:deployKey)) { Fail "鍵を登録しましたが、鍵でログインできません (サーバ側で公開鍵認証が無効?)" "the key was installed but key login fails (public key authentication disabled on the server?)" }
+    if (-not (Test-KeyLogin $script:deployKey)) { Fail "鍵を登録しましたが、鍵でログインできません (サーバー側で公開鍵認証が無効?)" "the key was installed but key login fails (public key authentication disabled on the server?)" }
     Set-SshBase $script:deployKey
     Say "  鍵でログインできるようになりました。次回からパスワードは不要です。" "  Key login works; no password needed next time." "Green"
 }
@@ -1076,8 +1076,8 @@ function Test-HostCurrent([string]$HcAddr, [string]$HcPort) {
 function Show-Hint([string]$Id) {
     switch ($Id) {
         "tools" { Say "Windows の「設定 > アプリ > オプション機能」で「OpenSSH クライアント」を追加してください (管理者 PowerShell なら: Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0)。" "Add the 'OpenSSH Client' optional feature (Settings > Apps > Optional features; elevated PowerShell: Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0)." }
-        "connect" { Say "ホスト名 / IP、SSH ポート、ユーザ名、パスワードを確認してください。手動で接続できるか試してください: ssh -p $(Get-Default 'ssh_port' '22') $($script:target)" "Check the host / IP, SSH port, user and password. Try connecting by hand: ssh -p $(Get-Default 'ssh_port' '22') $($script:target)" }
-        "sudo" { Say "sudo パスワードが違うか、ユーザに sudo 権限がありません (sudo グループに入っているか確認してください)。" "Wrong sudo password, or the user may not use sudo (is it in the sudo group?)." }
+        "connect" { Say "ホスト名 / IP、SSH ポート、ユーザー名、パスワードを確認してください。手動で接続できるか試してください: ssh -p $(Get-Default 'ssh_port' '22') $($script:target)" "Check the host / IP, SSH port, user and password. Try connecting by hand: ssh -p $(Get-Default 'ssh_port' '22') $($script:target)" }
+        "sudo" { Say "sudo パスワードが違うか、ユーザーに sudo 権限がありません (sudo グループに入っているか確認してください)。" "Wrong sudo password, or the user may not use sudo (is it in the sudo group?)." }
         "binary" { Say "バイナリの用意に失敗しました。ホスト上でのビルドを選ぶか、Linux 用 (ELF) のバイナリを指定してください。" "Preparing the binary failed. Choose building on the host, or give a Linux (ELF) binary." }
         "upload" { Say "アップロードに失敗しました。ホストの /tmp の空き容量と SSH 接続を確認してください。" "The upload failed. Check the free space in /tmp on the host and the SSH connection." }
         "deps" { Say "パッケージの導入に失敗しました。ホストからインターネットに出られるか (プロキシ設定)、apt が他の処理 (unattended-upgrades) にロックされていないか確認し、数分後に再実行してください。" "Installing packages failed. Check that the host reaches the internet (proxy?) and that apt is not locked by another process (unattended-upgrades); retry in a few minutes." }
@@ -1108,7 +1108,7 @@ function Start-Wizard {
             if ([int]::TryParse($v, [ref]$n) -and $n -ge 1 -and $n -le 65535) { $cfg.ssh_port = "$n"; break }
             Say "  1〜65535 の数字を入力してください。" "  Enter a number from 1 to 65535."
         }
-        $cfg.user = Read-Required "SSH ユーザ名" "SSH user" (Get-Default "user" "ubuntu")
+        $cfg.user = Read-Required "SSH ユーザー名" "SSH user" (Get-Default "user" "ubuntu")
         $c = Read-Choice "SSH の認証方法:" "SSH authentication:" @(
             "パスワード (初回だけ使い、デプロイ用の鍵を登録します)|Password (used once to install a deploy key)",
             "既存の秘密鍵ファイル|An existing private key file") 1
@@ -1897,7 +1897,7 @@ try {
         $script:DeployedUrl = "http://$($cfg.host):$bindPort/"
         Say "完了しました。ブラウザで開いてください:" "Done. Open in a browser:" "Green"
         Say "  http://$($cfg.host):$bindPort/" "  http://$($cfg.host):$bindPort/" "Green"
-        if ($adminPw -or -not (Get-Probe "WPG_VERSION")) { Say "  (ユーザ名 admin と、設定した管理者パスワードでログインします)" "  (log in as admin with the admin password you set)" }
+        if ($adminPw -or -not (Get-Probe "WPG_VERSION")) { Say "  (ユーザー名 admin と、設定した管理者パスワードでログインします)" "  (log in as admin with the admin password you set)" }
     }
     if ($DryRun) { $script:ResultStatus = "dry-run" }
     if ($script:wizard -and -not $DryRun -and -not $doRollback) {

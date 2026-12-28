@@ -22,12 +22,13 @@ pub(crate) fn MibsPanel() -> impl IntoView {
     let reload = RwSignal::new(0u32);
     let selected = RwSignal::new(None::<String>);
     view! {
+        // Browsing is the everyday task; upload and the module list follow.
         <div class="space-y-6">
-            <UploadCard on_done=move || reload.update(|r| *r += 1) />
             <div class="grid gap-6 xl:grid-cols-2">
                 <BrowserCard selected=selected reload=reload />
                 <NodeDetail selected=selected />
             </div>
+            <UploadCard on_done=move || reload.update(|r| *r += 1) />
             <ModuleList reload=reload />
         </div>
     }
@@ -120,9 +121,9 @@ fn UploadCard(#[prop(into)] on_done: Callback<()>) -> impl IntoView {
             <h2 id="snmp-mib-up-h" class="mb-3 text-base font-semibold">{tr("ui-snmp-mib-upload")}</h2>
             <div
                 class=move || if over.get() {
-                    "rounded-lg border-2 border-dashed border-sky-500 bg-sky-50 p-6 text-center dark:bg-sky-500/10"
+                    "rounded-lg border-2 border-dashed border-sky-500 bg-sky-50 p-4 text-center dark:bg-sky-500/10"
                 } else {
-                    "rounded-lg border-2 border-dashed border-slate-300 p-6 text-center dark:border-slate-700"
+                    "rounded-lg border-2 border-dashed border-slate-300 p-4 text-center dark:border-slate-700"
                 }
                 on:dragover=move |ev: leptos::ev::DragEvent| { ev.prevent_default(); over.set(true); }
                 on:dragleave=move |_| over.set(false)
@@ -130,7 +131,7 @@ fn UploadCard(#[prop(into)] on_done: Callback<()>) -> impl IntoView {
             >
                 <Icon name=IconName::Upload class="mx-auto h-8 w-8 text-slate-400" />
                 <p class="mt-2 text-sm">{tr("ui-snmp-mib-drop")}</p>
-                <label class=format!("{BTN} mt-3 cursor-pointer")>
+                <label class=format!("{BTN} mt-3 cursor-pointer focus-within:ring-2 focus-within:ring-sky-500")>
                     {tr("ui-snmp-mib-choose")}
                     <input
                         node_ref=input
@@ -141,7 +142,6 @@ fn UploadCard(#[prop(into)] on_done: Callback<()>) -> impl IntoView {
                         on:change=on_pick
                     />
                 </label>
-                <p class="mt-2 text-xs text-slate-500">{tr("ui-snmp-mib-upload-hint")}</p>
             </div>
             <Show when=move || busy.get()><Loading /></Show>
             <ul class="mt-3 space-y-1 text-sm" aria-live="polite">
@@ -252,7 +252,7 @@ fn ModuleList(reload: RwSignal<u32>) -> impl IntoView {
                                             <tr class="align-top">
                                                 <td class=format!("{TD} font-medium")>
                                                     {m.name.clone()}
-                                                    <span class="block text-xs text-slate-500">{move || i18n.ta("ui-snmp-mib-nodes", &[("count", nodes.to_string())])}</span>
+                                                    <span class="block text-xs text-slate-500 dark:text-slate-400">{move || i18n.ta("ui-snmp-mib-nodes", &[("count", nodes.to_string())])}</span>
                                                 </td>
                                                 <td class=format!("{TD} text-xs")>
                                                     {m.file.clone().unwrap_or_else(|| i18n.t("ui-snmp-mib-bundled"))}
@@ -349,7 +349,7 @@ fn BrowserCard(selected: RwSignal<Option<String>>, reload: RwSignal<u32>) -> imp
                             <button type="button" class="w-full rounded px-2 py-1 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
                                 on:click=move |_| selected.set(Some(id2.clone()))>
                                 <span class="font-medium">{h.name.clone()}</span>
-                                <span class="ml-2 text-xs text-slate-500">{format!("{} {}", h.module, h.oid)}</span>
+                                <span class="ml-2 text-xs text-slate-500 dark:text-slate-400">{format!("{} {}", h.module, h.oid)}</span>
                             </button>
                         </li>
                     }
@@ -415,7 +415,7 @@ fn NodeBody(node: NodeInfo) -> impl IntoView {
     let row = |k: &'static str, v: Option<String>| {
         v.filter(|s| !s.is_empty()).map(|v| {
             view! {
-                <dt class="text-slate-500">{tr(k)}</dt>
+                <dt class="text-slate-500 dark:text-slate-400">{tr(k)}</dt>
                 <dd class="break-all">{v}</dd>
             }
         })
@@ -430,7 +430,7 @@ fn NodeBody(node: NodeInfo) -> impl IntoView {
         <div class="space-y-3">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-lg font-semibold">{node.name.clone()}</span>
-                <span class="text-xs text-slate-500">{node.module.clone()}</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">{node.module.clone()}</span>
                 <button type="button" class=format!("{BTN} ml-auto") on:click={
                     let n = use_name.clone();
                     move |_| { ctx.oids.set(n.clone()); ctx.tab.set(Tab::Ops); }
@@ -443,7 +443,7 @@ fn NodeBody(node: NodeInfo) -> impl IntoView {
                 {run_button(Op::GetNext, "ui-snmp-op-getnext", base.clone())}
                 {run_button(Op::Walk, "ui-snmp-op-walk", base.clone())}
             </div>
-            <p class="font-mono text-xs break-all text-slate-500">{format!("{} ({path})", node.oid)}</p>
+            <p class="font-mono text-xs break-all text-slate-500 dark:text-slate-400">{format!("{} ({path})", node.oid)}</p>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 {row("ui-snmp-mib-kind", Some(node.role.clone().map_or_else(|| node.kind.clone(), |r| format!("{} · {r}", node.kind))))}
                 {row("ui-snmp-mib-syntax", node.syntax.clone())}
@@ -459,7 +459,7 @@ fn NodeBody(node: NodeInfo) -> impl IntoView {
             </dl>
             {(!node.enums.is_empty()).then(|| view! {
                 <div>
-                    <p class="text-xs font-medium text-slate-500">{tr("ui-snmp-mib-enums")}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{tr("ui-snmp-mib-enums")}</p>
                     <ul class="mt-1 flex flex-wrap gap-1 text-xs">
                         {node.enums.iter().map(|e| view! {
                             <li class="rounded bg-slate-100 px-1.5 py-0.5 font-mono dark:bg-slate-800">{format!("{}({})", e.label, e.value)}</li>
@@ -469,11 +469,10 @@ fn NodeBody(node: NodeInfo) -> impl IntoView {
             })}
             {node.description.clone().map(|d| view! {
                 <div>
-                    <p class="text-xs font-medium text-slate-500">{tr("ui-snmp-mib-description")}</p>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">{tr("ui-snmp-mib-description")}</p>
                     <p class="mt-1 whitespace-pre-wrap text-sm">{d}</p>
                 </div>
             })}
-            <p class="sr-only">{move || i18n.t("ui-snmp-mib-node")}</p>
         </div>
     }
 }

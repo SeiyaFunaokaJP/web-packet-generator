@@ -2,9 +2,11 @@
 
 Status: draft
 
-OSPFv2 / OSPFv3 / BGP-4 / RIPv1・v2 / RIPng / EIGRP の補足です。定義は `crates/wpg-protocols/src/routing.rs`、サンプルは `templates/protocols/routing/` にあります。OSPFv2 の Opaque LSA / Segment Routing と BGP マルチプロトコル NLRI (IPv6、VPN、EVPN) は [OSPF Opaque / SR、BGP MP / VPN / EVPN](routing-ext.md) のページで説明します。
+wpg は OSPFv2、OSPFv3、BGP-4、RIPv1・v2、RIPng、EIGRP をビルド、デコードできます。サンプルは `templates/protocols/routing/` にあります。
 
-## 到達経路とサンプル
+OSPFv2 の Opaque LSA と Segment Routing、BGP のマルチプロトコル NLRI (IPv6、VPN、EVPN) は [OSPF Opaque / SR、BGP MP / VPN / EVPN](routing-ext.md) を参照してください。
+
+## 対応プロトコルとサンプル
 
 | id | プロトコル | 下位レイヤ | サンプル |
 |---|---|---|---|
@@ -17,7 +19,7 @@ OSPFv2 / OSPFv3 / BGP-4 / RIPv1・v2 / RIPng / EIGRP の補足です。定義は
 
 ### レイヤの積み方
 
-OSPF と BGP は「共通ヘッダ + 本体」の 2 レイヤ (LSU はさらに LSA ヘッダ + LSA 本体) です。
+OSPF と BGP は、共通ヘッダと本体の 2 レイヤです。LSU では、さらに LSA ヘッダと LSA 本体を積みます。
 
 ```text
 ipv4 / ospfv2 / ospfv2_hello
@@ -31,26 +33,28 @@ ipv4 / tcp / bgp                 # KEEPALIVE はヘッダのみ (type 4 が既�
 ## Auto になるフィールド
 
 - OSPF ヘッダの `type`、`packet_length`、`checksum`。OSPFv3 のチェックサムは IPv6 疑似ヘッダ込みで正確です。
-- LSA ヘッダの `ls_type`、`length`、`ls_checksum` (Fletcher、LS age を除外。どの age でも正確)。
+- LSA ヘッダの `ls_type`、`length`、`ls_checksum`。Fletcher チェックサムは LS age を除くので、どの age でも正確です。
 - Router-LSA の `num_links`。
-- BGP ヘッダの `length`、`type`。OPEN の `opt_params_length`。UPDATE の `withdrawn_routes_length` と `total_path_attribute_length`。255 オクテットを超えるパス属性の Extended Length フラグ。
+- BGP ヘッダの `length` と `type`。
+- BGP OPEN の `opt_params_length`。
+- BGP UPDATE の `withdrawn_routes_length` と `total_path_attribute_length`、255 オクテットを超えるパス属性の Extended Length フラグ。
 - EIGRP の `checksum`。
 
 ## 手動で合わせるフィールド
 
-- `ospfv2_lsu.num_lsas` / `ospfv3_lsu` の LSA 数 (1 LSU に型付き LSA は 1 つなので通常 1)。
+- `ospfv2_lsu.num_lsas` と、`ospfv3_lsu` の `num_lsas`。通常は 1 です。
 - DBD / LSAck の中に並ぶ LSA ヘッダの `ls_checksum`。
 
 ## 制約と近似
 
-- **OSPFv2 の認証**: チェックサムは 64 ビットの認証フィールドを除いて計算するため、認証なし・平文パスワードでは正確です。暗号認証 (AuType 2) ではチェックサムを 0 に手動設定してください (ビルダーでは「不正なパケットを許可」をオンにすると上書きできます)。パケット後ろの暗号認証トレーラは表現されません。
-- **1 LSU に型付き LSA は 1 つ**: 繰り返しレイヤの仕組みがないため、型付きの LSA 本体の後ろに別の LSA は続けられません。
-- **本体を共有する LS タイプ**: OSPFv2 の 3 / 4 と 5 / 7、OSPFv3 の `0x4005` / `0x2007` は本体の形が同じため、Auto では前者のタイプになります。後者にするには `ls_type` を手動で設定します (next-protocol 不一致の警告が出ますが送出は可能です)。
-- OSPFv2 の TOS エントリ (Router-LSA の `num_tos` > 0、Summary / External の TOS メトリック) と、OSPFv3 のプレフィックスリストは型付けされず、不透明な `prefixes` / `address_prefix` オクテットです。
-- **BGP の経路 (NLRI / 取り下げ経路)** は `{length, prefix}` のリストです (長さはビット単位、プレフィックスは `ceil(長さ / 8)` オクテット)。16 進文字列もそのままのオクテット列として受け付けます。
-- **BGP の経路属性**は 16 ビット type (flags << 8 | type code) の TLV です。長さは 8 ビット、Extended Length フラグ (`0x10`) 付きなら 16 ビットで、フラグは 255 オクテットを超えると自動で付き、`type` を明示した場合はその形式を保ちます。`AS_PATH` / `AGGREGATOR` は 4 オクテット AS 番号 (RFC 6793) です。拡張オプションパラメータ (RFC 9072) は未対応です。
-- BGP はセグメントごとに先頭の 1 メッセージだけをデコードします。
-- **EIGRP** の経路 TLV の宛先は `ceil(prefix_length / 8)` オクテットの可変長のため、TLV 値の末尾までを `destination` オクテットとして保持します。複数宛先の TLV はその 1 フィールドにまとまります。
+- **OSPFv2 の認証**: チェックサムは 64 ビットの認証フィールドを除いて計算するので、認証なしと平文パスワードでは正確です。暗号認証 (AuType 2) では、チェックサムを手動で 0 にしてください (ビルダーでは **不正なパケットを許可** をオンにします)。暗号認証のトレーラは表現されません。
+- **1 つの LSU に型付き LSA は 1 つ**: 型付きの LSA 本体の後ろに、別の LSA は続けられません。
+- **本体を共有する LS タイプ**: OSPFv2 のタイプ 3 / 4 と 5 / 7、OSPFv3 の `0x4005` / `0x2007` は本体の形が同じなので、Auto では各組の前者のタイプになります。後者にするには、`ls_type` を手動で設定します。next-protocol 不一致の警告が出ますが、送信はできます。
+- OSPFv2 の TOS エントリ (ルータリンクの `num_tos` > 0、Summary / External の TOS メトリック) と OSPFv3 のプレフィックスリストは型付けされず、不透明な `prefixes` / `address_prefix` のオクテット列のままです。
+- **BGP の経路 (NLRI / 取り下げ経路)**: `{length, prefix}` のリストです。長さはビット単位で、プレフィックスは `ceil(長さ / 8)` オクテットです。16 進文字列も、オクテット列としてそのまま受け付けます。
+- **BGP のパス属性**: 16 ビットの type (flags << 8 | type code) を持つ TLV です。長さは 8 ビットで、Extended Length フラグ (`0x10`) があれば 16 ビットです。このフラグは 255 オクテットを超えると自動で付き、`type` に明示した場合はそのまま保たれます。`AS_PATH` と `AGGREGATOR` は 4 オクテット AS 番号 (RFC 6793) です。拡張オプションパラメータ (RFC 9072) には対応していません。
+- デコードするのは、各セグメントの先頭の BGP メッセージだけです。
+- **EIGRP**: 経路 TLV の可変長の宛先は、TLV 値の末尾までを `destination` のオクテット列として保持します。複数の宛先を持つ TLV も、この 1 フィールドに入ります。
 
 <!-- wpg-docs-gen:begin reference-links -->
 ## 自動生成リファレンス

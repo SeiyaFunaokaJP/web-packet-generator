@@ -75,9 +75,9 @@ pub(crate) fn HexView() -> impl IntoView {
 
         let byte_cell = move |b: usize, val: u8| {
             let active = overlaps(b, sel) || overlaps(b, hov);
-            let is_caret = caret.get() == b;
+            let is_caret = caret.get().min(len - 1) == b;
             let cls = move || {
-                let base = "inline-block w-[1.35rem] cursor-pointer rounded px-0.5 text-center";
+                let base = "inline-block w-[1.65em] cursor-pointer rounded px-0.5 text-center";
                 if is_caret {
                     format!("{base} bg-sky-600 text-white")
                 } else if active {
@@ -89,7 +89,8 @@ pub(crate) fn HexView() -> impl IntoView {
             view! {
                 <span
                     id=format!("hxb-{b}")
-                    tabindex="0"
+                    // One tab stop for the whole dump; the arrow keys move inside it.
+                    tabindex=if is_caret { "0" } else { "-1" }
                     class=cls
                     on:mouseenter=move |_| builder.hover.set(range_at_byte(&pv.preview.get_untracked().layout, b))
                     on:mouseleave=move |_| builder.hover.set(None)
@@ -122,12 +123,12 @@ pub(crate) fn HexView() -> impl IntoView {
                 let n = (len - row_start).min(COLS);
                 let bytes = p.bytes.clone();
                 view! {
-                    <div class="flex items-center gap-3 font-mono text-xs leading-none" style=format!("height:{ROW_H}px")>
-                        <span class="w-14 shrink-0 text-right text-slate-400 tabular-nums">{format!("{row_start:04x}")}</span>
+                    <div class="flex items-center gap-2 font-mono text-[11px] leading-none 2xl:text-xs" style=format!("height:{ROW_H}px")>
+                        <span class="w-9 shrink-0 text-right text-slate-400 tabular-nums">{format!("{row_start:04x}")}</span>
                         <span class="flex gap-px">
                             {(0..n).map(|k| byte_cell(row_start + k, p.bytes[row_start + k])).collect_view()}
                         </span>
-                        <span class="ml-2 text-slate-500">{ascii(&bytes, row_start, n)}</span>
+                        <span class="whitespace-pre text-slate-500">{ascii(&bytes, row_start, n)}</span>
                     </div>
                 }
             })

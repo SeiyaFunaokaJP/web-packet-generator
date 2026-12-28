@@ -368,7 +368,7 @@ fn Shell() -> impl IntoView {
             .map(|(heading, items)| {
                 let heading = heading.map(|key| {
                     view! {
-                        <p class="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase dark:text-slate-500">
+                        <p class="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                             {move || i18n.t(key)}
                         </p>
                     }
@@ -401,11 +401,14 @@ fn Shell() -> impl IntoView {
                 <nav aria-label=tr("ui-nav-label") class="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
                     {grouped_links()}
                 </nav>
-                <p class="p-3 text-xs text-slate-400">
-                    <kbd class="rounded border border-slate-300 px-1 dark:border-slate-700">"?"</kbd>
-                    " "
-                    {tr("ui-shortcut-hint")}
-                </p>
+                <button
+                    type="button"
+                    class="m-3 flex items-center gap-2 rounded-md px-3 py-1.5 text-left text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                    on:click=move |_| ui.help_open.set(true)
+                >
+                    <kbd class="rounded border border-slate-300 px-1 font-mono dark:border-slate-700">"?"</kbd>
+                    {tr("ui-help")}
+                </button>
             </aside>
             <div class="flex min-w-0 flex-1 flex-col">
                 <TopBar />
@@ -497,7 +500,7 @@ fn TopBar() -> impl IntoView {
             <span class="text-sm font-semibold md:hidden">{tr("app-name")}</span>
             <div class="ml-auto flex items-center gap-1 sm:gap-2">
                 <span
-                    class="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs text-slate-500"
+                    class="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs text-slate-600 dark:text-slate-400"
                     role="status"
                     title=ws_label
                 >

@@ -47,6 +47,7 @@ web-sys = { workspace = true, features = [
     "KeyboardEvent",
     "Location",
     "MediaQueryList",
+    "NodeList",
     "Storage",
     "Url",
     # web terminal (src/term)

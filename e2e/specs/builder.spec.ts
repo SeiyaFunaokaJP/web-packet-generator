@@ -16,8 +16,8 @@ test('builds Ethernet / IPv4 / UDP and matches the server render', async ({ page
   await expect(hex).toContainText('080045');
 
   const tree = page.getByRole('region', { name: 'Tree' });
-  await expect(tree.getByRole('button', { name: /^total_length = 28 auto/ })).toBeVisible();
-  await expect(tree.getByRole('button', { name: /^protocol = 17 auto/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /^total_length = 28 Computed/ })).toBeVisible();
+  await expect(tree.getByRole('button', { name: /^protocol = 17 Computed/ })).toBeVisible();
 
   // The in-browser (WASM) build is compared with POST /api/render; only a
   // difference shows a badge, the toolbar carries the outcome.
@@ -31,13 +31,13 @@ test('generator, stream estimate and send time', async ({ page }) => {
 
   const fields = page.getByRole('region', { name: 'Field editor' });
   const src = fields.getByRole('group', { name: 'src' });
-  await src.getByRole('button', { name: 'Gen' }).click();
+  await src.getByRole('button', { name: 'Generator' }).click();
   await src.getByRole('textbox').first().fill('10.0.0.1-10.0.0.250');
 
-  await expect(fields).toContainText('expands to 250');
+  await expect(fields).toContainText('Packets: 250');
   await expect(page.getByRole('group', { name: 'Stream index' })).toContainText('Packet 1 of 250');
 
-  await expect(page.getByText('send time: set a rate')).toBeVisible();
+  await expect(page.getByText('Set a rate to see the send time')).toBeVisible();
   await page.getByRole('textbox', { name: 'Rate' }).fill('1000pps');
   await expect(page.getByText('~250 ms to send')).toBeVisible();
   await page.getByRole('textbox', { name: 'Rate' }).fill('10pps');
@@ -108,6 +108,15 @@ test('save a template and find it in the library', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Templates' }).click();
   await page.getByRole('searchbox').fill(name);
   await expect(page.getByRole('main').getByText(name, { exact: true })).toBeVisible();
+});
+
+test('saving checks the current packet, not the last preview', async ({ page }) => {
+  // The last preview is that of the empty builder: "no layers".
+  await page.getByRole('checkbox', { name: 'Live preview' }).uncheck();
+  await addLayers(page, ['ethernet2', 'ipv4', 'udp', 'payload']);
+  await page.getByRole('textbox', { name: 'Template name' }).fill(unique('e2e-stale'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Template saved.' })).toBeVisible();
 });
 
 test('open a library template in the builder', async ({ page }) => {

@@ -102,7 +102,7 @@ pub(crate) fn MibTree(
     });
     view! {
         {move || module.with(Option::is_none).then(|| view! {
-            <p class="font-mono text-xs text-slate-500">"iso.org.dod.internet (1.3.6.1)"</p>
+            <p class="font-mono text-xs text-slate-500 dark:text-slate-400">"iso.org.dod.internet (1.3.6.1)"</p>
         })}
         {move || match roots.get() {
             None => view! { <Loading /> }.into_any(),
@@ -148,6 +148,7 @@ fn tree_item(
         }
     });
     let label = child.name.clone().unwrap_or_else(|| child.arc.to_string());
+    let toggle_what = label.clone();
     let role = child.role.clone().unwrap_or_default();
     let has_children = child.has_children;
     let is_sel = move || selected.with(|s| s.as_deref() == Some(oid.get_value().as_str()));
@@ -178,13 +179,17 @@ fn tree_item(
             <div class="flex items-center gap-1" style=pad>
                 {if has_children {
                     view! {
-                        <button type="button" class="w-5 text-slate-500" aria-label=move || if expanded.get() { "−" } else { "+" }
+                        <button type="button" class="w-5 shrink-0 rounded text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                            aria-label=move || i18n.ta(
+                                if expanded.get() { "ui-snmp-tree-collapse" } else { "ui-snmp-tree-expand" },
+                                &[("what", toggle_what.clone())],
+                            )
                             on:click=move |_| expanded.update(|e| *e = !*e)>
                             {move || if expanded.get() { "▾" } else { "▸" }}
                         </button>
                     }.into_any()
                 } else {
-                    view! { <span class="w-5"></span> }.into_any()
+                    view! { <span class="w-5 shrink-0"></span> }.into_any()
                 }}
                 {check}
                 <button type="button"
@@ -198,8 +203,8 @@ fn tree_item(
                         }
                     }>
                     {label}
-                    <span class="ml-1 font-mono text-xs text-slate-400">{child.arc}</span>
-                    {(!role.is_empty()).then(|| view! { <span class="ml-1 text-xs text-slate-500">{role.clone()}</span> })}
+                    <span class="ml-1 font-mono text-xs text-slate-500 dark:text-slate-400">{child.arc}</span>
+                    {(!role.is_empty()).then(|| view! { <span class="ml-1 text-xs text-slate-500 dark:text-slate-400">{role.clone()}</span> })}
                 </button>
             </div>
             {move || expanded.get().then(|| view! {
@@ -207,7 +212,7 @@ fn tree_item(
                     {move || match kids.get() {
                         Some(Ok(Some(list))) => list.into_iter().map(|c| tree_item(c, depth + 1, selected, kids_scope.get_value(), picked)).collect_view().into_any(),
                         Some(Err(e)) => view! { <li><ErrorBox error=e /></li> }.into_any(),
-                        _ => view! { <li class="text-xs text-slate-500">"…"</li> }.into_any(),
+                        _ => view! { <li class="text-xs text-slate-500 dark:text-slate-400">"…"</li> }.into_any(),
                     }}
                 </ul>
             })}
