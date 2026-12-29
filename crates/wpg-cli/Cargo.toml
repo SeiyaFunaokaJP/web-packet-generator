@@ -42,7 +42,7 @@ serde_json.workspace = true
 # Ctrl-C stops `wpg send` / `wpg bench` cleanly.
 ctrlc = "3"
 # `wpg config set-password`: read the password without echo.
-rpassword = "7"
+rpassword = "8"
 # `wpg remote`: small blocking HTTP client on rustls (ring), no async runtime.
 # ureq's "rustls" feature pulls in aws-lc, so pick the ring provider ourselves.
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
