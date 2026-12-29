@@ -69,7 +69,7 @@ axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 # russh 0.66 gates algorithms behind features: these are the ones `terminal::ssh`
 # offers (older ones included, for network equipment) plus RSA / ECDSA keys and
 # passphrase-protected private keys.
-russh = { version = "0.66.2", default-features = false, features = [
+russh = { version = "0.67.1", default-features = false, features = [
     "ring",
     "cipher-aes-cbc",
     "cipher-aes-ctr",
